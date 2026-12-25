@@ -1,0 +1,885 @@
+//! The state machine, graded against the reference's probe and against the invariants the probe
+//! cannot reach: a real race, a restart, and a receipt that has to verify.
+//!
+//! `// ported:` notes name the reference assertion each test stands in for
+//! (`tests/probe_loop_state.py`, sections 1-7).
+
+use std::sync::{Arc, Barrier};
+
+use naming_profile::Profile;
+use story_session_lease::{
+    CloseRequest, Error, LeaseEngine, LeaseStore, ManualClock, MemoryQueue, MemoryStore, NullQueue,
+    OutboxState, RedirectRequest, Refusal, SessionState, SqliteStore, StoryQueue, Timestamp,
+};
+
+const A: &str = "story-a";
+const B: &str = "story-b";
+
+/// 2026-01-01T00:00:00Z. Fixed so every test agrees on "now".
+const T0: Timestamp = Timestamp::from_seconds(1_767_225_600);
+
+struct Fixture {
+    store: MemoryStore,
+    clock: ManualClock,
+    queue: MemoryQueue,
+    profile: Profile,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        Self {
+            store: MemoryStore::new(),
+            clock: ManualClock::at(T0),
+            queue: MemoryQueue::new(),
+            profile: Profile::default_profile(),
+        }
+    }
+
+    fn engine(&self) -> LeaseEngine<'_> {
+        LeaseEngine::new(
+            &self.store,
+            &self.clock,
+            &self.profile,
+            &self.queue,
+            "alice",
+        )
+    }
+
+    fn enqueued(&self, story_id: &str) -> LeaseEngine<'_> {
+        let engine = self.engine();
+        engine
+            .enqueue(story_id, "worker/loop@abc123", "", "probe")
+            .expect("enqueues");
+        engine
+    }
+
+    fn close_request<'a>(state: &'a str, reason: &'a str) -> CloseRequest<'a> {
+        CloseRequest {
+            story_id: A,
+            state,
+            reason,
+            external_ref: "",
+            target: "",
+            note: "",
+        }
+    }
+}
+
+fn redirect_request<'a>(story: &'a str, guidance: &'a str, cause: &'a str) -> RedirectRequest<'a> {
+    RedirectRequest {
+        story_id: story,
+        guidance,
+        max_turns: 3,
+        who: "alice",
+        cause,
+    }
+}
+
+// --- 1. idempotent enqueue ---------------------------------------------------
+
+// ported: probe_loop_state.py::results["idempotent_enqueue"]
+#[test]
+fn enqueueing_twice_yields_one_session() {
+    let fixture = Fixture::new();
+    let first = fixture
+        .engine()
+        .enqueue(A, "worker/loop@abc123", "", "probe")
+        .expect("first enqueue");
+    let second = fixture
+        .engine()
+        .enqueue(A, "worker/loop@abc123", "", "")
+        .expect("second enqueue");
+
+    assert!(first.created, "the first call creates");
+    assert!(!second.created, "the second call does not");
+    assert_eq!(
+        first.session, second.session,
+        "the two calls name one session"
+    );
+    assert_eq!(second.state, SessionState::Pending);
+    assert_eq!(second.attempt, 0);
+}
+
+// ported: probe_loop_state.py::results["history"] (the first entry is the enqueue)
+#[test]
+fn a_session_identifier_is_minted_from_the_story_under_the_profile() {
+    let fixture = Fixture::new();
+    let enqueued = fixture
+        .engine()
+        .enqueue("SM-TEST-006", "worker/loop@abc123", "", "")
+        .expect("enqueues");
+    assert!(
+        enqueued
+            .session
+            .starts_with("diverge:procedure:sm-test-006-"),
+        "{}",
+        enqueued.session
+    );
+    assert_eq!(
+        fixture
+            .engine()
+            .history("SM-TEST-006", 10)
+            .expect("history")
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn a_profile_without_the_session_role_refuses_to_mint() {
+    let fixture = Fixture::new();
+    let mut bare = Profile::default_profile();
+    bare.roles.remove(story_session_lease::SESSION_ROLE);
+    let engine = LeaseEngine::new(
+        &fixture.store,
+        &fixture.clock,
+        &bare,
+        &fixture.queue,
+        "alice",
+    );
+    match engine.enqueue(A, "worker/loop@abc123", "", "") {
+        Err(Error::Profile(message)) => assert!(message.contains("procedure"), "{message}"),
+        other => panic!("expected a profile refusal, got {other:?}"),
+    }
+}
+
+// --- 2. atomic claim ---------------------------------------------------------
+
+// ported: probe_loop_state.py::results["claim"]
+#[test]
+fn the_second_claimer_is_refused() {
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    let first = engine.claim(A, "sparky", 30).expect("the first claim wins");
+    assert_eq!(first.state, SessionState::Claimed);
+    assert_eq!(first.attempt, 1);
+    assert_eq!(first.lease_expires_at, T0.plus_seconds(30 * 60));
+
+    match engine.claim(A, "tars", 30) {
+        Err(Error::Refused(Refusal::NotClaimable { state })) => {
+            assert_eq!(state, SessionState::Claimed);
+        }
+        other => panic!("expected the second claim to be refused, got {other:?}"),
+    }
+    assert_eq!(
+        engine.session(A).expect("session").claimed_by.as_deref(),
+        Some("sparky"),
+        "the loser does not take the lease"
+    );
+}
+
+#[test]
+fn a_claim_on_a_missing_session_is_refused() {
+    let fixture = Fixture::new();
+    match fixture.engine().claim("no-such-story", "sparky", 30) {
+        Err(Error::Refused(Refusal::MissingSession)) => {}
+        other => panic!("expected a missing-session refusal, got {other:?}"),
+    }
+}
+
+// --- 3. start and heartbeat --------------------------------------------------
+
+// ported: probe_loop_state.py::results["start"], results["heartbeat"]
+#[test]
+fn start_moves_a_claimed_session_to_running_and_a_heartbeat_extends_the_lease() {
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    engine.claim(A, "sparky", 30).expect("claims");
+
+    let started = engine.start(A, "running the probe").expect("starts");
+    assert_eq!(started.state, SessionState::Running);
+    assert_eq!(started.heartbeat_at, Some(T0));
+
+    fixture.clock.advance(600);
+    let lease = engine.heartbeat(A, 30).expect("heartbeats");
+    assert_eq!(lease, T0.plus_seconds(600 + 30 * 60));
+
+    let history = engine.history(A, 10).expect("history");
+    let states: Vec<(&str, &str, &str)> = history
+        .iter()
+        .map(|t| (t.from_state.as_str(), t.to_state.as_str(), t.actor.as_str()))
+        .collect();
+    assert_eq!(
+        states,
+        vec![
+            ("", "pending", "alice"),
+            ("pending", "claimed", "sparky"),
+            ("claimed", "running", "sparky"),
+        ],
+        "the log records who moved it and why, in order"
+    );
+}
+
+#[test]
+fn start_and_heartbeat_are_refused_out_of_their_states() {
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    match engine.start(A, "") {
+        Err(Error::Refused(Refusal::NotClaimed { state })) => {
+            assert_eq!(state, SessionState::Pending);
+        }
+        other => panic!("expected start to be refused, got {other:?}"),
+    }
+    match engine.heartbeat(A, 20) {
+        Err(Error::Refused(Refusal::NotWorking { state })) => {
+            assert_eq!(state, SessionState::Pending);
+        }
+        other => panic!("expected heartbeat to be refused, got {other:?}"),
+    }
+}
+
+// --- 4. closure is a contract ------------------------------------------------
+
+// ported: probe_loop_state.py::results["close_without_reason"], results["close"],
+// results["close_twice"]
+#[test]
+fn a_closure_requires_a_reason_and_happens_once() {
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    engine.claim(A, "sparky", 30).expect("claims");
+
+    match engine.close(&Fixture::close_request("done", "")) {
+        Err(Error::Refused(Refusal::ClosureRequiresReason)) => {}
+        other => panic!("expected the empty reason to be refused, got {other:?}"),
+    }
+    match engine.close(&Fixture::close_request("pending", "not terminal")) {
+        Err(Error::Refused(Refusal::NotTerminalState { state })) => {
+            assert_eq!(state, "pending");
+        }
+        other => panic!("expected a non-terminal state to be refused, got {other:?}"),
+    }
+
+    let closed = engine
+        .close(&CloseRequest {
+            story_id: A,
+            state: "done",
+            reason: "completed",
+            external_ref: "TASK-2026-00325",
+            target: "",
+            note: "probe passed",
+        })
+        .expect("closes");
+    assert_eq!(closed.state, SessionState::Done);
+    assert_eq!(closed.closure_at, T0);
+
+    match engine.close(&Fixture::close_request("done", "completed")) {
+        Err(Error::Refused(Refusal::AlreadyClosed { state })) => {
+            assert_eq!(state, SessionState::Done);
+        }
+        other => panic!("expected the second close to be refused, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_closure_emits_a_receipt_that_verifies() {
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    engine.claim(A, "sparky", 30).expect("claims");
+    engine.start(A, "working").expect("starts");
+
+    let closed = engine
+        .close(&CloseRequest {
+            story_id: A,
+            state: "done",
+            reason: "completed",
+            external_ref: "TASK-2026-00325",
+            target: "",
+            note: "probe passed",
+        })
+        .expect("closes");
+
+    let session = engine.session(A).expect("session");
+    let document = session
+        .receipt
+        .clone()
+        .expect("a closure carries a receipt");
+    assert_eq!(
+        session.receipt_digest.as_deref(),
+        Some(closed.receipt.as_str())
+    );
+
+    // The receipt verifies: parse it back, canonicalise it, and the digest is the one recorded.
+    let value = canonical_json::from_json(&document).expect("the receipt is JSON");
+    assert_eq!(
+        canonical_json::canonical_sha256(&value).expect("digests"),
+        closed.receipt
+    );
+    assert_eq!(
+        canonical_json::canonical_string(&value).expect("canonical"),
+        document,
+        "the stored document is already canonical"
+    );
+    assert_eq!(closed.receipt.len(), 64, "a sha256, in hex");
+
+    let receipt: serde_json::Value = serde_json::from_str(&document).expect("receipt json");
+    assert_eq!(receipt["session"], session.session_id.as_str());
+    assert_eq!(receipt["story_id"], A);
+    assert_eq!(receipt["state"], "done");
+    assert_eq!(receipt["reason"], "completed");
+    assert_eq!(receipt["closure_at"], T0.to_rfc3339().as_str());
+    assert_eq!(receipt["external_ref"], "TASK-2026-00325");
+    assert_eq!(receipt["attempt"], 1);
+    assert_eq!(receipt["note"], "probe passed");
+}
+
+#[test]
+fn two_closures_of_the_same_turn_digest_the_same() {
+    let digest = |fixture: &Fixture| {
+        let engine = fixture.enqueued(A);
+        engine.claim(A, "sparky", 30).expect("claims");
+        engine
+            .close(&CloseRequest {
+                story_id: A,
+                state: "done",
+                reason: "completed",
+                external_ref: "TASK-1",
+                target: "",
+                note: "same",
+            })
+            .expect("closes")
+            .receipt
+    };
+    let (left, right) = (Fixture::new(), Fixture::new());
+    assert_eq!(
+        digest(&left),
+        digest(&right),
+        "the receipt is a function of the record"
+    );
+}
+
+// --- 5. lease expiry ---------------------------------------------------------
+
+// ported: probe_loop_state.py::results["claim_zero"], results["tick"], results["after_tick"]
+#[test]
+fn an_expired_lease_returns_the_session_to_pending() {
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(B);
+    engine
+        .claim(B, "sparky", 0)
+        .expect("a zero-minute lease is still a claim");
+    assert_eq!(
+        engine.session(B).expect("session").state,
+        SessionState::Claimed
+    );
+
+    fixture.clock.advance(1);
+    let tick = engine.tick().expect("ticks");
+    assert_eq!(tick.stories, vec![B.to_owned()]);
+    assert_eq!(tick.expired(), 1);
+
+    let session = engine.session(B).expect("session");
+    assert_eq!(session.state, SessionState::Pending);
+    assert_eq!(session.claimed_by, None);
+    assert_eq!(session.lease_expires_at, None);
+    assert_eq!(
+        session.last_error.as_deref(),
+        Some("lease expired in claimed (attempt 1)")
+    );
+
+    let history = engine.history(B, 10).expect("history");
+    let last = history.last().expect("a transition");
+    assert_eq!(
+        (last.from_state.as_str(), last.to_state.as_str()),
+        ("claimed", "pending")
+    );
+    assert_eq!(last.actor, "tick");
+    assert_eq!(last.reason, "lease expired");
+}
+
+#[test]
+fn a_live_lease_is_not_expired() {
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    engine.claim(A, "sparky", 30).expect("claims");
+    fixture.clock.advance(60);
+    engine.heartbeat(A, 30).expect("heartbeats");
+    fixture.clock.advance(60);
+    assert_eq!(engine.tick().expect("ticks").expired(), 0);
+    assert_eq!(
+        engine.session(A).expect("session").state,
+        SessionState::Claimed
+    );
+}
+
+#[test]
+fn the_sweep_returns_an_abandoned_story_to_the_queue() {
+    let fixture = Fixture::new();
+    fixture.queue.seed(A, "Running");
+    let engine = fixture.enqueued(A);
+    engine.claim(A, "sparky", 0).expect("claims");
+
+    fixture.clock.advance(1);
+    let tick = engine.tick().expect("ticks");
+    assert_eq!(
+        tick.requeued,
+        vec![story_session_lease::Requeued {
+            story: A.to_owned(),
+            from: "Running".to_owned(),
+            reason: "reaper: lease expired, story requeued",
+        }]
+    );
+    assert_eq!(
+        fixture.queue.workflow_state(A).expect("queue"),
+        Some("Ready".to_owned())
+    );
+}
+
+#[test]
+fn the_sweep_reconciles_a_session_against_the_story_record() {
+    let fixture = Fixture::new();
+    fixture.queue.seed(A, "Merged");
+    let engine = fixture.enqueued(A);
+    engine.claim(A, "sparky", 30).expect("claims");
+
+    let tick = engine.tick().expect("ticks");
+    assert_eq!(tick.reconciled.len(), 1);
+    assert_eq!(tick.reconciled[0].to, SessionState::Done);
+
+    let session = engine.session(A).expect("session");
+    assert_eq!(session.state, SessionState::Done);
+    assert_eq!(session.closure_reason.as_deref(), Some("completed"));
+    assert_eq!(session.external_ref.as_deref(), Some("task:story-a"));
+    assert_eq!(
+        session.receipt_digest.as_deref(),
+        Some(tick.reconciled[0].receipt.as_str()),
+        "a reconciliation closes a turn too, so it emits a receipt"
+    );
+}
+
+#[test]
+fn the_sweep_leaves_a_review_handoff_for_a_reviewer() {
+    let fixture = Fixture::new();
+    fixture.queue.seed(A, "Review");
+    let engine = fixture.enqueued(A);
+    engine.claim(A, "sparky", 30).expect("claims");
+    engine.tick().expect("ticks");
+    let session = engine.session(A).expect("session");
+    assert_eq!(session.state, SessionState::HandedOff);
+    assert_eq!(session.closure_reason.as_deref(), Some("worker-returned"));
+}
+
+// --- 6. the outbox -----------------------------------------------------------
+
+// ported: probe_loop_state.py::results["outbox_idempotent"], results["outbox_claim"],
+// results["outbox_mark"]
+#[test]
+fn the_outbox_is_idempotent_and_delivers() {
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    let first = engine
+        .outbox_add(
+            "room_receipt",
+            "story-a:receipt",
+            r#"{"text":"probe"}"#,
+            None,
+            Some(A),
+        )
+        .expect("adds");
+    let second = engine
+        .outbox_add(
+            "room_receipt",
+            "story-a:receipt",
+            r#"{"text":"probe"}"#,
+            None,
+            None,
+        )
+        .expect("adds again");
+    assert!(first, "the first add creates");
+    assert!(!second, "the second is the same message");
+
+    let claimed = engine.outbox_claim(5).expect("claims");
+    assert_eq!(claimed.len(), 1);
+    assert_eq!(claimed[0].state, OutboxState::Sending);
+    assert_eq!(claimed[0].attempts, 1);
+    assert_eq!(engine.outbox_claim(5).expect("claims again").len(), 0);
+
+    engine
+        .outbox_mark("story-a:receipt", OutboxState::Delivered, None)
+        .expect("marks");
+    let row = fixture
+        .store
+        .outbox("story-a:receipt")
+        .expect("row")
+        .expect("a row");
+    assert_eq!(row.state, OutboxState::Delivered);
+    assert_eq!(row.delivered_at, Some(T0));
+
+    match engine.outbox_mark("no-such-key", OutboxState::Delivered, None) {
+        Err(Error::Refused(Refusal::MissingOutbox { key })) => assert_eq!(key, "no-such-key"),
+        other => panic!("expected a missing-outbox refusal, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_failed_message_is_held_for_another_attempt() {
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    engine
+        .outbox_add("room_receipt", "k", "{}", None, Some(A))
+        .expect("adds");
+    engine.outbox_claim(5).expect("claims");
+    engine
+        .outbox_mark("k", OutboxState::Retained, Some("transport refused"))
+        .expect("retains");
+    assert_eq!(
+        engine.outbox_claim(5).expect("too early").len(),
+        0,
+        "a retained message waits five minutes"
+    );
+    fixture.clock.advance(301);
+    assert_eq!(engine.outbox_claim(5).expect("due again").len(), 1);
+}
+
+// --- 7. redirect, reopen, and three strikes ---------------------------------
+
+#[test]
+fn a_redirect_needs_guidance_and_a_turn_to_redirect() {
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    match engine.redirect(&redirect_request(A, "", "work")) {
+        Err(Error::Refused(Refusal::RedirectRequiresGuidance)) => {}
+        other => panic!("expected a guidance refusal, got {other:?}"),
+    }
+    match engine.redirect(&redirect_request(A, "do it again", "work")) {
+        Err(Error::Refused(Refusal::NoTurnToRedirect { state })) => {
+            assert_eq!(state, SessionState::Pending);
+        }
+        other => panic!("expected nothing to redirect, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_redirect_reuses_the_session_and_counts_turns() {
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    engine.claim(A, "sparky", 30).expect("claims");
+    engine.start(A, "").expect("starts");
+
+    let outcome = engine
+        .redirect(&redirect_request(A, "the tests do not run", "work"))
+        .expect("redirects");
+    assert_eq!(
+        outcome,
+        story_session_lease::Redirected::Reused {
+            session: engine.session(A).expect("session").session_id,
+            turn: 2,
+            max_turns: 3,
+        }
+    );
+    let session = engine.session(A).expect("session");
+    assert_eq!(session.state, SessionState::Pending);
+    assert_eq!(session.claimed_by, None);
+    assert_eq!(session.guidance.as_deref(), Some("the tests do not run"));
+    assert_eq!(
+        fixture.queue.workflow_state(A).expect("queue"),
+        Some("Ready".to_owned())
+    );
+}
+
+#[test]
+fn three_strikes_hands_the_story_to_research() {
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    for turn in 0..3 {
+        engine.claim(A, "sparky", 30).expect("claims");
+        engine.start(A, "").expect("starts");
+        if turn < 2 {
+            engine
+                .redirect(&redirect_request(A, "still wrong", "work"))
+                .expect("redirects");
+        }
+    }
+    let outcome = engine
+        .redirect(&redirect_request(A, "still wrong", "work"))
+        .expect("escalates");
+    assert_eq!(
+        outcome,
+        story_session_lease::Redirected::Escalated {
+            to: "doc-brown".to_owned(),
+            turns: 3,
+        }
+    );
+    let session = engine.session(A).expect("session");
+    assert_eq!(session.state, SessionState::HandedOff);
+    assert_eq!(session.closure_reason.as_deref(), Some("redirect-limit"));
+    assert_eq!(session.closure_target.as_deref(), Some("doc-brown"));
+    assert!(
+        session.receipt_digest.is_some(),
+        "an escalation is a closure"
+    );
+    assert_eq!(
+        fixture.queue.workflow_state(A).expect("queue"),
+        Some("Assigned".to_owned())
+    );
+}
+
+#[test]
+fn turns_spent_on_infrastructure_go_to_the_dead_letter_queue() {
+    // A worker that never got to work has not missed three times; sending that to research asks for a
+    // study of a fault nobody there can see.
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    for _ in 0..3 {
+        engine.claim(A, "sparky", 30).expect("claims");
+        engine.start(A, "").expect("starts");
+        engine
+            .redirect(&redirect_request(A, "capacity refused", "infra"))
+            .expect("redirects");
+    }
+    // The third redirect already spent the limit: each redirect re-queues, and the claim increments.
+    let session = engine.session(A).expect("session");
+    assert_eq!(session.state, SessionState::HandedOff);
+    assert_eq!(session.closure_target.as_deref(), Some("dead-letter"));
+    let writes = fixture.queue.writes();
+    assert!(
+        writes.iter().any(|(_, state, _)| state == "dead-letter"),
+        "{writes:?}"
+    );
+}
+
+#[test]
+fn a_reopen_returns_review_work_to_the_queue_and_clears_the_closure() {
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    engine.claim(A, "sparky", 30).expect("claims");
+    engine.start(A, "").expect("starts");
+    engine
+        .close(&CloseRequest {
+            story_id: A,
+            state: "handed-off",
+            reason: "worker-returned",
+            external_ref: "pr-1",
+            target: "review",
+            note: "",
+        })
+        .expect("hands off");
+
+    let outcome = engine
+        .reopen(&redirect_request(A, "one more pass", "work"))
+        .expect("reopens");
+    assert!(matches!(
+        outcome,
+        story_session_lease::Redirected::Reused { turn: 2, .. }
+    ));
+    let session = engine.session(A).expect("session");
+    assert_eq!(session.state, SessionState::Pending);
+    assert_eq!(session.closure_reason, None);
+    assert_eq!(session.closure_target, None);
+    assert_eq!(
+        session.receipt, None,
+        "the previous receipt belongs to the previous turn"
+    );
+    assert_eq!(session.attempt, 2);
+}
+
+#[test]
+fn a_reopen_of_work_closed_somewhere_else_is_refused() {
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    engine.claim(A, "sparky", 30).expect("claims");
+    engine
+        .close(&CloseRequest {
+            story_id: A,
+            state: "done",
+            reason: "completed",
+            external_ref: "",
+            target: "",
+            note: "",
+        })
+        .expect("closes");
+    match engine.reopen(&redirect_request(A, "again", "work")) {
+        Err(Error::Refused(Refusal::ClosedForTarget { target })) => assert_eq!(target, None),
+        other => panic!("expected a closed-for-target refusal, got {other:?}"),
+    }
+}
+
+// --- the invariants the probe cannot reach ----------------------------------
+
+/// One winner, however many claimers. The lease is what makes a story single-owner, and the whole
+/// point of the conditional claim is that the answer does not depend on how the callers were timed.
+///
+/// Each claimer asks the factory for its own handle *before* the barrier, so whatever a handle costs
+/// to set up is paid before the race starts: what races is the claim, not the constructor.
+fn race(claimers: usize, make: impl Fn() -> Arc<dyn LeaseStore> + Sync) -> (usize, usize) {
+    let clock = Arc::new(ManualClock::at(T0));
+    let barrier = Arc::new(Barrier::new(claimers));
+    let mut handles = Vec::new();
+    for index in 0..claimers {
+        let store = make();
+        let clock = Arc::clone(&clock);
+        let barrier = Arc::clone(&barrier);
+        handles.push(std::thread::spawn(move || {
+            let profile = Profile::default_profile();
+            let queue = NullQueue;
+            let engine =
+                LeaseEngine::new(store.as_ref(), clock.as_ref(), &profile, &queue, "racer");
+            barrier.wait();
+            engine.claim(A, &format!("worker-{index}"), 30).is_ok()
+        }));
+    }
+    let mut winners = 0;
+    let mut refused = 0;
+    for handle in handles {
+        if handle.join().expect("the thread did not panic") {
+            winners += 1;
+        } else {
+            refused += 1;
+        }
+    }
+    (winners, refused)
+}
+
+#[test]
+fn the_memory_store_yields_exactly_one_winner() {
+    let store: Arc<dyn LeaseStore> = Arc::new(MemoryStore::new());
+    let clock = ManualClock::at(T0);
+    let profile = Profile::default_profile();
+    let queue = NullQueue;
+    LeaseEngine::new(store.as_ref(), &clock, &profile, &queue, "alice")
+        .enqueue(A, "worker/loop@abc123", "", "")
+        .expect("enqueues");
+
+    assert_eq!(race(16, || Arc::clone(&store)), (1, 15));
+    let session = store
+        .session_by_story(A)
+        .expect("reads")
+        .expect("a session");
+    assert_eq!(session.attempt, 1, "one claim, not sixteen");
+}
+
+#[test]
+fn the_sqlite_store_yields_exactly_one_winner() {
+    let path = temp_path("race");
+    {
+        let store = SqliteStore::open(&path).expect("opens");
+        let clock = ManualClock::at(T0);
+        let profile = Profile::default_profile();
+        let queue = NullQueue;
+        LeaseEngine::new(&store, &clock, &profile, &queue, "alice")
+            .enqueue(A, "worker/loop@abc123", "", "")
+            .expect("enqueues");
+    }
+
+    // A handle per claimer: two processes claiming at once is what the store has to survive, and it is
+    // what gives this test teeth. A single shared handle would only prove that a mutex works.
+    assert_eq!(
+        race(16, || Arc::new(SqliteStore::open(&path).expect("opens"))
+            as Arc<dyn LeaseStore>),
+        (1, 15)
+    );
+
+    let store = SqliteStore::open(&path).expect("reopens");
+    let session = store
+        .session_by_story(A)
+        .expect("reads")
+        .expect("a session");
+    assert_eq!(session.state, SessionState::Claimed);
+    assert_eq!(session.attempt, 1, "one claim, not sixteen");
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn a_sqlite_session_survives_a_restart() {
+    let path = temp_path("restart");
+    let session_id;
+    let receipt;
+    {
+        let store = SqliteStore::open(&path).expect("opens");
+        let clock = ManualClock::at(T0);
+        let queue = MemoryQueue::new();
+        queue.seed(A, "Running");
+        let profile = Profile::default_profile();
+        let engine = LeaseEngine::new(&store, &clock, &profile, &queue, "alice");
+        let enqueued = engine
+            .enqueue(A, "worker/loop@abc123", "", "payload")
+            .expect("enqueues");
+        engine.claim(A, "sparky", 30).expect("claims");
+        engine.start(A, "working").expect("starts");
+        engine.heartbeat(A, 60).expect("heartbeats");
+        let closed = engine
+            .close(&CloseRequest {
+                story_id: A,
+                state: "done",
+                reason: "completed",
+                external_ref: "TASK-1",
+                target: "",
+                note: "survives",
+            })
+            .expect("closes");
+        engine
+            .outbox_add("room_receipt", "story-a:receipt", "{}", None, Some(A))
+            .expect("adds");
+        session_id = enqueued.session;
+        receipt = closed.receipt;
+    }
+
+    // A new handle on the same file: nothing carried over in memory.
+    let store = SqliteStore::open(&path).expect("reopens");
+    let session = store
+        .session_by_story(A)
+        .expect("reads")
+        .expect("a session");
+    assert_eq!(session.session_id, session_id);
+    assert_eq!(session.state, SessionState::Done);
+    assert_eq!(session.attempt, 1);
+    assert_eq!(session.closure_reason.as_deref(), Some("completed"));
+    assert_eq!(session.external_ref.as_deref(), Some("TASK-1"));
+    assert_eq!(session.receipt_digest.as_deref(), Some(receipt.as_str()));
+    assert_eq!(session.payload, "payload");
+
+    let document = session.receipt.expect("a receipt");
+    let value = canonical_json::from_json(&document).expect("json");
+    assert_eq!(
+        canonical_json::canonical_sha256(&value).expect("digests"),
+        receipt
+    );
+
+    let transitions = store.transitions(A, 100).expect("history");
+    assert_eq!(
+        transitions
+            .iter()
+            .map(|t| (t.from_state.as_str(), t.to_state.as_str()))
+            .collect::<Vec<_>>(),
+        vec![
+            ("", "pending"),
+            ("pending", "claimed"),
+            ("claimed", "running"),
+            ("running", "done"),
+        ]
+    );
+    let outbox = store
+        .outbox("story-a:receipt")
+        .expect("reads")
+        .expect("a row");
+    assert_eq!(outbox.state, OutboxState::Pending);
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn the_transition_log_is_append_only() {
+    // The log is evidence: nothing in the store's surface can change a row it already wrote. This test
+    // asserts the property the trait promises, and it stays honest because `LeaseStore` offers no
+    // update or delete for a transition at all — the assertion is on behaviour, not on a comment.
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    engine.claim(A, "sparky", 30).expect("claims");
+    engine.start(A, "").expect("starts");
+    let first = engine.history(A, 100).expect("history");
+    engine.heartbeat(A, 30).expect("heartbeats");
+    engine
+        .start(A, "")
+        .expect_err("start is refused from running");
+    let second = engine.history(A, 100).expect("history");
+    assert_eq!(second, first, "a refusal writes nothing");
+    assert_eq!(
+        second.iter().map(|t| t.seq).collect::<Vec<_>>(),
+        vec![1, 2, 3],
+        "sequence numbers are dense and increasing"
+    );
+}
+
+fn temp_path(label: &str) -> std::path::PathBuf {
+    let directory = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));
+    std::fs::create_dir_all(directory).expect("creates the temp directory");
+    directory.join(format!("lease-{label}-{}.sqlite", std::process::id()))
+}

@@ -6,6 +6,7 @@ members = [
     "crates/redact",
     "crates/rar-authority",
     "crates/segment-budget",
+    "crates/story-session-lease",
 ]
 
 [workspace.package]

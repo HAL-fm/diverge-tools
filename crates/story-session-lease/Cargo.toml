@@ -1,0 +1,21 @@
+[package]
+name = "story-session-lease"
+version = "0.1.0"
+description = "The story loop's execution state machine: sessions, leases, and an append-only transition log"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+canonical-json = { path = "../canonical-json" }
+naming-profile = { path = "../naming-profile" }
+rusqlite = { version = "0.40", features = ["bundled"] }
+serde_json = "1"
+
+[dev-dependencies]
+canonical-json = { path = "../canonical-json" }
+serde_json = "1"
