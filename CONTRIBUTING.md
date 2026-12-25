@@ -25,6 +25,10 @@ Crates carry generic roles — `participant`, `event`, `evidence`, `criterion`, 
 appear in a crate. HAL-fm's names arrive as a naming profile (data, loaded at startup), and the
 interim `scripts/naming-check.sh` fails the gate when one leaks in.
 
+A line may name one deliberately, to explain why it is refused, if it carries `id-contract: mention`
+— the estate's own marker for a documented mention. A name on a line that also mentions an allowed
+identifier still passes, so a reviewer reads the diff rather than trusting the script.
+
 ## 3. Bytes that a signature covers have golden vectors
 
 Any crate that produces or consumes canonical bytes ships the vectors it was built against, and the
