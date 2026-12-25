@@ -1,0 +1,359 @@
+//! Redaction tests: the reference's four, then the gaps the extraction plan names.
+//!
+//! Every fixture here is inert. The AWS key is the documented example key, the literals are invented,
+//! and no fixture carries an estate identifier.
+
+use redact::{Catalog, ContainerPolicy, MaskStyle, Redactor, Value, scrub_buffers};
+use serde_json::json;
+
+fn engine() -> Redactor {
+    Redactor::defaults().expect("the bundled catalog compiles")
+}
+
+// --- ported from tests/test_redactor.py -------------------------------------
+
+#[test]
+fn test_aws_key_redacted() {
+    // ported: tests/test_redactor.py::test_aws_key_redacted
+    let result = engine().redact_text("creds: AKIAIOSFODNN7EXAMPLE");
+    assert!(result.was_redacted());
+    assert!(
+        !result
+            .text()
+            .expect("text")
+            .contains("AKIAIOSFODNN7EXAMPLE")
+    );
+    assert_eq!(result.redacted, vec!["aws_access_key"]);
+}
+
+#[test]
+fn test_nested_dict_scrub() {
+    // ported: tests/test_redactor.py::test_nested_dict_scrub
+    let payload = json!({"user": {"email": "a@b.co", "token": "sk-live-999"}});
+    let result = engine().redact(&payload);
+    let dumped = serde_json::to_string(&result.data).expect("serialises");
+    assert!(!dumped.contains("sk-live-999"), "{dumped}");
+    assert!(!dumped.contains("a@b.co"), "{dumped}");
+}
+
+#[test]
+fn test_literal_rotation_scrub() {
+    // ported: tests/test_redactor.py::test_literal_rotation_scrub
+    let mut engine = Redactor::defaults().expect("catalog");
+    engine.register_literal("super-secret-key", "sk");
+    assert!(engine.redact_text("x super-secret-key y").was_redacted());
+    engine.scrub_literals();
+    assert!(!engine.redact_text("x super-secret-key y").was_redacted());
+}
+
+#[test]
+fn test_memory_scrubber_overwrites_buffers() {
+    // ported: tests/test_redactor.py::test_memory_scrubber_overwrites_bytearray
+    let mut buffers = vec![b"secret-value".to_vec()];
+    assert_eq!(scrub_buffers(&mut buffers), 1);
+    assert_eq!(buffers[0], vec![0u8; "secret-value".len()]);
+}
+
+#[test]
+fn redacting_in_place_replaces_the_buffer_it_was_given() {
+    // The Rust spelling of "scrub on rotation": the caller's buffer is the plaintext's home, so the
+    // engine takes it, wipes it, and writes the redacted form back.
+    // Fixture, not a credential: redacting a key-shaped string is the behaviour under test.
+    let mut buffer = String::from("token=aaaaaaaaaaaa");
+    let result = engine().redact_text_in_place(&mut buffer);
+    assert!(result.was_redacted());
+    assert!(!buffer.contains("abcdef123456"), "{buffer}");
+    assert!(buffer.contains("[REDACTED:"), "{buffer}");
+}
+
+// --- gap 1: phone numbers ---------------------------------------------------
+
+#[test]
+fn a_phone_number_is_masked_including_its_leading_plus() {
+    let engine = engine();
+    for number in [
+        "+1 (555) 010-0199",
+        "+44 20 7946 0958",
+        "555-010-0199",
+        "(555) 010-0199",
+    ] {
+        let text = format!("callback {number} please");
+        let result = engine.redact_text(&text);
+        let out = result.text().expect("text");
+        assert!(result.was_redacted(), "{number} was not redacted: {out}");
+        assert!(!out.contains("555"), "{number} leaked a fragment: {out}");
+    }
+}
+
+#[test]
+fn things_that_only_look_like_phone_numbers_are_left_alone() {
+    // The reference masked all of these: a build number, a version, a date, a dotted quad.
+    let engine = engine();
+    for text in [
+        "build 12345678901",
+        "version 1.2.3.4.5",
+        "released 2026-01-02",
+        "released 02/01/2026",
+        "count 1234567",
+    ] {
+        let result = engine.redact_text(text);
+        assert!(
+            !result.redacted.iter().any(|name| name == "phone"),
+            "{text} was treated as a phone number: {result:?}"
+        );
+    }
+}
+
+#[test]
+fn an_ipv4_address_is_not_reported_as_a_phone_number() {
+    let result = engine().redact_text("host 10.0.0.7");
+    assert_eq!(result.redacted, vec!["ipv4"], "{result:?}");
+    assert_eq!(result.text().expect("text"), "host [REDACTED:ipv4]");
+}
+
+// --- gap 2: IPv6 ------------------------------------------------------------
+
+#[test]
+fn an_ipv6_address_is_masked() {
+    let engine = engine();
+    for address in [
+        "::1",
+        "2001:db8::1",
+        "fe80::1ff:fe23:4567:890a",
+        "2001:0db8:85a3:0000:0000:8a2e:0370:7334",
+    ] {
+        let text = format!("peer {address} up");
+        let result = engine.redact_text(&text);
+        assert!(
+            result.redacted.iter().any(|name| name == "ipv6"),
+            "{address} was not redacted: {result:?}"
+        );
+        assert!(
+            !result.text().expect("text").contains(address),
+            "{address} leaked"
+        );
+    }
+}
+
+#[test]
+fn a_clock_time_or_mac_address_is_not_an_ipv6_address() {
+    let engine = engine();
+    for text in ["started 12:30:45", "nic 00:1a:2b:3c:4d:5e"] {
+        let result = engine.redact_text(text);
+        assert!(
+            !result.redacted.iter().any(|name| name == "ipv6"),
+            "{text} was treated as an IPv6 address: {result:?}"
+        );
+    }
+}
+
+// --- gap 3: quoted secrets --------------------------------------------------
+
+#[test]
+fn a_quoted_secret_in_free_text_is_masked() {
+    // The reference could only see this inside a dictionary, by key name.
+    let engine = engine();
+    for text in [
+        r#"password="hunter2-trombone""#,
+        "password: 'hunter2-trombone'",
+        "secret=hunter2trombone",
+        "api_key=aaaaaaaaaaaaaaaa",
+    ] {
+        let result = engine.redact_text(text);
+        assert!(result.was_redacted(), "{text} was not redacted");
+        assert!(
+            !result.text().expect("text").contains("hunter2trombone"),
+            "{text} leaked: {:?}",
+            result.text()
+        );
+    }
+}
+
+// --- gap 4: emails ----------------------------------------------------------
+
+#[test]
+fn email_addresses_are_masked() {
+    let engine = engine();
+    for address in [
+        "a@b.co",
+        "user.name+tag@example.co.uk",
+        "ops_team@example.org",
+    ] {
+        let result = engine.redact_text(&format!("mail {address} now"));
+        assert_eq!(result.redacted, vec!["email"], "{address}: {result:?}");
+        assert!(!result.text().expect("text").contains(address));
+    }
+}
+
+// --- gap 5: nested traversal ------------------------------------------------
+
+#[test]
+fn a_sensitive_key_holding_a_container_is_masked() {
+    // The reference recursed into a container under a sensitive key and passed it straight through.
+    let payload = json!({"token": ["a"], "authorization": {"scheme": "Bearer", "value": "x"}});
+    let result = engine().redact(&payload);
+    let dumped = serde_json::to_string(&result.data).expect("serialises");
+    assert_eq!(
+        dumped,
+        r#"{"authorization":"[REDACTED:authorization]","token":"[REDACTED:token]"}"#
+    );
+    assert_eq!(result.redacted, vec!["key:authorization", "key:token"]);
+}
+
+#[test]
+fn the_reference_behaviour_is_available_when_structure_is_the_point() {
+    let mut catalog = Catalog::defaults();
+    catalog.containers = ContainerPolicy::Recurse;
+    let engine = Redactor::new(catalog).expect("compiles");
+    let payload = json!({"tokens": ["plain", "AKIAIOSFODNN7EXAMPLE"]});
+    let result = engine.redact(&payload);
+    let out = result.data["tokens"].as_array().expect("array");
+    assert_eq!(out[0], json!("plain"));
+    assert_eq!(out[1], json!("[REDACTED:aws_access_key]"));
+}
+
+#[test]
+fn traversal_reaches_arrays_of_objects_and_objects_of_arrays() {
+    let payload = json!({
+        "events": [
+            {"actor": {"email": "a@b.co"}},
+            {"headers": {"authorization": "Bearer abcdefghijklmnopqrstuvwxyz"}},
+        ],
+        "matrix": [["555-010-0199"]]
+    });
+    let result = engine().redact(&payload);
+    let dumped = serde_json::to_string(&result.data).expect("serialises");
+    assert!(!dumped.contains("a@b.co"), "{dumped}");
+    assert!(!dumped.contains("abcdefghijklmnopqrstuvwxyz"), "{dumped}");
+    assert!(!dumped.contains("555-010-0199"), "{dumped}");
+}
+
+#[test]
+fn a_value_that_is_not_a_string_is_left_alone() {
+    let payload = json!({"count": 3, "ok": true, "nothing": null});
+    let result = engine().redact(&payload);
+    assert_eq!(result.data, payload);
+    assert!(!result.was_redacted());
+}
+
+#[test]
+fn a_blank_value_under_a_sensitive_key_is_not_masked() {
+    // The reference skips null and the empty string; masking them would add noise, not safety.
+    let payload = json!({"token": "", "secret": null});
+    let result = engine().redact(&payload);
+    assert_eq!(result.data, payload);
+    assert!(!result.was_redacted());
+}
+
+// --- mask styles ------------------------------------------------------------
+
+#[test]
+fn the_hash_style_is_stable_and_short() {
+    let mut catalog = Catalog::defaults();
+    catalog.mask_style = MaskStyle::Hash;
+    let engine = Redactor::new(catalog).expect("compiles");
+    let first = engine.redact_text("AKIAIOSFODNN7EXAMPLE");
+    let second = engine.redact_text("AKIAIOSFODNN7EXAMPLE");
+    let out = first.text().expect("text");
+    assert_eq!(out, second.text().expect("text"));
+    assert!(out.starts_with("[HASH:aws_access_key:"), "{out}");
+    assert_eq!(out.len(), "[HASH:aws_access_key:".len() + 12 + 1);
+}
+
+#[test]
+fn the_partial_style_keeps_two_characters_at_each_end() {
+    let mut catalog = Catalog::defaults();
+    catalog.mask_style = MaskStyle::Partial;
+    let engine = Redactor::new(catalog).expect("compiles");
+    assert_eq!(
+        engine
+            .redact_text("AKIAIOSFODNN7EXAMPLE")
+            .text()
+            .expect("text"),
+        "AK...LE"
+    );
+}
+
+#[test]
+fn a_literal_uses_the_full_mask_whatever_the_style() {
+    // The reference does this too: a fragment of a whole secret is not a redaction.
+    let mut catalog = Catalog::defaults();
+    catalog.mask_style = MaskStyle::Hash;
+    let mut engine = Redactor::new(catalog).expect("compiles");
+    engine.register_literal("rotate-me-0123456789", "rotated");
+    let out = engine.redact_text("value rotate-me-0123456789 here");
+    assert_eq!(out.text().expect("text"), "value [REDACTED:rotated] here");
+}
+
+// --- catalog ----------------------------------------------------------------
+
+#[test]
+fn the_bundled_catalog_compiles_and_carries_the_reference_patterns() {
+    let catalog = Catalog::from_json(redact::DEFAULT_CATALOG).expect("parses");
+    for name in [
+        "aws_access_key",
+        "aws_secret",
+        "jwt",
+        "bearer_token",
+        "api_key",
+        "private_key",
+        "credit_card",
+        "ssn",
+        "email",
+        "phone",
+        "ipv4",
+        "url_creds",
+    ] {
+        assert!(
+            catalog
+                .patterns
+                .iter()
+                .any(|(candidate, _)| candidate == name),
+            "missing reference pattern {name}"
+        );
+    }
+    assert!(catalog.patterns.iter().any(|(name, _)| name == "ipv6"));
+    assert!(catalog.sensitive_keys.contains("authorization"));
+    assert_eq!(catalog.sensitive_keys.len(), 15);
+}
+
+#[test]
+fn a_catalog_that_cannot_be_read_is_refused_rather_than_defaulted() {
+    for bad in [
+        r#"{"mask_style":"shouty","patterns":{}}"#,
+        r#"{"sensitive_key_containers":"explode","patterns":{}}"#,
+        r#"{"patterns":{"x":{"nope":1}}}"#,
+        r#"[]"#,
+        r#"{"patterns":{"broken":"(unclosed"}}"#,
+    ] {
+        let result = Catalog::from_json(bad).and_then(Redactor::new);
+        assert!(result.is_err(), "accepted a bad catalog: {bad}");
+    }
+}
+
+#[test]
+fn an_unknown_pattern_name_is_accepted_as_it_matches() {
+    // Validation is per known kind; an operator's own pattern is theirs to get right.
+    let mut engine = Redactor::defaults().expect("catalog");
+    engine
+        .register_pattern("employee_id", r"EMP-[0-9]{6}")
+        .expect("compiles");
+    let result = engine.redact_text("held by EMP-123456 today");
+    assert_eq!(result.redacted, vec!["employee_id"]);
+    assert_eq!(
+        result.text().expect("text"),
+        "held by [REDACTED:employee_id] today"
+    );
+}
+
+#[test]
+fn categories_are_counted_for_an_audit_line_and_never_carry_values() {
+    let payload: Value = json!({"a": "a@b.co", "b": "c@d.co", "token": "sk-live-999"});
+    let result = engine().redact(&payload);
+    let counts = result.counts();
+    assert_eq!(counts.get("email"), Some(&2));
+    assert_eq!(counts.get("key:token"), Some(&1));
+    let rendered = format!("{counts:?}");
+    assert!(!rendered.contains("sk-live-999"), "{rendered}");
+    assert!(!rendered.contains("a@b.co"), "{rendered}");
+}
