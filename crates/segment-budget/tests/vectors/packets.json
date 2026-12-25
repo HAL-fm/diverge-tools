@@ -1,0 +1,106 @@
+[
+  {
+    "story_id": "story-1",
+    "packet": {
+      "story": {
+        "id": "story-1",
+        "subject": "Add the ward context cap to the dispatch payload",
+        "state": "Running",
+        "attempt": 1,
+        "branch": "feat/ward-cap"
+      },
+      "acceptance": [
+        "the cap is passed",
+        "an oversized packet is refused"
+      ],
+      "description": "The conductor must pass the ward's cap into the payload.",
+      "remaining_work": [
+        "write the payload field",
+        "open the PR"
+      ],
+      "checkpoint": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "ward": {
+        "name": "surgical",
+        "context_cap_tokens": 26000
+      },
+      "consumed": {
+        "tokens": 12000,
+        "seconds": 300
+      },
+      "digest": "sha256:3e339a63bff1ca35048f1f14bb27d4d6eec071c56c8ce2e2d94910cb2d3f5c2d"
+    },
+    "digest": "sha256:3e339a63bff1ca35048f1f14bb27d4d6eec071c56c8ce2e2d94910cb2d3f5c2d",
+    "body": "{\n \"story\": {\n  \"id\": \"story-1\",\n  \"subject\": \"Add the ward context cap to the dispatch payload\",\n  \"state\": \"Running\",\n  \"attempt\": 1,\n  \"branch\": \"feat/ward-cap\"\n },\n \"acceptance\": [\n  \"the cap is passed\",\n  \"an oversized packet is refused\"\n ],\n \"description\": \"The conductor must pass the ward's cap into the payload.\",\n \"remaining_work\": [\n  \"write the payload field\",\n  \"open the PR\"\n ],\n \"checkpoint\": {\n  \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n },\n \"ward\": {\n  \"name\": \"surgical\",\n  \"context_cap_tokens\": 26000\n },\n \"consumed\": {\n  \"tokens\": 12000,\n  \"seconds\": 300\n }\n}",
+    "body_chars": 588,
+    "tokens": 162,
+    "tokens_method": "chars/4 x1.10"
+  },
+  {
+    "story_id": "story-2",
+    "packet": {
+      "story": {
+        "id": "story-2",
+        "subject": "Naïve text — a ✓ in the subject",
+        "state": "Ready",
+        "attempt": 3,
+        "branch": "feat/unicode"
+      },
+      "acceptance": [],
+      "description": "unicode in a packet must not change the byte count, only the characters",
+      "remaining_work": [
+        "one thing"
+      ],
+      "checkpoint": null,
+      "ward": {
+        "name": "wide",
+        "context_cap_tokens": 9000
+      },
+      "consumed": {
+        "tokens": 0,
+        "seconds": 0
+      },
+      "digest": "sha256:628cc9f9243befe5023b5ba48e43e4ebc25ffddfd5b7986d0caaa89dcb401702"
+    },
+    "digest": "sha256:628cc9f9243befe5023b5ba48e43e4ebc25ffddfd5b7986d0caaa89dcb401702",
+    "body": "{\n \"story\": {\n  \"id\": \"story-2\",\n  \"subject\": \"Naïve text — a ✓ in the subject\",\n  \"state\": \"Ready\",\n  \"attempt\": 3,\n  \"branch\": \"feat/unicode\"\n },\n \"acceptance\": [],\n \"description\": \"unicode in a packet must not change the byte count, only the characters\",\n \"remaining_work\": [\n  \"one thing\"\n ],\n \"checkpoint\": null,\n \"ward\": {\n  \"name\": \"wide\",\n  \"context_cap_tokens\": 9000\n },\n \"consumed\": {\n  \"tokens\": 0,\n  \"seconds\": 0\n }\n}",
+    "body_chars": 429,
+    "tokens": 119,
+    "tokens_method": "chars/4 x1.10"
+  },
+  {
+    "story_id": "story-3",
+    "packet": {
+      "story": {
+        "id": "story-3",
+        "subject": "A packet that cannot fit",
+        "state": "Assigned",
+        "attempt": 1,
+        "branch": "feat/cap"
+      },
+      "acceptance": [
+        "the cap is enforced before the model sees the text"
+      ],
+      "description": "this one is only interesting because the cap refuses it",
+      "remaining_work": [
+        "nothing will run"
+      ],
+      "checkpoint": null,
+      "ward": {
+        "name": "narrow",
+        "context_cap_tokens": 60
+      },
+      "consumed": {
+        "tokens": 0,
+        "seconds": 0
+      },
+      "digest": "sha256:4ac7acbe5c252b47f8aad095c96f73f4c8bdffe4b7b38b169a1eaf46975dc41e"
+    },
+    "digest": "sha256:4ac7acbe5c252b47f8aad095c96f73f4c8bdffe4b7b38b169a1eaf46975dc41e",
+    "body": "{\n \"story\": {\n  \"id\": \"story-3\",\n  \"subject\": \"A packet that cannot fit\",\n  \"state\": \"Assigned\",\n  \"attempt\": 1,\n  \"branch\": \"feat/cap\"\n },\n \"acceptance\": [\n  \"the cap is enforced before the model sees the text\"\n ],\n \"description\": \"this one is only interesting because the cap refuses it\",\n \"remaining_work\": [\n  \"nothing will run\"\n ],\n \"checkpoint\": null,\n \"ward\": {\n  \"name\": \"narrow\",\n  \"context_cap_tokens\": 60\n },\n \"consumed\": {\n  \"tokens\": 0,\n  \"seconds\": 0\n }\n}",
+    "body_chars": 469,
+    "tokens": 130,
+    "tokens_method": "chars/4 x1.10"
+  }
+]
