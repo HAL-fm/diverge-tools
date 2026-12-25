@@ -114,7 +114,9 @@ fn the_default_profile_speaks_diverge_roles_and_nothing_else() {
     assert_eq!(profile.prefix_for("evidence"), Some("diverge:evidence:"));
     assert_eq!(profile.prefix_for("widget"), None);
 
-    let registry = profile.to_registry().expect("the default profile renders");
+    let registry = profile
+        .to_role_registry()
+        .expect("the default profile renders");
     let verdict = registry.classify("diverge:evidence:artifact-0001");
     assert!(matches!(verdict, Verdict::Ok { ref role, .. } if role.as_deref() == Some("evidence")));
 
@@ -131,7 +133,7 @@ fn the_default_profile_speaks_diverge_roles_and_nothing_else() {
 
 #[test]
 fn a_profile_derived_from_a_registry_takes_its_roles_from_the_classes() {
-    let profile = Profile::from_registry(&registry());
+    let profile = Profile::from_registry(&registry()).expect("the synthetic registry derives");
     for role in [
         "knowledge",
         "evidence",
@@ -150,7 +152,7 @@ fn a_profile_derived_from_a_registry_takes_its_roles_from_the_classes() {
 fn the_dialect_check_follows_the_registrys_declared_subject_prefix() {
     // The reference pins the dialect check to one root; in the port the root is data. This test uses
     // an inert root so it proves the mechanism without putting an estate name in the crate. The
-    // parity vectors cover the estate's own root, because that registry declares it.
+    // parity vectors cover the same mechanism on the vector registry.
     let registry = Registry::from_json(
         r#"{"subject_prefix":"urn:sub:","prefixes":[
              {"prefix":"urn:sub:","class":"subject",
@@ -176,19 +178,140 @@ fn the_dialect_check_follows_the_registrys_declared_subject_prefix() {
 }
 
 #[test]
-fn a_registry_without_a_declared_subject_prefix_gets_no_dialect_check() {
-    // Honest default: the classifier will not guess which prefix is the subject root, so nothing is
-    // checked rather than a different vocabulary being checked under the wrong name.
+fn an_undeclared_subject_root_is_inferred_when_exactly_one_prefix_declares_platforms() {
+    // Fail closed: a registry that carries a dialect vocabulary and does not say which prefix owns it
+    // is still checked, because exactly one prefix can own it.
+    let registry = Registry::from_json(
+        r#"{"prefixes":[{"prefix":"urn:sub:","class":"subject",
+             "pattern":"^urn:sub:[a-z0-9.\\-]+:[a-z0-9\\-]+:[a-z0-9._\\-]+$",
+             "platforms":[{"platform":"alpha.fleet"}]}]}"#,
+    )
+    .expect("registry");
+    assert_eq!(registry.subject_prefix.as_deref(), Some("urn:sub:"));
+    let verdict = registry.classify("urn:sub:gamma.unknown:device:ws-014");
+    assert!(
+        matches!(
+            verdict,
+            Verdict::Denied {
+                code: "I6/UNREGISTERED-DIALECT",
+                ..
+            }
+        ),
+        "an unregistered dialect must be refused even when subject_prefix is omitted: {verdict:?}"
+    );
+}
+
+#[test]
+fn an_ambiguous_registry_refuses_to_load() {
+    // Two prefixes could be the subject root and the registry does not say which. Refusing the load
+    // beats silently checking the wrong vocabulary.
+    let error = Registry::from_json(
+        r#"{"prefixes":[
+             {"prefix":"urn:sub:","class":"subject","pattern":"^urn:sub:[a-z0-9.\\-]+:[a-z0-9\\-]+:[a-z0-9._\\-]+$",
+              "platforms":[{"platform":"alpha.fleet"}]},
+             {"prefix":"urn:obj:","class":"object","pattern":"^urn:obj:[a-z0-9.\\-]+:[a-z0-9\\-]+:[a-z0-9._\\-]+$",
+              "platforms":[{"platform":"gamma.fleet"}]}]}"#,
+    )
+    .expect_err("an ambiguous subject root must not load");
+    assert!(error.to_string().contains("subject_prefix"), "{error}");
+    assert!(
+        error.to_string().contains("urn:obj:"),
+        "the refusal names both candidates: {error}"
+    );
+}
+
+#[test]
+fn a_subject_prefix_that_is_not_a_string_refuses_to_load() {
+    let error = Registry::from_json(
+        r#"{"subject_prefix":42,"prefixes":[{"prefix":"urn:sub:","pattern":"^urn:sub:x$"}]}"#,
+    )
+    .expect_err("a non-string subject_prefix must not load");
+    assert!(error.to_string().contains("must be a string"), "{error}");
+}
+
+#[test]
+fn a_subject_prefix_that_names_no_registered_prefix_refuses_to_load() {
+    let error = Registry::from_json(
+        r#"{"subject_prefix":"urn:other:","prefixes":[{"prefix":"urn:sub:","pattern":"^urn:sub:x$"}]}"#,
+    )
+    .expect_err("a subject_prefix with no matching prefix must not load");
+    assert!(error.to_string().contains("does not match"), "{error}");
+}
+
+#[test]
+fn a_registry_with_no_dialect_vocabulary_at_all_has_no_dialect_check() {
+    // Nothing in the registry claims a dialect vocabulary, so there is nothing to check — the one
+    // case where a missing subject root is not a misconfiguration.
     let registry = Registry::from_json(
         r#"{"prefixes":[{"prefix":"urn:sub:","class":"subject",
              "pattern":"^urn:sub:[a-z0-9.\\-]+:[a-z0-9\\-]+:[a-z0-9._\\-]+$"}]}"#,
     )
     .expect("registry");
     assert_eq!(registry.subject_prefix, None);
-    let verdict = registry.classify("urn:sub:gamma.unknown:device:ws-014");
     assert!(
-        verdict.is_ok(),
-        "expected no dialect check without a declared prefix: {verdict:?}"
+        registry
+            .classify("urn:sub:gamma.unknown:device:ws-014")
+            .is_ok()
+    );
+}
+
+#[test]
+fn a_class_carried_by_two_prefixes_refuses_to_derive_a_profile() {
+    // `class` groups identifiers for review; it is not a key, and the estate's own registry carries
+    // two prefixes under `record`. Deriving a profile would silently keep whichever came last.
+    let registry = Registry::from_json(
+        r#"{"prefixes":[
+             {"prefix":"criterion:","class":"record","pattern":"^criterion:[a-z0-9._@-]+$"},
+             {"prefix":"participant:","class":"record","pattern":"^participant:[a-z0-9._-]+$"}]}"#,
+    )
+    .expect("registry");
+    let error = Profile::from_registry(&registry).expect_err("a duplicate class must not derive");
+    assert!(error.to_string().contains("record"), "{error}");
+    assert!(
+        error.to_string().contains("explicit profile mapping"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_registry_rendered_from_a_profile_is_role_only() {
+    // The documented bound: a RoleBinding has nowhere to put prohibited prefixes, declaration
+    // patterns, kind grammars, platforms or a subject root, so the rendered registry enforces less.
+    // This test is the contract, so a caller cannot be surprised by the loss.
+    let profile = Profile::from_registry(&registry()).expect("derives");
+    let rendered = profile.to_role_registry().expect("renders");
+    assert_eq!(rendered.subject_prefix, None);
+    assert!(rendered.prohibited.is_empty());
+
+    // The full registry refuses this prefix by name; the rendered one only knows it is unregistered.
+    let full = registry().classify("legacy://bucket/key");
+    assert!(
+        matches!(
+            full,
+            Verdict::Denied {
+                code: "PROHIBITED",
+                ..
+            }
+        ),
+        "{full:?}"
+    );
+    let narrow = rendered.classify("legacy://bucket/key");
+    assert!(
+        matches!(
+            narrow,
+            Verdict::Denied {
+                code: "I6/UNREGISTERED",
+                ..
+            }
+        ),
+        "{narrow:?}"
+    );
+
+    // And the rendered one drops the dialect vocabulary entirely.
+    assert!(
+        rendered
+            .classify("urn:sub:gamma.unknown:device:ws-014")
+            .is_ok()
     );
 }
 

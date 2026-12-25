@@ -14,21 +14,28 @@
 //! is, and is told at start-up which prefix a participant carries. The estate's own profile is
 //! generated from its registry (see [`Profile::from_registry`]) and never enters this repository.
 //!
-//! # The subject dialect check is configuration, not a constant
+//! # The subject dialect check is configuration, and it fails closed
 //!
 //! The reference hard-codes one root when it validates the third segment of a subject identifier
 //! against a registered vocabulary. That name belongs to the estate, so this port takes it from the
-//! registry's `subject_prefix` field instead. A registry that declares no `subject_prefix` gets no
-//! dialect check — which is honest: a classifier cannot guess which of its prefixes is the subject
-//! one, and inventing a default would put an estate's root in a public crate.
+//! registry instead, and refuses a registry it cannot read unambiguously:
+//!
+//! * `subject_prefix` present but not a string, or naming a prefix the registry does not register:
+//!   the load fails;
+//! * `subject_prefix` absent while exactly one prefix declares a `platforms` vocabulary: that prefix
+//!   is the subject root;
+//! * `subject_prefix` absent while several prefixes declare `platforms`: the load fails, because a
+//!   classifier cannot choose and choosing would silently check the wrong vocabulary;
+//! * `subject_prefix` absent and no prefix declares `platforms`: there is no dialect vocabulary to
+//!   check, so no dialect check runs.
 //!
 //! The estate keeps today's behaviour by declaring that root as `subject_prefix` in its registry.
-//! That is a data change on their side, and it is the only behavioural divergence from the
-//! reference in this crate.
 //!
 //! The reference matches with `re.match`, which anchors at the start only. Every pattern in the
 //! registry happens to be wrapped in `^…$` already, but the port anchors explicitly so an unanchored
-//! pattern means the same thing here as it does there.
+//! pattern means the same thing here as it does there. One difference survives that: Python's `$`
+//! also matches before a trailing newline, while Rust's matches only at the end of the text, so the
+//! port is stricter about a token that carries a trailing `\n` — strip input before classifying it.
 
 use regex::Regex;
 use serde_json::Value as Json;
@@ -201,10 +208,47 @@ impl Registry {
                 replacement: string_field(entry, "replace_with"),
             });
         }
+        let declared = match data.get("subject_prefix") {
+            None | Some(Json::Null) => None,
+            Some(Json::String(root)) => Some(root.clone()),
+            Some(other) => {
+                return Err(Error::new(format!(
+                    "subject_prefix must be a string, found {other}"
+                )));
+            }
+        };
+        let platform_prefixes: Vec<&str> = prefixes
+            .iter()
+            .filter(|prefix| !prefix.platforms.is_empty())
+            .map(|prefix| prefix.prefix.as_str())
+            .collect();
+        // Fail closed: a registry that could check a dialect vocabulary and silently would not is
+        // worse than one that refuses to load. See the module docs.
+        let subject_prefix = match declared {
+            Some(root) => {
+                if !prefixes.iter().any(|prefix| prefix.prefix == root) {
+                    return Err(Error::new(format!(
+                        "subject_prefix '{root}' does not match any registered prefix"
+                    )));
+                }
+                Some(root)
+            }
+            None => match platform_prefixes.as_slice() {
+                [] => None,
+                [only] => Some((*only).to_owned()),
+                many => {
+                    return Err(Error::new(format!(
+                        "subject_prefix is not declared and {} prefixes declare a dialect vocabulary \
+                         ({many:?}); declare which one is the subject root",
+                        many.len()
+                    )));
+                }
+            },
+        };
         Ok(Self {
             prefixes,
             prohibited,
-            subject_prefix: string_field(data, "subject_prefix"),
+            subject_prefix,
         })
     }
 
@@ -435,13 +479,25 @@ impl Profile {
     ///
     /// This is how an estate keeps its own names without teaching the crate them — the estate's
     /// registry is its profile, generated at deploy time and never committed here.
-    #[must_use]
-    pub fn from_registry(registry: &Registry) -> Self {
-        let mut roles = BTreeMap::new();
+    ///
+    /// # Errors
+    /// When two prefixes carry the same `class`. `class` groups identifiers for review; it is not a
+    /// key, and the estate's own registry has two prefixes under `record`. A profile maps one role to
+    /// one prefix, so an ambiguous class is refused rather than resolved by whichever prefix happened
+    /// to be last: those registries use an explicit [`Profile`] mapping instead of derivation.
+    pub fn from_registry(registry: &Registry) -> Result<Self, Error> {
+        let mut roles: BTreeMap<String, RoleBinding> = BTreeMap::new();
         for prefix in &registry.prefixes {
             let Some(role) = prefix.role.clone() else {
                 continue;
             };
+            if let Some(existing) = roles.get(&role) {
+                return Err(Error::new(format!(
+                    "class '{role}' is carried by both '{}' and '{}'; a class that is not unique \
+                     needs an explicit profile mapping rather than derivation",
+                    existing.prefix, prefix.prefix
+                )));
+            }
             roles.insert(
                 role,
                 RoleBinding {
@@ -451,7 +507,7 @@ impl Profile {
                 },
             );
         }
-        Self { roles }
+        Ok(Self { roles })
     }
 
     /// The prefix a role carries.
@@ -471,11 +527,19 @@ impl Profile {
             .map(|(role, _)| role.as_str())
     }
 
-    /// Render this profile as a registry, so one classifier serves every operator.
+    /// Render this profile as a **role-only** registry: prefixes, their roles and their patterns.
+    ///
+    /// This is deliberately not a round trip. A [`RoleBinding`] carries a prefix, a pattern and
+    /// aliases — it has nowhere to put a prohibited prefix, a namespace `declaration_pattern`, a
+    /// `kind_grammars` vocabulary, a `platforms` dialect list, or a `subject_prefix`. So a registry
+    /// rendered from a profile enforces strictly less than the registry it was derived from:
+    /// `in_scope` covers the roles' own prefixes, `classify` refuses anything else as unregistered,
+    /// and no dialect check runs. Use it to classify role-shaped identifiers, never as a substitute
+    /// for the registry a verifier was configured with.
     ///
     /// # Errors
     /// A binding whose pattern does not compile.
-    pub fn to_registry(&self) -> Result<Registry, Error> {
+    pub fn to_role_registry(&self) -> Result<Registry, Error> {
         let mut prefixes = Vec::new();
         for (role, binding) in &self.roles {
             let entry = serde_json::json!({

@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "status": "active",
   "enforcement_mode": "strict",
-  "subject_prefix": "urn:hal:",
+  "subject_prefix": "urn:sub:",
   "notes": "Shape-identical to the estate's registry, with inert names. The port is graded against this: the real registry carries private vocabulary and never enters a public crate. A deployment generates its own profile from its own registry file.",
   "prefixes": [
     {
@@ -47,19 +47,19 @@
       "status": "active"
     },
     {
-      "prefix": "urn:hal:",
+      "prefix": "urn:sub:",
       "class": "subject",
       "authority_repo": "example/subjects",
-      "pattern": "^urn:hal:[a-z0-9][a-z0-9.\\-]*:[a-z0-9\\-]+:[a-z0-9][a-z0-9._\\-]*$",
-      "declaration_pattern": "^urn:hal:[a-z0-9][a-z0-9.\\-]*:[a-z0-9\\-]+$",
-      "example": "urn:hal:alpha.fleet:device:ws-014",
+      "pattern": "^urn:sub:[a-z0-9][a-z0-9.\\-]*:[a-z0-9\\-]+:[a-z0-9][a-z0-9._\\-]*$",
+      "declaration_pattern": "^urn:sub:[a-z0-9][a-z0-9.\\-]*:[a-z0-9\\-]+$",
+      "example": "urn:sub:alpha.fleet:device:ws-014",
       "hard_prefix": true,
       "segment_count": 3,
       "kind_grammars": [
         {
           "kind": "contract",
-          "pattern": "^urn:hal:[a-z0-9][a-z0-9.\\-]*:contract:[a-z0-9][a-z0-9._\\-]*@[0-9]+\\.[0-9]+\\.[0-9]+$",
-          "example": "urn:hal:alpha.fleet:contract:node@1.2.3"
+          "pattern": "^urn:sub:[a-z0-9][a-z0-9.\\-]*:contract:[a-z0-9][a-z0-9._\\-]*@[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "example": "urn:sub:alpha.fleet:contract:node@1.2.3"
         }
       ],
       "platforms": [

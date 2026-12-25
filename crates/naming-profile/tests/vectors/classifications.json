@@ -72,31 +72,31 @@
     "prefix": null
   },
   {
-    "token": "urn:hal:alpha.fleet:device:ws-014",
+    "token": "urn:sub:alpha.fleet:device:ws-014",
     "verdict": "ok",
     "code": null,
-    "prefix": "urn:hal:"
+    "prefix": "urn:sub:"
   },
   {
-    "token": "urn:hal:alpha.fleet:contract:node@1.2.3",
+    "token": "urn:sub:alpha.fleet:contract:node@1.2.3",
     "verdict": "ok",
     "code": null,
-    "prefix": "urn:hal:"
+    "prefix": "urn:sub:"
   },
   {
-    "token": "urn:hal:alpha.fleet:device",
+    "token": "urn:sub:alpha.fleet:device",
     "verdict": "info",
     "code": "DECLARATION",
     "prefix": null
   },
   {
-    "token": "urn:hal:gamma.unknown:device:ws-014",
+    "token": "urn:sub:gamma.unknown:device:ws-014",
     "verdict": "error",
     "code": "I6/UNREGISTERED-DIALECT",
     "prefix": null
   },
   {
-    "token": "urn:hal:",
+    "token": "urn:sub:",
     "verdict": "info",
     "code": "DECLARATION",
     "prefix": null

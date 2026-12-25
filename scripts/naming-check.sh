@@ -8,8 +8,10 @@
 # What is allowed to carry an organ name:
 #   - `reliquary.canonical/v1` and `reliquary.artifact-manifest/v0`: the rule and schema identifiers,
 #     which are the names of the standard the crate implements, not of the estate that authored it.
-#   - `tests/vectors/`: fixture data is a real HAL-fm document; the point is that the crate handles
-#     it without being taught the name.
+#   - `crates/canonical-json/tests/vectors/`: those two documents are a real manifest pair from the
+#     estate. The point of the crate is that it handles an estate document it was never taught; the
+#     exemption is named file by file below rather than granted to a directory, because a directory
+#     exemption is how a leak gets in unnoticed. Every other vector in this repository is inert.
 #   - any line carrying `id-contract: mention`, the estate's own marker for a documented mention: a
 #     comment that names a prefix in order to explain why the crate must not hardcode it.
 set -euo pipefail
@@ -18,11 +20,18 @@ cd "$(dirname "$0")/.."
 ORGANS='mnemosyne|criterium|reliquary|arachnoid|dura|pia|thought-machine|erpnext|hal-fm'
 ALLOWED='reliquary\.canonical/v1|reliquary\.artifact-manifest/v[0-9]|naming-check'
 
+# Real estate documents, exempt by name.
+exempt() {
+  case "$1" in
+    crates/canonical-json/tests/vectors/a-as-authored.json) return 0 ;;
+    crates/canonical-json/tests/vectors/b-reformatted.json) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 status=0
 while IFS= read -r file; do
-  case "$file" in
-    */tests/vectors/*) continue ;;
-  esac
+  if exempt "$file"; then continue; fi
   hits=$(grep -nEi "$ORGANS|urn:(hal|tm):" "$file" | grep -Ev "$ALLOWED" | grep -v 'id-contract: mention' || true)
   if [ -n "$hits" ]; then
     echo "naming: organ name in $file" >&2
