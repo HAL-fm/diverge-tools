@@ -1,0 +1,14 @@
+[package]
+name = "rar-authority"
+version = "0.1.0"
+description = "Scope ceilings, no-escalation grants, ACL decisions and per-platform entitlement scaling"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+naming-profile = { path = "../naming-profile" }
