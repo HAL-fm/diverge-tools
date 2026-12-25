@@ -1,8 +1,7 @@
 //! `redact` — sensitive-data redaction for text and nested payloads.
 //!
-//! Port of the estate's redaction engine (`woodway/security/redactor.py`,
-//! `woodway/security/scrubber.py`, catalog `config/redaction_patterns.json`). Three signals decide a
-//! redaction, and they are deliberately independent:
+//! Port of the estate's redaction engine: `security/redactor.py` and `security/scrubber.py` with their
+//! catalog and four tests. Three signals decide a redaction, and they are deliberately independent:
 //!
 //! * **shape** — a value that looks like a known secret format (`patterns`);
 //! * **meaning** — a field whose *name* says it holds a secret, even when the value has no
@@ -29,12 +28,16 @@
 //!
 //! * **Phone numbers.** The reference pattern matched any long digit run, every IPv4 address and
 //!   version string, and left the leading `+` of an international number in the clear. The candidate
-//!   is now validated: 7–15 digits, at least one separator or a leading `+`, and not a dotted quad,
-//!   version or date.
-//! * **IPv6.** The reference had no IPv6 pattern, so an address was pure PII leakage. Added, with
-//!   validation that rejects clock times and MAC addresses, which are hex groups too.
+//!   is now bounded to phone-shaped groups (at most five digits each, one-character separators), so
+//!   an unrelated number beside a phone number cannot be merged into one span, and validated: 7–15
+//!   digits, and not a dotted quad, semver or date. Dotted numbers stay masked.
+//! * **IPv6.** The reference had no IPv6 pattern, so an address was pure PII leakage. Added, and the
+//!   candidate span is the *whole* address — compressed forms included — validated with
+//!   [`std::net::Ipv6Addr`]. A regex alone cannot: `2001:db8::1` matches a prefix of itself in any
+//!   reasonable pattern, which leaves `:1` in the clear.
 //! * **Quoted secrets.** The reference could not see `password="…"` in free text at all — only in a
-//!   dictionary, by key name. `key_value_secret` now covers both quoted and bare forms in text.
+//!   dictionary, by key name. `key_value_secret` now covers quoted, bare and single-quoted forms, and
+//!   a quoted key (`"password": "…"`) as it appears in a log line.
 //! * **Sensitive keys holding containers.** The reference recursed into a dict/list value instead of
 //!   masking it, so `{"token": ["a"]}` passed through. Masking is now the default; the old behaviour
 //!   is available as [`ContainerPolicy::Recurse`].
@@ -46,10 +49,11 @@
 //! Everything else — mask styles, `[HASH:name:digest12]`, the `key:<name>` hit naming, skipping
 //! `null` and `""` under a sensitive key, pattern order — is the reference's behaviour.
 
-use regex::Regex;
+use regex::{Regex, RegexBuilder};
 use serde_json::Map;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
+use std::net::Ipv6Addr;
 use zeroize::{Zeroize, Zeroizing};
 
 pub use serde_json::Value;
@@ -146,6 +150,12 @@ impl Default for Catalog {
     }
 }
 
+/// Compile a catalog pattern. The reference compiles every pattern with `re.IGNORECASE`, so this
+/// does too — a lowercase `akiaiosfodnn7example` is the same secret as an uppercase one.
+fn compile_pattern(regex: &str) -> Result<Regex, regex::Error> {
+    RegexBuilder::new(regex).case_insensitive(true).build()
+}
+
 impl Catalog {
     /// The catalog bundled with the crate.
     ///
@@ -169,55 +179,69 @@ impl Catalog {
             .as_object()
             .ok_or_else(|| Error::new("catalog: the document must be a JSON object"))?;
 
-        let mut patterns = Vec::new();
-        if let Some(entries) = object.get("patterns").and_then(Value::as_object) {
-            for (name, spec) in entries {
-                let regex = match spec {
-                    Value::String(regex) => regex.clone(),
-                    Value::Object(inner) => inner
-                        .get("regex")
-                        .and_then(Value::as_str)
-                        .ok_or_else(|| Error::new(format!("pattern '{name}' has no `regex`")))?
-                        .to_owned(),
-                    other => {
-                        return Err(Error::new(format!(
-                            "pattern '{name}' must be a string or an object, found {other}"
-                        )));
-                    }
-                };
-                patterns.push((name.clone(), regex));
+        // Every field is either absent or the type the catalog names. A field of the wrong type is a
+        // refusal, not a default: silently dropping `sensitive_keys` turns redaction off while the
+        // operator believes it is on, which is worse than not loading at all.
+        let patterns = match object.get("patterns") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(Value::Object(entries)) => {
+                let mut patterns = Vec::with_capacity(entries.len());
+                for (name, spec) in entries {
+                    let regex = match spec {
+                        Value::String(regex) => regex.clone(),
+                        Value::Object(inner) => match inner.get("regex") {
+                            Some(Value::String(regex)) => regex.clone(),
+                            Some(other) => {
+                                return Err(Error::new(format!(
+                                    "pattern '{name}' has a `regex` that is not a string: {other}"
+                                )));
+                            }
+                            None => {
+                                return Err(Error::new(format!("pattern '{name}' has no `regex`")));
+                            }
+                        },
+                        other => {
+                            return Err(Error::new(format!(
+                                "pattern '{name}' must be a string or an object, found {other}"
+                            )));
+                        }
+                    };
+                    patterns.push((name.clone(), regex));
+                }
+                patterns
             }
-        }
+            Some(other) => {
+                return Err(Error::new(format!(
+                    "catalog `patterns` must be an object, found {other}"
+                )));
+            }
+        };
 
-        let mask_style = match object.get("mask_style").and_then(Value::as_str) {
-            None => MaskStyle::Full,
-            Some(name) => MaskStyle::parse(name)
+        let mask_style = match object.get("mask_style") {
+            None | Some(Value::Null) => MaskStyle::Full,
+            Some(Value::String(name)) => MaskStyle::parse(name)
                 .ok_or_else(|| Error::new(format!("unknown mask_style '{name}'")))?,
+            Some(other) => {
+                return Err(Error::new(format!(
+                    "catalog `mask_style` must be a string, found {other}"
+                )));
+            }
         };
-        let containers = match object
-            .get("sensitive_key_containers")
-            .and_then(Value::as_str)
-        {
-            None => ContainerPolicy::Mask,
-            Some(name) => ContainerPolicy::parse(name)
+        let containers = match object.get("sensitive_key_containers") {
+            None | Some(Value::Null) => ContainerPolicy::Mask,
+            Some(Value::String(name)) => ContainerPolicy::parse(name)
                 .ok_or_else(|| Error::new(format!("unknown sensitive_key_containers '{name}'")))?,
+            Some(other) => {
+                return Err(Error::new(format!(
+                    "catalog `sensitive_key_containers` must be a string, found {other}"
+                )));
+            }
         };
-        let sensitive_keys = object
-            .get("sensitive_keys")
-            .and_then(Value::as_array)
+        let sensitive_keys = string_array(object, "sensitive_keys")?
             .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .map(str::to_lowercase)
+            .map(|key| key.to_lowercase())
             .collect();
-        let literals = object
-            .get("literals")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .map(str::to_owned)
-            .collect();
+        let literals = string_array(object, "literals")?;
 
         Ok(Self {
             patterns,
@@ -226,6 +250,27 @@ impl Catalog {
             containers,
             literals,
         })
+    }
+}
+
+/// Read a field that must be an array of strings, or refuse the catalog.
+fn string_array(object: &Map<String, Value>, field: &str) -> Result<Vec<String>, Error> {
+    match object.get(field) {
+        None | Some(Value::Null) => Ok(Vec::new()),
+        Some(Value::Array(items)) => items
+            .iter()
+            .enumerate()
+            .map(|(index, item)| {
+                item.as_str().map(str::to_owned).ok_or_else(|| {
+                    Error::new(format!(
+                        "catalog `{field}` entry {index} is not a string: {item}"
+                    ))
+                })
+            })
+            .collect(),
+        Some(other) => Err(Error::new(format!(
+            "catalog `{field}` must be an array, found {other}"
+        ))),
     }
 }
 
@@ -282,7 +327,7 @@ impl Redactor {
     pub fn new(catalog: Catalog) -> Result<Self, Error> {
         let mut compiled = Vec::with_capacity(catalog.patterns.len());
         for (name, regex) in &catalog.patterns {
-            let compiled_regex = Regex::new(regex)
+            let compiled_regex = compile_pattern(regex)
                 .map_err(|e| Error::new(format!("pattern '{name}' does not compile: {e}")))?;
             compiled.push((name.clone(), compiled_regex));
         }
@@ -312,7 +357,7 @@ impl Redactor {
     /// # Errors
     /// A pattern that the `regex` crate cannot compile.
     pub fn register_pattern(&mut self, name: &str, regex: &str) -> Result<(), Error> {
-        let compiled = Regex::new(regex)
+        let compiled = compile_pattern(regex)
             .map_err(|e| Error::new(format!("pattern '{name}' does not compile: {e}")))?;
         self.compiled.push((name.to_owned(), compiled));
         Ok(())
@@ -393,20 +438,29 @@ impl Redactor {
         redacted: &mut Vec<String>,
     ) -> String {
         let mut out = String::with_capacity(text.len());
-        let mut last = 0;
-        for found in regex.find_iter(text) {
-            if !accept(name, found.as_str()) {
-                continue;
+        let mut copied = 0;
+        let mut cursor = 0;
+        while cursor <= text.len() {
+            let Some(found) = regex.find_at(text, cursor) else {
+                break;
+            };
+            match refine(name, text, found.start(), found.end()) {
+                Some((start, end)) => {
+                    out.push_str(&text[copied..start]);
+                    out.push_str(&self.mask(name, &text[start..end]));
+                    redacted.push(name.to_owned());
+                    copied = end;
+                    cursor = end.max(start + 1);
+                }
+                // A refused candidate must not hide what it straddles: resume one character into it,
+                // so a real match that the loose span swallowed is found on the next pass.
+                None => cursor = next_boundary(text, found.start() + 1),
             }
-            out.push_str(&text[last..found.start()]);
-            out.push_str(&self.mask(name, found.as_str()));
-            last = found.end();
-            redacted.push(name.to_owned());
         }
-        if last == 0 {
+        if copied == 0 {
             return text.to_owned();
         }
-        out.push_str(&text[last..]);
+        out.push_str(&text[copied..]);
         out
     }
 
@@ -489,52 +543,83 @@ pub fn scrub_buffers(buffers: &mut [Vec<u8>]) -> usize {
     buffers.len()
 }
 
-/// A regex cannot count digits or tell a phone number from a version string, so a candidate match is
-/// checked here before it is accepted. An unknown pattern name is accepted as it matches.
-fn accept(name: &str, matched: &str) -> bool {
+/// A regex cannot count digits, tell a phone number from a version string, or know that
+/// `2001:db8::1` is one address: it reports a prefix of it.
+///
+/// So every candidate is refined here before it is accepted. A refused candidate returns `None` and
+/// the scan resumes inside it; an accepted one returns the exact span to replace, which is not always
+/// the span the regex reported (a sentence-final full stop is not part of an address).
+fn refine(name: &str, text: &str, start: usize, end: usize) -> Option<(usize, usize)> {
+    let candidate = &text[start..end];
     match name {
-        "phone" => looks_like_phone(matched),
-        "ipv6" => looks_like_ipv6(matched),
-        _ => true,
+        "phone" => {
+            // A candidate that begins immediately after a digit is a fragment of a longer number,
+            // not a number: after a refused date or id, the scan resumes inside it, and the tail must
+            // not come back as a match.
+            let mid_number = text[..start]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_ascii_digit());
+            (!mid_number && looks_like_phone(candidate)).then_some((start, end))
+        }
+        "ipv6" => {
+            // A trailing `.` ends a sentence; a trailing `:` may be part of `fe80::`.
+            let trimmed = candidate.trim_end_matches('.');
+            if trimmed.is_empty() {
+                return None;
+            }
+            trimmed
+                .parse::<Ipv6Addr>()
+                .ok()
+                .map(|_| (start, start + trimmed.len()))
+        }
+        // An operator's own pattern is theirs to get right.
+        _ => Some((start, end)),
     }
 }
 
-fn looks_like_phone(matched: &str) -> bool {
-    let digits = matched.chars().filter(char::is_ascii_digit).count();
-    if !(7..=15).contains(&digits) {
-        return false;
+/// The next character boundary at or after `from`, so a resumed scan never splits a character.
+fn next_boundary(text: &str, from: usize) -> usize {
+    let mut index = from.min(text.len());
+    while index < text.len() && !text.is_char_boundary(index) {
+        index += 1;
     }
-    let international = matched.trim_start().starts_with('+');
-    let separated = matched.chars().any(|c| matches!(c, ' ' | '-' | '(' | ')'));
-    if !separated && !international {
+    index
+}
+
+fn looks_like_phone(candidate: &str) -> bool {
+    let digits = candidate.chars().filter(char::is_ascii_digit).count();
+    if !(7..=15).contains(&digits) {
         // A bare digit run is an id, a build number or a timestamp far more often than a phone.
         return false;
     }
-    if matched.matches('.').count() >= 2 {
-        // Dotted quads and version strings are not phone numbers.
+    let groups: Vec<&str> = candidate
+        .trim_start_matches('+')
+        .split([' ', '.', '-'])
+        .map(|group| group.trim_matches(['(', ')']))
+        .filter(|group| !group.is_empty())
+        .collect();
+    let short_numeric = |group: &&str| {
+        !group.is_empty() && group.len() <= 3 && group.chars().all(|c| c.is_ascii_digit())
+    };
+    let all_short = groups.iter().all(short_numeric);
+    // A dotted quad is an address, not a number to call: four groups, none longer than three.
+    if groups.len() == 4 && all_short {
         return false;
     }
-    let bytes = matched.as_bytes();
-    let iso_date = bytes.len() == 10 && bytes[4] == b'-' && bytes[7] == b'-';
-    let slash_date = bytes.len() == 10 && bytes[2] == b'/' && bytes[5] == b'/';
-    !(iso_date || slash_date)
-}
-
-fn looks_like_ipv6(matched: &str) -> bool {
-    if matched.matches(':').count() < 2 {
+    // Three or more groups that could be a version (`1.2.3`, `1.2.3.4.5`) rather than a phone: a
+    // phone's last group is four digits, a version's is not.
+    if groups.len() >= 3 && all_short && digits <= 6 {
         return false;
     }
-    if matched.matches("::").count() > 1 {
-        return false;
-    }
-    let groups: Vec<&str> = matched.split(':').collect();
-    // A clock time is three two-digit decimal groups; a MAC address is six two-digit hex groups.
-    let all_digits = matched.chars().all(|c| c.is_ascii_digit() || c == ':');
-    if all_digits && groups.len() == 3 && groups.iter().all(|g| g.len() == 2) {
-        return false;
-    }
-    let all_short = groups
-        .iter()
-        .all(|g| g.len() == 2 && g.chars().all(|c| c.is_ascii_hexdigit()));
-    !(all_short && groups.len() == 6)
+    // `2026-01-02`, and `2026-01-02 10` as a candidate span: a date with a time beside it is still a
+    // date, and leaving `:00` behind is the fragment the pattern shape invites.
+    let bytes = candidate.as_bytes();
+    let is_iso_date = bytes.len() >= 10
+        && bytes[4] == b'-'
+        && bytes[7] == b'-'
+        && bytes[..4].iter().all(u8::is_ascii_digit)
+        && bytes[5..7].iter().all(u8::is_ascii_digit)
+        && bytes[8..10].iter().all(u8::is_ascii_digit);
+    !is_iso_date
 }

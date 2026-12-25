@@ -62,7 +62,7 @@ fn redacting_in_place_replaces_the_buffer_it_was_given() {
     let mut buffer = String::from("token=aaaaaaaaaaaa");
     let result = engine().redact_text_in_place(&mut buffer);
     assert!(result.was_redacted());
-    assert!(!buffer.contains("abcdef123456"), "{buffer}");
+    assert!(!buffer.contains("aaaaaaaaaaaa"), "{buffer}");
     assert!(buffer.contains("[REDACTED:"), "{buffer}");
 }
 
@@ -193,11 +193,13 @@ fn a_sensitive_key_holding_a_container_is_masked() {
     let payload = json!({"token": ["a"], "authorization": {"scheme": "Bearer", "value": "x"}});
     let result = engine().redact(&payload);
     let dumped = serde_json::to_string(&result.data).expect("serialises");
+    // Key order follows the payload: `preserve_order` is on so a catalog's pattern order survives,
+    // and redaction must not rewrite a document's shape either.
     assert_eq!(
         dumped,
-        r#"{"authorization":"[REDACTED:authorization]","token":"[REDACTED:token]"}"#
+        r#"{"token":"[REDACTED:token]","authorization":"[REDACTED:authorization]"}"#
     );
-    assert_eq!(result.redacted, vec!["key:authorization", "key:token"]);
+    assert_eq!(result.redacted, vec!["key:token", "key:authorization"]);
 }
 
 #[test]
@@ -356,4 +358,112 @@ fn categories_are_counted_for_an_audit_line_and_never_carry_values() {
     let rendered = format!("{counts:?}");
     assert!(!rendered.contains("sk-live-999"), "{rendered}");
     assert!(!rendered.contains("a@b.co"), "{rendered}");
+}
+
+#[test]
+fn a_refused_candidate_does_not_hide_a_phone_number_beside_it() {
+    // The scan used to jump past a refused candidate, so a real number sharing its line was never
+    // looked at. Both of these were unmasked before the fix.
+    let engine = engine();
+    for text in [
+        "ids 1234567 555-010-0199 end",
+        "build 2026-01-02 555-010-0199",
+    ] {
+        let result = engine.redact_text(text);
+        let out = result.text().expect("text");
+        assert!(
+            result.redacted.iter().any(|name| name == "phone"),
+            "{text}: {out}"
+        );
+        assert!(out.contains("[REDACTED:phone]"), "{text}: {out}");
+        assert!(!out.contains("010-0199"), "{text} leaked the number: {out}");
+    }
+}
+
+#[test]
+fn dotted_phone_numbers_are_masked_and_dotted_addresses_are_not_phones() {
+    let engine = engine();
+    for number in ["555.010.0199", "+1.555.010.0199"] {
+        let result = engine.redact_text(&format!("call {number} today"));
+        assert!(
+            result.redacted.iter().any(|name| name == "phone"),
+            "{number} was not masked: {result:?}"
+        );
+        assert!(
+            !result.text().expect("text").contains("0199"),
+            "{number} leaked"
+        );
+    }
+    // An address is masked as an address, and a version is masked as neither.
+    assert_eq!(engine.redact_text("host 10.0.0.7").redacted, vec!["ipv4"]);
+    // A dotted version is not a phone. The address pattern still takes the first four groups, which
+    // is the reference's own over-match and is recorded as such; what must not happen is phone.
+    assert!(
+        !engine
+            .redact_text("version 1.2.3.4.5")
+            .redacted
+            .iter()
+            .any(|n| n == "phone")
+    );
+}
+
+#[test]
+fn a_lowercase_secret_is_the_same_secret() {
+    // The reference compiles with re.IGNORECASE; a pattern that only matched uppercase would leave a
+    // lowercased log line in the clear.
+    let engine = engine();
+    let result = engine.redact_text("creds: akiaiosfodnn7example");
+    assert_eq!(result.redacted, vec!["aws_access_key"], "{result:?}");
+    let pem = engine.redact_text("-----begin rsa private key-----");
+    assert_eq!(pem.redacted, vec!["private_key"], "{pem:?}");
+    assert!(!pem.text().expect("text").contains("private key"));
+}
+
+#[test]
+fn a_timestamp_is_not_turned_into_a_phone_number() {
+    // Pattern order matters: with the catalog's order scrambled, `phone` could run before the date
+    // checks and turn `2026-01-02 10:00` into a mask with `:00` left over.
+    let engine = engine();
+    for text in ["stamped 2026-01-02 10:00", "at 2026-01-02T10:00:00Z"] {
+        let result = engine.redact_text(text);
+        assert!(
+            !result.text().expect("text").contains("[REDACTED:phone]"),
+            "{text}: {result:?}"
+        );
+        assert!(
+            result.text().expect("text").contains("2026-01-02"),
+            "{text}: {result:?}"
+        );
+    }
+}
+
+#[test]
+fn a_json_log_line_with_a_quoted_key_is_masked() {
+    let result = engine().redact_text(r#"{"level":"info","password": "hunter2trombone"}"#);
+    let out = result.text().expect("text");
+    assert!(result.was_redacted(), "{out}");
+    assert!(!out.contains("hunter2trombone"), "{out}");
+}
+
+#[test]
+fn a_catalog_with_the_wrong_types_is_refused_rather_than_defaulted() {
+    // Every one of these used to be silently dropped, which turned redaction off while looking on.
+    for bad in [
+        r#"{"patterns": []}"#,
+        r#"{"patterns": "AKIA[0-9A-Z]{16}"}"#,
+        r#"{"patterns": {"x": 5}}"#,
+        r#"{"patterns": {"x": {"regex": 5}}}"#,
+        r#"{"sensitive_keys": "token"}"#,
+        r#"{"sensitive_keys": [1]}"#,
+        r#"{"sensitive_keys": {"token": true}}"#,
+        r#"{"literals": "abc"}"#,
+        r#"{"literals": [1, 2]}"#,
+        r#"{"mask_style": 7}"#,
+        r#"{"sensitive_key_containers": []}"#,
+    ] {
+        assert!(
+            Catalog::from_json(bad).is_err(),
+            "accepted a malformed catalog: {bad}"
+        );
+    }
 }
