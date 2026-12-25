@@ -850,14 +850,133 @@ fn test_metadata_is_sanitised_and_injection_is_refused() {
 }
 
 #[test]
-fn the_capability_set_is_the_bundles_privileges_lowercased() {
-    let bundle = bundle_for(&["custodian"], Some(standing(20, 50.0)));
-    let caps = capabilities(&bundle);
-    let expected: BTreeSet<String> = ["read", "write", "delete"]
-        .iter()
-        .map(|c| (*c).to_owned())
-        .collect();
-    assert_eq!(caps, expected);
-    // Sanity: a system-scope bundle carries sudo as well.
-    assert!(capabilities(&bundle_for(&["system"], Some(standing(20, 50.0)))).contains("sudo"));
+fn the_capability_set_is_the_stores_vocabulary_not_the_privilege_names() {
+    // A privilege is a right a role confers; a capability is what a policy can name. `write` is not a
+    // capability, and reporting it as one made every mutating request look denied.
+    let member = bundle_for(&["member"], Some(standing(20, 50.0)));
+    assert_eq!(
+        capabilities(&member),
+        ["list", "read"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<BTreeSet<_>>()
+    );
+
+    let operator = bundle_for(&["operator"], Some(standing(20, 50.0)));
+    assert_eq!(
+        capabilities(&operator),
+        ["create", "list", "read", "update"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<BTreeSet<_>>()
+    );
+
+    let custodian = bundle_for(&["custodian"], Some(standing(20, 50.0)));
+    assert!(
+        capabilities(&custodian).contains("delete"),
+        "{:?}",
+        capabilities(&custodian)
+    );
+
+    // Exhausted: read and list, whatever the roles say.
+    let exhausted = bundle_for(&["custodian"], Some(standing(20, 1.0)));
+    assert_eq!(
+        capabilities(&exhausted),
+        ["list", "read"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<BTreeSet<_>>()
+    );
+}
+
+// --- the review round: vitality, vocabulary, traversal ----------------------
+
+#[test]
+fn an_exhausted_principal_cannot_be_re_enabled_by_a_privilege() {
+    // The override lowers the scope floor; it must not restore vitality. `read` is a privilege every
+    // role carries, so an unguarded override switched every exhausted principal back on.
+    let mut profile = profile();
+    profile.min_enabled_scope_idx = 3;
+    profile.enabled_by_privilege = Some("read".to_owned());
+    let exhausted = bundle_for(&["operator"], Some(standing(20, 1.0)));
+    let entitlement = profile.evaluate(&exhausted, Some(&standing(20, 1.0)));
+    assert_eq!(entitlement.get("enabled"), Some(&Field::Bool(false)));
+    assert_eq!(
+        entitlement.get("role"),
+        Some(&Field::Text("suspended".to_owned()))
+    );
+}
+
+#[test]
+fn an_exhausted_principal_cannot_be_re_enabled_by_an_attribute() {
+    let mut profile = profile();
+    profile.min_enabled_scope_idx = 3;
+    profile.enabled_by_attr_threshold = Some(("str".to_owned(), 5));
+    let exhausted = bundle_for(&["operator"], Some(standing(20, 1.0)));
+    let entitlement = profile.evaluate(&exhausted, Some(&standing(20, 1.0)));
+    assert_eq!(
+        entitlement.get("enabled"),
+        Some(&Field::Bool(false)),
+        "str=12 clears the threshold and vitality still wins"
+    );
+}
+
+#[test]
+fn a_path_that_traverses_out_of_the_rail_is_denied() {
+    let bundle = bundle_for(&["system"], Some(standing(20, 50.0)));
+    for path in [
+        "kv/data/tenant-1/datatypes/Customer/../../tenant-2/datatypes/Customer/7",
+        "kv/data/tenant-1/./datatypes/Customer/1",
+        "kv/data/tenant-1//datatypes/Customer/1",
+    ] {
+        let decision = ask(&bundle, path, "read", None, &[]);
+        assert!(!decision.allowed, "{path} was allowed: {}", decision.reason);
+        assert!(
+            decision.reason.contains("empty or traversing"),
+            "{}",
+            decision.reason
+        );
+    }
+}
+
+#[test]
+fn a_sibling_tenant_whose_name_shares_a_prefix_is_denied() {
+    // `kv/data/tenant-1` must not prefix-match `kv/data/tenant-10`.
+    let bundle = bundle_for(&["system"], Some(standing(20, 50.0)));
+    let decision = ask(
+        &bundle,
+        "kv/data/tenant-10/datatypes/Customer/7",
+        "read",
+        None,
+        &[],
+    );
+    assert!(!decision.allowed, "{}", decision.reason);
+    assert!(
+        decision.reason.contains("outside the tenant rail"),
+        "{}",
+        decision.reason
+    );
+}
+
+#[test]
+fn a_principal_with_no_hit_points_to_speak_of_is_exhausted() {
+    // A missing or NaN vitality reading is not a healthy one.
+    let (vocabulary, registry) = (vocabulary(), registry());
+    for hp in [f64::NAN, 0.0, -1.0] {
+        let request = CompileRequest {
+            subject: "dive:participant:alice".to_owned(),
+            roles: grants(&["custodian"]),
+            standing: Some(standing(20, hp)),
+            enforce_level_gate: false,
+        };
+        let bundle = compile(
+            &vocabulary,
+            &registry,
+            &LevelThresholds::default(),
+            &request,
+        )
+        .expect("compiles");
+        assert_eq!(bundle.vitality, Vitality::Exhausted, "hp={hp}");
+        assert_eq!(bundle.effective_scope, ScopeBand::Member);
+    }
 }

@@ -2,7 +2,7 @@
 //!
 //! Port of the estate's authority core: scope bands and the no-escalation rule
 //! (`users.py::_validate_roles`), the RFC 9396 authority bundle (`rar.py::compile`), the ACL decision
-//! (`adapters/openbao.py::evaluate_rar_acl`) and per-platform entitlement scaling
+//! (`adapters/<store>.py::evaluate_rar_acl`) and per-platform entitlement scaling
 //! (`platform_matrix.py::PlatformRarProfile.evaluate`).
 //!
 //! Four things live here, and each one is evaluated rather than trusted:
@@ -44,6 +44,21 @@
 //!
 //! Collapsing those into "not a role" would lose the difference between a deployment misconfiguration
 //! and an attack, which is the difference an operator has to act on.
+//!
+//! A **bare** role name (no `:`) skips the profile entirely and is looked up in the catalog by name.
+//! That is deliberate — most deployments spell a role `operator`, not `diverge:role:operator` — but it
+//! means the profile cannot refuse a typo in the bare form: an unknown name is
+//! [`Resolution::Unknown`], not a profile denial.
+//!
+//! # What the decision does not carry, stated so nobody assumes it
+//!
+//! * **`datatypes/` is the path convention**, not a rule of this crate: a datatype-governed path is
+//!   read as `<rail>/datatypes/<Datatype>/…`, and a path that follows neither that convention nor a
+//!   custom role is refused rather than guessed at.
+//! * **Attribute-driven privileges are not compiled into the bundle.** The reference derives some
+//!   privileges from standing attributes; [`AuthorityBundle::privileges`] carries only what the held
+//!   roles confer. An operator who relies on the attribute path gets fewer privileges here, not more —
+//!   the failure is a refusal, never a widening.
 //!
 //! # Deliberate deviations from the Python reference
 //!
@@ -601,7 +616,7 @@ pub fn compile(
             scope_ceiling
         };
         (scope, Vitality::Untethered)
-    } else if standing.hp <= thresholds.critical_hp {
+    } else if standing.hp.is_nan() || standing.hp <= thresholds.critical_hp {
         (ScopeBand::Member, Vitality::Exhausted)
     } else if scope_ceiling == ScopeBand::System || !request.enforce_level_gate {
         (scope_ceiling, Vitality::Healthy)
@@ -715,18 +730,53 @@ impl AclDecision {
     }
 }
 
+/// The segments of a path, or `None` if it carries an empty, `.` or `..` segment.
+///
+/// A trailing slash is ignored — a rail is naturally written with one — but an empty segment inside
+/// the path is not: `a//b` and `a/../b` both name something other than what they appear to.
+fn path_segments(path: &str) -> Option<Vec<&str>> {
+    let trimmed = path.trim_matches('/');
+    if trimmed.is_empty() {
+        return None;
+    }
+    let mut segments = Vec::new();
+    for segment in trimmed.split('/') {
+        if segment.is_empty() || segment == "." || segment == ".." {
+            return None;
+        }
+        segments.push(segment);
+    }
+    Some(segments)
+}
+
 /// The capabilities a bundle's privileges authorise, with the exhausted circuit-breaker applied.
 ///
 /// An exhausted principal keeps `read` and `list` and loses everything else, whatever its roles say.
 #[must_use]
 pub fn capabilities(bundle: &AuthorityBundle) -> BTreeSet<String> {
-    let mut caps: BTreeSet<String> = bundle
-        .privileges
-        .iter()
-        .map(|p| p.to_ascii_lowercase())
-        .collect();
+    // A privilege is a right a role confers; a capability is what a policy can name. The two
+    // vocabularies are not the same, and the reference translates between them here:
+    // read and list always, create and update for anything that mutates, delete for anything that
+    // destroys. An exhausted principal keeps read and list and nothing else.
+    let mut caps: BTreeSet<String> = ["read", "list"].iter().map(|c| (*c).to_owned()).collect();
     if bundle.vitality == Vitality::Exhausted {
-        caps.retain(|cap| cap == "read" || cap == "list");
+        return caps;
+    }
+    let holds_any = |group: &[&str]| {
+        bundle.privileges.iter().any(|privilege| {
+            let lowered = privilege.to_ascii_lowercase();
+            group.contains(&lowered.as_str())
+        })
+    };
+    if holds_any(&["write", "create", "submit", "amend", "execute"]) {
+        caps.extend(["create".to_owned(), "update".to_owned()]);
+    }
+    if holds_any(&["delete", "cancel", "admin"]) {
+        caps.extend([
+            "create".to_owned(),
+            "update".to_owned(),
+            "delete".to_owned(),
+        ]);
     }
     caps
 }
@@ -739,11 +789,19 @@ pub fn capabilities(bundle: &AuthorityBundle) -> BTreeSet<String> {
 /// deny, never a fall-through to the standard datatype rule.
 #[must_use]
 pub fn evaluate_acl(bundle: &AuthorityBundle, request: &AclRequest<'_>) -> AclDecision {
-    let normalised = request.path.trim_start_matches('/');
-    if !normalised.starts_with(request.rail) {
+    // Segments, not a string prefix. `kv/data/tenant-1` must not prefix-match `kv/data/tenant-10`,
+    // and a path carrying `.` or `..` is refused before it is compared to anything.
+    let (Some(path), Some(rail)) = (path_segments(request.path), path_segments(request.rail))
+    else {
+        return AclDecision::deny(
+            request,
+            "zero-trust deny: path has an empty or traversing segment",
+        );
+    };
+    if path.len() <= rail.len() || path[..rail.len()] != rail[..] {
         return AclDecision::deny(request, "zero-trust deny: path is outside the tenant rail");
     }
-    let subpath = &normalised[request.rail.len()..];
+    let subpath = path[rail.len()..].join("/");
 
     for spec in request.custom_specs {
         let spec_path = spec.path.trim_matches('/');
@@ -978,13 +1036,17 @@ impl PlatformProfile {
         let exhausted = bundle.vitality == Vitality::Exhausted;
 
         let mut enabled = !exhausted && scope_idx >= self.min_enabled_scope_idx;
+        // An override may lower the scope floor; it may not restore vitality. An exhausted principal
+        // stays disabled however its privileges or attributes read.
         if !enabled
+            && !exhausted
             && let Some(privilege) = &self.enabled_by_privilege
             && bundle.privileges.contains(privilege)
         {
             enabled = true;
         }
         if !enabled
+            && !exhausted
             && let Some((attribute, minimum)) = &self.enabled_by_attr_threshold
             && value_of(attribute) >= *minimum
         {
