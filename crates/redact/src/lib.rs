@@ -520,7 +520,18 @@ impl Redactor {
                         copied = end;
                         index = end;
                     }
-                    (None, resume) => index = next_boundary(text, resume),
+                    // A resume that does not advance is a loop, so the step is taken here as well as
+                    // inside the scanner: the invariant lives at the one place that could violate it.
+                    (None, resume) => {
+                        index = next_boundary(
+                            text,
+                            if resume > index {
+                                resume
+                            } else {
+                                index + ch.len_utf8()
+                            },
+                        );
+                    }
                 }
                 continue;
             }
@@ -864,6 +875,8 @@ fn phone_span(text: &str, start: usize) -> (Option<usize>, usize) {
 /// The start of the first space-separated token in `start..end` that carries a hyphen or a dot.
 fn formatted_token_start(bytes: &[u8], start: usize, end: usize) -> Option<usize> {
     let mut token: Option<usize> = None;
+    // Never returns `start`: the candidate already begins at that token, so "resuming" there is
+    // resuming where we are, which is an infinite loop rather than a scan.
     for (offset, byte) in bytes.get(start..end)?.iter().enumerate() {
         if *byte == b' ' {
             token = None;
@@ -872,6 +885,7 @@ fn formatted_token_start(bytes: &[u8], start: usize, end: usize) -> Option<usize
         token.get_or_insert(start + offset);
         if matches!(*byte, b'-' | b'.')
             && let Some(begin) = token
+            && begin > start
         {
             return Some(begin);
         }

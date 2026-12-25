@@ -9,7 +9,7 @@
     "api_key": "(?i)(api[_-]?key|apikey)\\s*[=:]\\s*[A-Za-z0-9._-]{16,}",
     "private_key": "-----BEGIN (RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----",
     "credit_card": "\\b(?:4[0-9]{12}(?:[0-9]{3})?|5[1-5][0-9]{14}|3[47][0-9]{13}|6(?:011|5[0-9]{2})[0-9]{12})\\b",
-    "card_number": "\\b[0-9](?:[ -]?[0-9]){12,18}\\b",
+    "card_number": "\\b[0-9](?:[ .-]?[0-9]){12,18}\\b",
     "ssn": "\\b[0-9]{3}-[0-9]{2}-[0-9]{4}\\b",
     "key_value_secret": "(?i)\\b(?:password|passwd|pwd|secret|token|api[_-]?key|authorization)\\b[\"']?\\s*[=:]\\s*(?:\"[^\"]{3,}\"|'[^']{3,}'|[^\\s,;}\"']{6,})",
     "email": "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",

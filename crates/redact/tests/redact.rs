@@ -115,22 +115,23 @@ fn an_ipv4_address_is_not_reported_as_a_phone_number() {
 
 #[test]
 fn an_ipv6_address_is_masked() {
+    // Exact output, not "the address is absent": a pattern that matches a prefix of the address
+    // leaves a fragment behind, and an absence assertion on the full address still passes.
     let engine = engine();
     for address in [
         "::1",
         "2001:db8::1",
+        "fe80::1",
+        "fe80::",
         "fe80::1ff:fe23:4567:890a",
         "2001:0db8:85a3:0000:0000:8a2e:0370:7334",
+        "::ffff:192.0.2.128",
     ] {
-        let text = format!("peer {address} up");
-        let result = engine.redact_text(&text);
-        assert!(
-            result.redacted.iter().any(|name| name == "ipv6"),
-            "{address} was not redacted: {result:?}"
-        );
-        assert!(
-            !result.text().expect("text").contains(address),
-            "{address} leaked"
+        let result = engine.redact_text(&format!("peer {address} up"));
+        assert_eq!(
+            result.text().expect("text"),
+            "peer [REDACTED:ipv6] up",
+            "{address} did not mask to one span"
         );
     }
 }
@@ -790,5 +791,36 @@ fn a_run_of_short_digit_groups_stays_linear() {
     assert!(
         large < small * 25.0,
         "20k chars took {small}s, 200k took {large}s"
+    );
+}
+
+#[test]
+fn a_long_formatted_run_does_not_loop_the_phone_scanner() {
+    // The scan rejected the run as too long, then resumed at the token it was already on and never
+    // advanced. A resume must move; these three are the shapes that found it.
+    let engine = engine();
+    assert_eq!(
+        engine
+            .redact_text("1234-5678-9012-3456")
+            .text()
+            .expect("text"),
+        "1234-5678-9012-3456",
+        "a 16-digit run that fails the card check is left whole"
+    );
+    assert_eq!(
+        engine
+            .redact_text("4111.1111.1111.1111")
+            .text()
+            .expect("text"),
+        "[REDACTED:card_number]",
+        "a dotted card number is a card, whatever its separators"
+    );
+    assert_eq!(
+        engine
+            .redact_text("order 1234-5678-9012-3456 555-010-0199")
+            .text()
+            .expect("text"),
+        "order 1234-5678-9012-3456 [REDACTED:phone]",
+        "the id is left whole and the number after it is masked"
     );
 }
