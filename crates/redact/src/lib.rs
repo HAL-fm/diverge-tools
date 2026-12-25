@@ -179,11 +179,34 @@ impl Catalog {
             .as_object()
             .ok_or_else(|| Error::new("catalog: the document must be a JSON object"))?;
 
+        // An unknown key is a typo, and a typo here turns a signal off. `sensitive_key` where
+        // `sensitive_keys` was meant would otherwise load cleanly and redact by shape alone.
+        const ACCEPTED: [&str; 5] = [
+            "patterns",
+            "sensitive_keys",
+            "literals",
+            "mask_style",
+            "sensitive_key_containers",
+        ];
+        let mut unknown: Vec<&str> = object
+            .keys()
+            .map(String::as_str)
+            .filter(|key| !ACCEPTED.contains(key))
+            .collect();
+        if !unknown.is_empty() {
+            unknown.sort_unstable();
+            return Err(Error::new(format!(
+                "catalog: unknown field(s) {}; accepted fields are {}",
+                unknown.join(", "),
+                ACCEPTED.join(", ")
+            )));
+        }
+
         // Every field is either absent or the type the catalog names. A field of the wrong type is a
         // refusal, not a default: silently dropping `sensitive_keys` turns redaction off while the
         // operator believes it is on, which is worse than not loading at all.
         let patterns = match object.get("patterns") {
-            None | Some(Value::Null) => Vec::new(),
+            None => Vec::new(),
             Some(Value::Object(entries)) => {
                 let mut patterns = Vec::with_capacity(entries.len());
                 for (name, spec) in entries {
@@ -218,7 +241,7 @@ impl Catalog {
         };
 
         let mask_style = match object.get("mask_style") {
-            None | Some(Value::Null) => MaskStyle::Full,
+            None => MaskStyle::Full,
             Some(Value::String(name)) => MaskStyle::parse(name)
                 .ok_or_else(|| Error::new(format!("unknown mask_style '{name}'")))?,
             Some(other) => {
@@ -228,7 +251,7 @@ impl Catalog {
             }
         };
         let containers = match object.get("sensitive_key_containers") {
-            None | Some(Value::Null) => ContainerPolicy::Mask,
+            None => ContainerPolicy::Mask,
             Some(Value::String(name)) => ContainerPolicy::parse(name)
                 .ok_or_else(|| Error::new(format!("unknown sensitive_key_containers '{name}'")))?,
             Some(other) => {
@@ -241,7 +264,12 @@ impl Catalog {
             .into_iter()
             .map(|key| key.to_lowercase())
             .collect();
-        let literals = string_array(object, "literals")?;
+        // An empty literal would mask every position in every string, so it is ignored here exactly
+        // as `register_literal` ignores it.
+        let literals = string_array(object, "literals")?
+            .into_iter()
+            .filter(|l| !l.is_empty())
+            .collect();
 
         Ok(Self {
             patterns,
@@ -256,7 +284,7 @@ impl Catalog {
 /// Read a field that must be an array of strings, or refuse the catalog.
 fn string_array(object: &Map<String, Value>, field: &str) -> Result<Vec<String>, Error> {
     match object.get(field) {
-        None | Some(Value::Null) => Ok(Vec::new()),
+        None => Ok(Vec::new()),
         Some(Value::Array(items)) => items
             .iter()
             .enumerate()
@@ -417,7 +445,14 @@ impl Redactor {
     fn apply(&self, text: &str, redacted: &mut Vec<String>) -> String {
         let mut current = text.to_owned();
         for (name, regex) in &self.compiled {
-            current = self.apply_pattern(name, regex, &current, redacted);
+            // The phone grammar is a scanner, not a regex: "a space separates groups only inside a
+            // parenthesised number" is not a thing a pattern without lookarounds can say, and the
+            // cost of approximating it was a leaked `+1 ` and a card sliced in half.
+            current = if name == "phone" {
+                self.apply_phone(&current, redacted)
+            } else {
+                self.apply_pattern(name, regex, &current, redacted)
+            };
         }
         for (literal, name) in &self.literals {
             if current.contains(literal.as_str()) {
@@ -452,10 +487,36 @@ impl Redactor {
                     copied = end;
                     cursor = end.max(start + 1);
                 }
-                // A refused candidate must not hide what it straddles: resume one character into it,
-                // so a real match that the loose span swallowed is found on the next pass.
-                None => cursor = next_boundary(text, found.start() + 1),
+                // A refused candidate must not hide what it straddles, and must not be re-entered one
+                // byte at a time either: for a digit or hex run, the whole run is one thing, so the
+                // scan resumes after it. Resuming inside is what left half a card number beside a
+                // mask, and what made a long run of colons quadratic.
+                None => cursor = refusal_advance(name, text, found.start()),
             }
+        }
+        if copied == 0 {
+            return text.to_owned();
+        }
+        out.push_str(&text[copied..]);
+        out
+    }
+
+    fn apply_phone(&self, text: &str, redacted: &mut Vec<String>) -> String {
+        let mut out = String::with_capacity(text.len());
+        let mut copied = 0;
+        let mut index = 0;
+        while index < text.len() {
+            let ch = text[index..].chars().next().unwrap_or('\0');
+            let started = matches!(ch, '+' | '(') || ch.is_ascii_digit();
+            if started && let Some(end) = phone_span(text, index) {
+                out.push_str(&text[copied..index]);
+                out.push_str(&self.mask("phone", &text[index..end]));
+                redacted.push("phone".to_owned());
+                copied = end;
+                index = end;
+                continue;
+            }
+            index += ch.len_utf8();
         }
         if copied == 0 {
             return text.to_owned();
@@ -543,25 +604,17 @@ pub fn scrub_buffers(buffers: &mut [Vec<u8>]) -> usize {
     buffers.len()
 }
 
-/// A regex cannot count digits, tell a phone number from a version string, or know that
-/// `2001:db8::1` is one address: it reports a prefix of it.
+// --- per-kind validation ----------------------------------------------------
+
+/// A regex cannot count digits, know that `2001:db8::1` is one address, or tell a card number from a
+/// long id. So every candidate is refined here before it is accepted.
 ///
-/// So every candidate is refined here before it is accepted. A refused candidate returns `None` and
-/// the scan resumes inside it; an accepted one returns the exact span to replace, which is not always
-/// the span the regex reported (a sentence-final full stop is not part of an address).
+/// A refused candidate returns `None` and the scan resumes after the run it sits in; an accepted one
+/// returns the exact span to replace, which is not always the span the regex reported (a
+/// sentence-final full stop is not part of an address).
 fn refine(name: &str, text: &str, start: usize, end: usize) -> Option<(usize, usize)> {
     let candidate = &text[start..end];
     match name {
-        "phone" => {
-            // A candidate that begins immediately after a digit is a fragment of a longer number,
-            // not a number: after a refused date or id, the scan resumes inside it, and the tail must
-            // not come back as a match.
-            let mid_number = text[..start]
-                .chars()
-                .next_back()
-                .is_some_and(|c| c.is_ascii_digit());
-            (!mid_number && looks_like_phone(candidate)).then_some((start, end))
-        }
         "ipv6" => {
             // A trailing `.` ends a sentence; a trailing `:` may be part of `fe80::`.
             let trimmed = candidate.trim_end_matches('.');
@@ -573,9 +626,42 @@ fn refine(name: &str, text: &str, start: usize, end: usize) -> Option<(usize, us
                 .ok()
                 .map(|_| (start, start + trimmed.len()))
         }
+        // A run of 13–19 digits may be a card number; the Luhn check is what makes it one.
+        "card_number" => {
+            let digits: String = candidate.chars().filter(char::is_ascii_digit).collect();
+            if (13..=19).contains(&digits.len()) && luhn_valid(&digits) {
+                Some((start, end))
+            } else {
+                None
+            }
+        }
         // An operator's own pattern is theirs to get right.
         _ => Some((start, end)),
     }
+}
+
+/// Where to resume after a refused candidate.
+///
+/// For a run of digits or hex-and-colons the whole run is one thing: resuming inside it re-matches a
+/// tail of the same token, which is how half a card number ends up beside a mask — and how a run of
+/// 100k colons becomes quadratic. Anywhere else, resume one character in so a real match the loose
+/// span swallowed is still found.
+fn refusal_advance(name: &str, text: &str, start: usize) -> usize {
+    let in_run: fn(char) -> bool = match name {
+        "ipv6" => |c: char| c.is_ascii_hexdigit() || c == ':' || c == '.',
+        "card_number" | "credit_card" | "ssn" | "phone" => {
+            |c: char| c.is_ascii_digit() || matches!(c, ' ' | '-' | '.' | '(' | ')')
+        }
+        _ => return next_boundary(text, start + 1),
+    };
+    let mut index = start;
+    for (offset, ch) in text[start..].char_indices() {
+        if !in_run(ch) {
+            break;
+        }
+        index = start + offset + ch.len_utf8();
+    }
+    index.max(next_boundary(text, start + 1))
 }
 
 /// The next character boundary at or after `from`, so a resumed scan never splits a character.
@@ -587,10 +673,119 @@ fn next_boundary(text: &str, from: usize) -> usize {
     index
 }
 
+/// Read a phone number starting at `start`, if there is one.
+///
+/// The grammar the reference approximates with one regex, stated exactly:
+///
+/// * an optional leading `+`;
+/// * groups of at most eight digits, each optionally wrapped in parentheses;
+/// * a `-` or `.` between groups, with optional spaces around it;
+/// * a bare space between groups only inside a parenthesised number, or before a parenthesised group
+///   — that is what stops `1234567 555-010-0199` being read as one number;
+/// * no separator at all is allowed only after a closing parenthesis, as in `(555)010-0199`.
+fn phone_span(text: &str, start: usize) -> Option<usize> {
+    // A candidate that begins immediately after a digit is the tail of a longer number. Scanning
+    // resumes one character at a time, so without this a refused `2026-01-02` comes back as
+    // `026-01-02` and is masked as a phone.
+    if text[..start]
+        .chars()
+        .next_back()
+        .is_some_and(|c| c.is_ascii_digit())
+    {
+        return None;
+    }
+    let bytes = text.as_bytes();
+    let international = bytes.get(start) == Some(&b'+');
+    let mut index = start;
+    let mut digits = 0usize;
+    let mut separators = 0usize;
+    let mut group_digits = 0usize;
+    let mut open_paren = false;
+    let mut has_paren = false;
+
+    if bytes.get(index) == Some(&b'+') {
+        index += 1;
+    }
+
+    loop {
+        match bytes.get(index).copied() {
+            Some(b'(') if !open_paren && group_digits == 0 => {
+                has_paren = true;
+                open_paren = true;
+                index += 1;
+            }
+            Some(b')') if open_paren && group_digits > 0 => {
+                open_paren = false;
+                group_digits = 0;
+                index += 1;
+            }
+            Some(c) if c.is_ascii_digit() => {
+                if group_digits >= 8 {
+                    break;
+                }
+                digits += 1;
+                group_digits += 1;
+                index += 1;
+            }
+            Some(b'-' | b'.') => {
+                if open_paren {
+                    break;
+                }
+                separators += 1;
+                group_digits = 0;
+                index += 1;
+                while bytes.get(index) == Some(&b' ') {
+                    index += 1;
+                }
+            }
+            Some(b' ') => {
+                let mut look = index;
+                while bytes.get(look) == Some(&b' ') {
+                    look += 1;
+                }
+                match bytes.get(look).copied() {
+                    // A space beside a hyphen or dot is part of that separator.
+                    Some(b'-' | b'.') => {
+                        index = look;
+                    }
+                    // A parenthesised group may follow a space, and a parenthesised number may have
+                    // spaces between its groups.
+                    Some(b'(') => {
+                        separators += 1;
+                        group_digits = 0;
+                        index = look;
+                    }
+                    // An international number writes its groups with spaces; a bare digit run does
+                    // not, which is what keeps two numbers on one line apart.
+                    Some(c) if c.is_ascii_digit() && (has_paren || international) => {
+                        separators += 1;
+                        group_digits = 0;
+                        index = look;
+                    }
+                    _ => break,
+                }
+            }
+            _ => break,
+        }
+        if index >= bytes.len() {
+            break;
+        }
+    }
+
+    if open_paren || !(7..=15).contains(&digits) {
+        return None;
+    }
+    if separators == 0 && !has_paren {
+        // A bare digit run is an id, a build number or a timestamp far more often than a phone.
+        return None;
+    }
+    let span = &text[start..index];
+    looks_like_phone(span).then_some(index)
+}
+
 fn looks_like_phone(candidate: &str) -> bool {
     let digits = candidate.chars().filter(char::is_ascii_digit).count();
     if !(7..=15).contains(&digits) {
-        // A bare digit run is an id, a build number or a timestamp far more often than a phone.
         return false;
     }
     let groups: Vec<&str> = candidate
@@ -607,8 +802,8 @@ fn looks_like_phone(candidate: &str) -> bool {
     if groups.len() == 4 && all_short {
         return false;
     }
-    // Three or more groups that could be a version (`1.2.3`, `1.2.3.4.5`) rather than a phone: a
-    // phone's last group is four digits, a version's is not.
+    // Three or more short groups are a version (`1.2.3`, `1.2.3.4.5`) rather than a phone: a phone's
+    // last group is four digits, a version's is not.
     if groups.len() >= 3 && all_short && digits <= 6 {
         return false;
     }
@@ -622,4 +817,24 @@ fn looks_like_phone(candidate: &str) -> bool {
         && bytes[5..7].iter().all(u8::is_ascii_digit)
         && bytes[8..10].iter().all(u8::is_ascii_digit);
     !is_iso_date
+}
+
+/// The Luhn check digits a card number carries. A run of digits that fails it is an id.
+fn luhn_valid(digits: &str) -> bool {
+    let mut sum = 0u32;
+    let mut double = false;
+    for ch in digits.chars().rev() {
+        let Some(mut value) = ch.to_digit(10) else {
+            return false;
+        };
+        if double {
+            value *= 2;
+            if value > 9 {
+                value -= 9;
+            }
+        }
+        sum += value;
+        double = !double;
+    }
+    sum.is_multiple_of(10)
 }

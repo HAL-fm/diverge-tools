@@ -467,3 +467,117 @@ fn a_catalog_with_the_wrong_types_is_refused_rather_than_defaulted() {
         );
     }
 }
+
+// --- re-review regressions ---------------------------------------------------
+
+#[test]
+fn a_parenthesised_number_is_masked_whole() {
+    // Every one of these used to leave a fragment: `+1 `, `(555)`, `+44 (0)`, `+49 ` and a trailing
+    // `6`. Asserting the whole line is what catches a partial mask; `contains` does not.
+    let engine = engine();
+    for (text, expected) in [
+        ("+1 (555) 010-0199", "[REDACTED:phone]"),
+        ("(555)010-0199", "[REDACTED:phone]"),
+        ("+44 (0)20 7946 0958", "[REDACTED:phone]"),
+        ("+49 (0) 30 123456", "[REDACTED:phone]"),
+        ("555 - 010 - 0199", "[REDACTED:phone]"),
+        ("+1.555.010.0199", "[REDACTED:phone]"),
+    ] {
+        let result = engine.redact_text(&format!("call {text} now"));
+        assert_eq!(
+            result.text().expect("text"),
+            format!("call {expected} now"),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_spaced_card_number_is_masked_whole_and_leaves_no_digits() {
+    // The failure mode was a mask *beside* live digits: `[REDACTED:phone]3 10005`. A card number is
+    // now matched as one span before the phone scanner sees it, and the Luhn check is what makes a
+    // 13–19 digit run a card rather than an id.
+    let engine = engine();
+    for number in [
+        "3782 822463 10005",   // Amex test number
+        "3056 930902 5904",    // Diners test number
+        "4111 1111 1111 1111", // Visa test number, spaced
+        "4111-1111-1111-1111", // Visa test number, hyphenated
+        "4012 8888 8888 1881", // a published test card, Luhn-valid
+    ] {
+        let result = engine.redact_text(&format!("card {number} ok"));
+        assert_eq!(
+            result.text().expect("text"),
+            "card [REDACTED:card_number] ok",
+            "{number}: {result:?}"
+        );
+        assert_eq!(result.redacted, vec!["card_number"], "{number}");
+    }
+}
+
+#[test]
+fn a_digit_run_that_is_not_a_card_is_not_masked_in_pieces() {
+    // 16 digits that fail Luhn: nothing is masked, and nothing is masked *partially* either — no
+    // digits beside a mask is the rule.
+    let result = engine().redact_text("id 1234 5678 9012 3456 end");
+    assert_eq!(result.text().expect("text"), "id 1234 5678 9012 3456 end");
+    assert!(!result.was_redacted(), "{result:?}");
+}
+
+#[test]
+fn a_long_run_of_colons_does_not_become_quadratic() {
+    // The ipv6 candidate is a bounded run and a refused one is skipped whole; resuming one byte at a
+    // time made this quadratic. The assertion is on *scaling*, not on milliseconds: this test also
+    // runs under qemu, where a wall-clock bound would measure the emulator.
+    let engine = engine();
+    let time = |length: usize| -> f64 {
+        let text = ":".repeat(length);
+        let started = std::time::Instant::now();
+        let result = engine.redact_text(&text);
+        let seconds = started.elapsed().as_secs_f64();
+        assert_eq!(
+            result.text().expect("text"),
+            text,
+            "a run of colons is not an address"
+        );
+        assert!(!result.was_redacted());
+        seconds
+    };
+    let small = time(5_000).max(0.002);
+    let large = time(50_000);
+    // Ten times the input must not cost a hundred times the work.
+    assert!(large < small * 25.0, "5k took {small}s, 50k took {large}s");
+}
+
+#[test]
+fn an_empty_literal_is_ignored_on_load() {
+    // An empty literal matches every position in every string; `register_literal` ignores one, and
+    // so does the loader.
+    let catalog = Catalog::from_json(r#"{"literals": ["", "rotate-me-0123456789"]}"#)
+        .expect("a catalog with an empty literal loads");
+    assert_eq!(catalog.literals, vec!["rotate-me-0123456789"]);
+    let engine = Redactor::new(catalog).expect("compiles");
+    assert_eq!(
+        engine.redact_text("plain prose").text().expect("text"),
+        "plain prose"
+    );
+}
+
+#[test]
+fn a_catalog_with_a_typo_in_a_field_name_is_refused() {
+    // `sensitive_key` instead of `sensitive_keys` would otherwise load and disable the key-name
+    // signal while looking healthy.
+    for bad in [
+        r#"{"sensitive_key": ["token"]}"#,
+        r#"{"masks": "full"}"#,
+        r#"{"patterns": null}"#,
+        r#"{"sensitive_keys": null}"#,
+        r#"{"literals": null}"#,
+        r#"{"mask_style": null}"#,
+    ] {
+        let error = Catalog::from_json(bad)
+            .err()
+            .unwrap_or_else(|| panic!("accepted {bad}"));
+        assert!(!error.to_string().is_empty());
+    }
+}
