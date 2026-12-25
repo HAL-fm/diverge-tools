@@ -638,6 +638,11 @@ fn refine(name: &str, text: &str, start: usize, end: usize) -> Option<(usize, us
             }
             for skip in 0..=boundary {
                 let slice = trimmed.get(skip..)?;
+                // `::` alone parses as the unspecified address; masking a bare run of colons hides
+                // nothing and reports a finding that is not one. An address needs a hex digit.
+                if !slice.chars().any(|c| c.is_ascii_hexdigit()) {
+                    continue;
+                }
                 if slice.parse::<Ipv6Addr>().is_ok() {
                     return Some((start + skip, start + skip + slice.len()));
                 }
@@ -713,15 +718,30 @@ fn phone_span(text: &str, start: usize) -> (Option<usize>, usize) {
     if is_iso_date_at(text.as_bytes(), start) {
         return (None, fallback);
     }
-    if let Some(previous) = text[..start].chars().next_back()
-        && (previous.is_ascii_digit() || matches!(previous, '(' | ')' | '-' | '.'))
-    {
-        return (None, fallback);
+    if let Some(previous) = text[..start].chars().next_back() {
+        let before = &text[..start - previous.len_utf8()];
+        let blocked = match previous {
+            // An outer parenthesis may wrap a parenthesised number: `((555) 010-0199)`.
+            '(' => false,
+            // After a closing parenthesis the digits belong to the group that just closed.
+            ')' => true,
+            // A hyphen or dot is part of a number only when it sits between two digits, as in a
+            // date or a version. After a word or a bracket it is punctuation.
+            '-' | '.' => before
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_ascii_digit()),
+            other => other.is_ascii_digit(),
+        };
+        if blocked {
+            return (None, fallback);
+        }
     }
     let bytes = text.as_bytes();
     let mut index = start;
     let mut digits = 0usize;
     let mut separators = 0usize;
+    let mut formatted = 0usize;
     let mut group_digits = 0usize;
     let mut open_paren = false;
     let mut has_paren = false;
@@ -759,6 +779,7 @@ fn phone_span(text: &str, start: usize) -> (Option<usize>, usize) {
                 // Not refused inside a parenthesis: an unclosed `(` is a typo, and the mask should
                 // take the area code with it rather than stop at it.
                 separators += 1;
+                formatted += 1;
                 group_digits = 0;
                 index += 1;
                 while bytes.get(index) == Some(&b' ') {
@@ -780,9 +801,11 @@ fn phone_span(text: &str, start: usize) -> (Option<usize>, usize) {
                     }
                     // A bare space joins two short groups: `555 010 0199`, but not
                     // `1234567 555-010-0199`. A number already marked by a `+` or a parenthesis may
-                    // have longer groups, as in `+49 (0) 30 123456`.
+                    // have longer groups, as in `+49 (0) 30 123456`. A hyphen- or dot-formatted
+                    // number never continues across a space, which keeps
+                    // `555-010-0199 555-010-0100` two numbers rather than one refused span.
                     Some(c)
-                        if c.is_ascii_digit() && {
+                        if c.is_ascii_digit() && formatted == 0 && {
                             let next = digits_at(bytes, look);
                             let marked = has_paren || bytes.get(start) == Some(&b'+');
                             if marked {
@@ -807,14 +830,18 @@ fn phone_span(text: &str, start: usize) -> (Option<usize>, usize) {
     }
 
     if digits > 15 || index - start > 40 {
-        // Too long to be one number: resume after the whole run, so a card or an id is not left
+        // Too long to be one number. The candidate stops at the digit bound, so a differently
+        // formatted token may sit just past it — `1234 5678 9012 3456 555-010-0199` — and the search
+        // for one runs to the end of the whole run, not to the end of the candidate.
+        let run_end = end_of_run(bytes, start, |c| {
+            c.is_ascii_digit() || matches!(c, b' ' | b'-' | b'.' | b'(' | b')')
+        });
+        if let Some(resume) = formatted_token_start(bytes, start, run_end) {
+            return (None, resume);
+        }
+        // Otherwise the whole run is one thing and is skipped whole, so a card or an id is never left
         // half-masked beside a phone mask.
-        return (
-            None,
-            end_of_run(bytes, start, |c| {
-                c.is_ascii_digit() || matches!(c, b' ' | b'-' | b'.' | b'(' | b')')
-            }),
-        );
+        return (None, run_end);
     }
     if !(7..=15).contains(&digits) || (separators == 0 && !has_paren) {
         // A bare digit run is an id, a build number or a timestamp far more often than a phone; the
@@ -832,6 +859,24 @@ fn phone_span(text: &str, start: usize) -> (Option<usize>, usize) {
         // position rather than past the whole run.
         (None, fallback)
     }
+}
+
+/// The start of the first space-separated token in `start..end` that carries a hyphen or a dot.
+fn formatted_token_start(bytes: &[u8], start: usize, end: usize) -> Option<usize> {
+    let mut token: Option<usize> = None;
+    for (offset, byte) in bytes.get(start..end)?.iter().enumerate() {
+        if *byte == b' ' {
+            token = None;
+            continue;
+        }
+        token.get_or_insert(start + offset);
+        if matches!(*byte, b'-' | b'.')
+            && let Some(begin) = token
+        {
+            return Some(begin);
+        }
+    }
+    None
 }
 
 /// The end of the run of `class` characters that begins at `from`.
@@ -895,6 +940,16 @@ fn looks_like_phone(candidate: &str) -> bool {
     // Three or more short groups are a version (`1.2.3`, `1.2.3.4.5`) rather than a phone: a phone's
     // last group is four digits, a version's is not.
     if groups.len() >= 3 && all_short && digits <= 6 {
+        return false;
+    }
+    // A date written with dots or hyphens: three numeric groups with a four-digit year at one end
+    // and at most two digits elsewhere. `555.010.0199` has three-digit groups and is not a date.
+    let numeric = |group: &&str| group.chars().all(|c| c.is_ascii_digit());
+    let date_shaped = groups.len() == 3
+        && groups.iter().all(numeric)
+        && ((groups[0].len() == 4 && groups[1].len() <= 2 && groups[2].len() <= 2)
+            || (groups[2].len() == 4 && groups[0].len() <= 2 && groups[1].len() <= 2));
+    if date_shaped {
         return false;
     }
     // `2026-01-02`, and `2026-01-02 10` as a candidate span: a date with a time beside it is still a

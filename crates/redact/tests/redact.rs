@@ -686,3 +686,109 @@ fn a_run_of_empty_parenthesised_groups_does_not_become_quadratic() {
         "20k chars took {small}s, 200k took {large}s"
     );
 }
+
+// --- the fourth review round -----------------------------------------------
+
+#[test]
+fn two_numbers_on_one_line_are_two_masks() {
+    // A hyphen-formatted number no longer continues across a space, so the pair is not one >15-digit
+    // span that gets refused and skipped.
+    let engine = engine();
+    assert_eq!(
+        engine
+            .redact_text("555-010-0199 555-010-0100")
+            .text()
+            .expect("text"),
+        "[REDACTED:phone] [REDACTED:phone]"
+    );
+}
+
+#[test]
+fn a_date_beside_a_number_is_left_alone_and_the_number_is_masked() {
+    // Dotted and dashed dates are refused by shape — three numeric groups with a four-digit year at
+    // one end — and the scan then finds the number after them.
+    let engine = engine();
+    for (text, expected) in [
+        ("25.12.2026 555-010-0199", "25.12.2026 [REDACTED:phone]"),
+        ("12-25-2026 555-010-0199", "12-25-2026 [REDACTED:phone]"),
+        ("2026-01-02 555-010-0199", "2026-01-02 [REDACTED:phone]"),
+    ] {
+        assert_eq!(
+            engine.redact_text(text).text().expect("text"),
+            expected,
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn an_identifier_before_a_number_is_left_whole_and_the_number_is_masked() {
+    // The run is over fifteen digits, so it is not one number; it holds a hyphen-formatted token,
+    // which is, so the scan resumes there. The identifier in front is not masked in pieces.
+    let engine = engine();
+    assert_eq!(
+        engine
+            .redact_text("1234 5678 9012 3456 555-010-0199")
+            .text()
+            .expect("text"),
+        "1234 5678 9012 3456 [REDACTED:phone]"
+    );
+    assert_eq!(
+        engine
+            .redact_text("id 1234 5678 9012 3456 end")
+            .text()
+            .expect("text"),
+        "id 1234 5678 9012 3456 end"
+    );
+}
+
+#[test]
+fn punctuation_before_a_number_does_not_stop_it_being_masked() {
+    // A hyphen or dot is part of a number only between digits; after a word or a bracket it is
+    // punctuation, and the number beside it still masks. An outer parenthesis may wrap a
+    // parenthesised number.
+    let engine = engine();
+    for (text, expected) in [
+        ("ref-555-010-0199", "ref-[REDACTED:phone]"),
+        ("tel.555-010-0199", "tel.[REDACTED:phone]"),
+        (")-555-010-0199", ")-[REDACTED:phone]"),
+        ("double ((555) 010-0199)", "double ([REDACTED:phone])"),
+    ] {
+        assert_eq!(
+            engine.redact_text(text).text().expect("text"),
+            expected,
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_bare_run_of_colons_is_not_an_address() {
+    // `::` parses as the unspecified address, so a pattern of only colons used to be reported as a
+    // finding. An address needs a hex digit.
+    let engine = engine();
+    for text in ["addr ::: up", "addr :: up", "addr : up"] {
+        let result = engine.redact_text(text);
+        assert_eq!(result.text().expect("text"), text, "{text}");
+        assert!(!result.was_redacted(), "{text}: {result:?}");
+    }
+}
+
+#[test]
+fn a_run_of_short_digit_groups_stays_linear() {
+    // The second shape the scan can be made to chew on: many space-separated short groups with no
+    // hyphen anywhere. The candidate is bounded and the run is skipped whole.
+    let engine = engine();
+    let time = |repetitions: usize| -> f64 {
+        let text = "1234 ".repeat(repetitions);
+        let started = std::time::Instant::now();
+        let _ = engine.redact_text(&text);
+        started.elapsed().as_secs_f64()
+    };
+    let small = time(5_000).max(0.002);
+    let large = time(50_000);
+    assert!(
+        large < small * 25.0,
+        "20k chars took {small}s, 200k took {large}s"
+    );
+}
