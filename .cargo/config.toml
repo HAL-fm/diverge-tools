@@ -1,0 +1,15 @@
+# Arm64 is a gate, not a target we ship from this host.
+#
+# The Sprint 0 exit gate requires both crates to build and test on arm64 and x86_64. There is no
+# arm64 host in this swarm (no AWS burst), so arm64 is proved by cross-compiling and running the
+# test binaries under qemu-user. The linker comes from gcc-aarch64-linux-gnu, the runner from
+# qemu-user-binfmt-hwe / qemu-user-hwe.
+#
+# Tests that touch the filesystem, clocks or sockets do not belong in these crates; anything that
+# needs them goes behind a trait so the ported tests stay portable.
+[target.aarch64-unknown-linux-gnu]
+linker = "aarch64-linux-gnu-gcc"
+runner = ["qemu-aarch64", "-L", "/usr/aarch64-linux-gnu"]
+
+[build]
+incremental = true

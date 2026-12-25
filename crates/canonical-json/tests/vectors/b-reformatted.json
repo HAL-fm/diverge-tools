@@ -1,0 +1,21 @@
+{
+  "notes": "Canonical fixture A: the same document as b-reformatted.json, written as an author would.",
+  "retention": "review-required",
+  "source_event": "mnemosyne:event:decision-0001",
+  "reviewers": ["mnemosyne:agent:example-reviewer"],
+  "requester": "mnemosyne:agent:example-operator",
+  "created_at": "2026-09-22T10:00:00Z",
+  "size_bytes": 18432,
+  "media_type": "application/jsonl",
+  "artifact_id": "artifact://sha256/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "schema": "reliquary.artifact-manifest/v0",
+  "producer": {
+    "runtime_locale": "mnemosyne:locale:lan-app-01",
+    "participant_id": "mnemosyne:agent:lidless-decision-gate"
+  },
+  "storage": {
+    "locator": "s3://evidence/lidless/2026/decision-0001.jsonl",
+    "kind": "controlled-object-store",
+    "signed_what": "reliquary.canonical/v1"
+  }
+}
