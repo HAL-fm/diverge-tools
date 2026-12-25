@@ -1,0 +1,49 @@
+[
+  {
+    "story_id": "story-1",
+    "agent": "diverge:participant:bob",
+    "ward": "surgical",
+    "context_cap_tokens": 26000,
+    "story_state": "Running",
+    "attempt": 1,
+    "subject": "Add the ward context cap to the dispatch payload",
+    "description": "  The conductor must pass the ward's cap into the payload.  ",
+    "acceptance": ["the cap is passed", "an oversized packet is refused"],
+    "remaining_work": ["write the payload field", "open the PR"],
+    "checkpoint_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "branch": "feat/ward-cap",
+    "consumed_tokens": 12000,
+    "elapsed_s": 300
+  },
+  {
+    "story_id": "story-2",
+    "agent": "diverge:participant:bob",
+    "ward": "wide",
+    "context_cap_tokens": 9000,
+    "story_state": "Ready",
+    "attempt": 3,
+    "subject": "Naïve text — a ✓ in the subject",
+    "description": "unicode in a packet must not change the byte count, only the characters",
+    "acceptance": [],
+    "remaining_work": ["one thing"],
+    "branch": "feat/unicode",
+    "consumed_tokens": 0,
+    "elapsed_s": 0,
+    "requested_seconds": 2400
+  },
+  {
+    "story_id": "story-3",
+    "agent": "diverge:participant:reviewer",
+    "ward": "narrow",
+    "context_cap_tokens": 60,
+    "story_state": "Assigned",
+    "attempt": 1,
+    "subject": "A packet that cannot fit",
+    "description": "this one is only interesting because the cap refuses it",
+    "acceptance": ["the cap is enforced before the model sees the text"],
+    "remaining_work": ["nothing will run"],
+    "branch": "feat/cap",
+    "consumed_tokens": 0,
+    "elapsed_s": 0
+  }
+]
