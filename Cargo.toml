@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/canonical-json", "crates/naming-profile", "crates/segment-budget"]
+members = ["crates/canonical-json", "crates/naming-profile", "crates/segment-budget", "crates/redact"]
 
 [workspace.package]
 edition = "2024"
