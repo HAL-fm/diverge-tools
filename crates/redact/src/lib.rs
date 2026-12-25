@@ -26,11 +26,14 @@
 //! point where a regex cannot express the distinction, by validating a candidate match before it is
 //! accepted:
 //!
-//! * **Phone numbers.** The reference pattern matched any long digit run, every IPv4 address and
-//!   version string, and left the leading `+` of an international number in the clear. The candidate
-//!   is now bounded to phone-shaped groups (at most five digits each, one-character separators), so
-//!   an unrelated number beside a phone number cannot be merged into one span, and validated: 7–15
-//!   digits, and not a dotted quad, semver or date. Dotted numbers stay masked.
+//! * **Phone numbers are read by a scanner, not a regex.** The reference pattern matched any long
+//!   digit run, every IPv4 address and version string, and left the leading `+` of an international
+//!   number in the clear. The rules that matter — groups of at most eight digits, parentheses
+//!   anywhere in the number, a `-`, `.` or space between groups, and a space allowed between short
+//!   groups so `1234567 555-010-0199` stays two tokens — are not expressible without lookarounds, so
+//!   they are stated in [`phone_span`]. A candidate is then validated: 7–15 digits, and not a dotted
+//!   quad, a version or a date. An unclosed parenthesis is included in the span rather than ending
+//!   it, because a typo in a log line is not a reason to print an area code.
 //! * **IPv6.** The reference had no IPv6 pattern, so an address was pure PII leakage. Added, and the
 //!   candidate span is the *whole* address — compressed forms included — validated with
 //!   [`std::net::Ipv6Addr`]. A regex alone cannot: `2001:db8::1` matches a prefix of itself in any
@@ -508,12 +511,17 @@ impl Redactor {
         while index < text.len() {
             let ch = text[index..].chars().next().unwrap_or('\0');
             let started = matches!(ch, '+' | '(') || ch.is_ascii_digit();
-            if started && let Some(end) = phone_span(text, index) {
-                out.push_str(&text[copied..index]);
-                out.push_str(&self.mask("phone", &text[index..end]));
-                redacted.push("phone".to_owned());
-                copied = end;
-                index = end;
+            if started {
+                match phone_span(text, index) {
+                    (Some(end), _) => {
+                        out.push_str(&text[copied..index]);
+                        out.push_str(&self.mask("phone", &text[index..end]));
+                        redacted.push("phone".to_owned());
+                        copied = end;
+                        index = end;
+                    }
+                    (None, resume) => index = next_boundary(text, resume),
+                }
                 continue;
             }
             index += ch.len_utf8();
@@ -616,15 +624,25 @@ fn refine(name: &str, text: &str, start: usize, end: usize) -> Option<(usize, us
     let candidate = &text[start..end];
     match name {
         "ipv6" => {
-            // A trailing `.` ends a sentence; a trailing `:` may be part of `fe80::`.
+            // A trailing `.` ends a sentence; a trailing `:` may be part of `fe80::`. Extra leading
+            // colons are typography rather than part of the address — `:::` is not a prefix of
+            // `::1` in any syntax, and refusing the whole run left the address in the clear.
             let trimmed = candidate.trim_end_matches('.');
-            if trimmed.is_empty() {
-                return None;
+            let mut boundary = 0;
+            for byte in trimmed.bytes() {
+                if byte == b':' && boundary < 8 {
+                    boundary += 1;
+                } else {
+                    break;
+                }
             }
-            trimmed
-                .parse::<Ipv6Addr>()
-                .ok()
-                .map(|_| (start, start + trimmed.len()))
+            for skip in 0..=boundary {
+                let slice = trimmed.get(skip..)?;
+                if slice.parse::<Ipv6Addr>().is_ok() {
+                    return Some((start + skip, start + skip + slice.len()));
+                }
+            }
+            None
         }
         // A run of 13–19 digits may be a card number; the Luhn check is what makes it one.
         "card_number" => {
@@ -680,22 +698,27 @@ fn next_boundary(text: &str, from: usize) -> usize {
 /// * an optional leading `+`;
 /// * groups of at most eight digits, each optionally wrapped in parentheses;
 /// * a `-` or `.` between groups, with optional spaces around it;
-/// * a bare space between groups only inside a parenthesised number, or before a parenthesised group
-///   — that is what stops `1234567 555-010-0199` being read as one number;
-/// * no separator at all is allowed only after a closing parenthesis, as in `(555)010-0199`.
-fn phone_span(text: &str, start: usize) -> Option<usize> {
-    // A candidate that begins immediately after a digit is the tail of a longer number. Scanning
-    // resumes one character at a time, so without this a refused `2026-01-02` comes back as
-    // `026-01-02` and is masked as a phone.
-    if text[..start]
-        .chars()
-        .next_back()
-        .is_some_and(|c| c.is_ascii_digit())
+/// * a bare space between groups when both groups are short (at most four digits) — that is what
+///   stops `1234567 555-010-0199` being read as one number while still masking `555 010 0199`;
+/// * a parenthesis may open only while the candidate is not yet a complete number, so two numbers
+///   written `(555) 010-0199 (555) 010-0100` do not merge into one rejected span;
+/// * an unclosed parenthesis is not a reason to leave the area code in the clear: the `(` falls
+///   inside the masked span.
+fn phone_span(text: &str, start: usize) -> (Option<usize>, usize) {
+    // A candidate begins at a number boundary. Starting inside one is what made a refused date come
+    // back as its own tail, and what turned a run of `(1) ` into a scan of every suffix.
+    let fallback = start + text[start..].chars().next().map_or(1, char::len_utf8);
+    // A date is not the start of a phone number, and letting one merge with the number beside it
+    // produced an over-long candidate whose refusal skipped the real number too.
+    if is_iso_date_at(text.as_bytes(), start) {
+        return (None, fallback);
+    }
+    if let Some(previous) = text[..start].chars().next_back()
+        && (previous.is_ascii_digit() || matches!(previous, '(' | ')' | '-' | '.'))
     {
-        return None;
+        return (None, fallback);
     }
     let bytes = text.as_bytes();
-    let international = bytes.get(start) == Some(&b'+');
     let mut index = start;
     let mut digits = 0usize;
     let mut separators = 0usize;
@@ -708,8 +731,13 @@ fn phone_span(text: &str, start: usize) -> Option<usize> {
     }
 
     loop {
+        // Bound the work per candidate. Without this a run of short groups is rescanned to the end of
+        // the input from every position that starts one, which is quadratic on `(1) ` repeated.
+        if digits > 15 || index - start > 40 {
+            break;
+        }
         match bytes.get(index).copied() {
-            Some(b'(') if !open_paren && group_digits == 0 => {
+            Some(b'(') if !open_paren && group_digits == 0 && digits < 7 => {
                 has_paren = true;
                 open_paren = true;
                 index += 1;
@@ -728,9 +756,8 @@ fn phone_span(text: &str, start: usize) -> Option<usize> {
                 index += 1;
             }
             Some(b'-' | b'.') => {
-                if open_paren {
-                    break;
-                }
+                // Not refused inside a parenthesis: an unclosed `(` is a typo, and the mask should
+                // take the area code with it rather than stop at it.
                 separators += 1;
                 group_digits = 0;
                 index += 1;
@@ -745,19 +772,26 @@ fn phone_span(text: &str, start: usize) -> Option<usize> {
                 }
                 match bytes.get(look).copied() {
                     // A space beside a hyphen or dot is part of that separator.
-                    Some(b'-' | b'.') => {
-                        index = look;
-                    }
-                    // A parenthesised group may follow a space, and a parenthesised number may have
-                    // spaces between its groups.
-                    Some(b'(') => {
+                    Some(b'-' | b'.') => index = look,
+                    Some(b'(') if digits < 7 => {
                         separators += 1;
                         group_digits = 0;
                         index = look;
                     }
-                    // An international number writes its groups with spaces; a bare digit run does
-                    // not, which is what keeps two numbers on one line apart.
-                    Some(c) if c.is_ascii_digit() && (has_paren || international) => {
+                    // A bare space joins two short groups: `555 010 0199`, but not
+                    // `1234567 555-010-0199`. A number already marked by a `+` or a parenthesis may
+                    // have longer groups, as in `+49 (0) 30 123456`.
+                    Some(c)
+                        if c.is_ascii_digit() && {
+                            let next = digits_at(bytes, look);
+                            let marked = has_paren || bytes.get(start) == Some(&b'+');
+                            if marked {
+                                group_digits <= 8 && next <= 8
+                            } else {
+                                group_digits <= 4 && next <= 4
+                            }
+                        } =>
+                    {
                         separators += 1;
                         group_digits = 0;
                         index = look;
@@ -772,15 +806,71 @@ fn phone_span(text: &str, start: usize) -> Option<usize> {
         }
     }
 
-    if open_paren || !(7..=15).contains(&digits) {
-        return None;
+    if digits > 15 || index - start > 40 {
+        // Too long to be one number: resume after the whole run, so a card or an id is not left
+        // half-masked beside a phone mask.
+        return (
+            None,
+            end_of_run(bytes, start, |c| {
+                c.is_ascii_digit() || matches!(c, b' ' | b'-' | b'.' | b'(' | b')')
+            }),
+        );
     }
-    if separators == 0 && !has_paren {
-        // A bare digit run is an id, a build number or a timestamp far more often than a phone.
-        return None;
+    if !(7..=15).contains(&digits) || (separators == 0 && !has_paren) {
+        // A bare digit run is an id, a build number or a timestamp far more often than a phone; the
+        // run is skipped whole rather than rescanned from each of its digits.
+        if separators == 0 {
+            return (None, end_of_run(bytes, start, |c: u8| c.is_ascii_digit()));
+        }
+        return (None, fallback);
     }
     let span = &text[start..index];
-    looks_like_phone(span).then_some(index)
+    if looks_like_phone(span) {
+        (Some(index), index)
+    } else {
+        // A date or an address: a real number may be written beside it, so look from the next
+        // position rather than past the whole run.
+        (None, fallback)
+    }
+}
+
+/// The end of the run of `class` characters that begins at `from`.
+fn end_of_run(bytes: &[u8], from: usize, class: impl Fn(u8) -> bool) -> usize {
+    let mut index = from;
+    while let Some(c) = bytes.get(index) {
+        if !class(*c) {
+            break;
+        }
+        index += 1;
+    }
+    index.max(from + 1)
+}
+
+/// Whether a `YYYY-MM-DD` shape begins at `at`.
+fn is_iso_date_at(bytes: &[u8], at: usize) -> bool {
+    let window = bytes.get(at..at + 10);
+    match window {
+        Some(w) => {
+            w[4] == b'-'
+                && w[7] == b'-'
+                && w[..4].iter().all(u8::is_ascii_digit)
+                && w[5..7].iter().all(u8::is_ascii_digit)
+                && w[8..10].iter().all(u8::is_ascii_digit)
+        }
+        None => false,
+    }
+}
+
+/// How many digits run from `at`.
+fn digits_at(bytes: &[u8], at: usize) -> usize {
+    let mut count = 0;
+    while let Some(c) = bytes.get(at + count) {
+        if !c.is_ascii_digit() {
+            break;
+        }
+        count += 1;
+    }
+    count
 }
 
 fn looks_like_phone(candidate: &str) -> bool {

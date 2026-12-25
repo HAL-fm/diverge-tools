@@ -581,3 +581,108 @@ fn a_catalog_with_a_typo_in_a_field_name_is_refused() {
         assert!(!error.to_string().is_empty());
     }
 }
+
+// --- the third review round ------------------------------------------------
+
+#[test]
+fn a_space_separated_number_is_masked_without_a_plus_or_a_parenthesis() {
+    // The scanner used to require a `+` or a parenthesis before it would treat a space as a group
+    // separator, so an ordinary national number written with spaces was untouched.
+    let engine = engine();
+    for (text, expected) in [
+        ("call 555 010 0199 now", "call [REDACTED:phone] now"),
+        ("call 020 7946 0958 now", "call [REDACTED:phone] now"),
+        ("call 555 0100 now", "call [REDACTED:phone] now"),
+        ("ssn 123 45 6789", "ssn [REDACTED:phone]"),
+    ] {
+        assert_eq!(
+            engine.redact_text(text).text().expect("text"),
+            expected,
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_long_digit_run_beside_a_number_is_still_not_part_of_it() {
+    // The two cases the space rule must not swallow: the id and the date stay intact, and the number
+    // beside them is still masked.
+    let engine = engine();
+    assert_eq!(
+        engine
+            .redact_text("ids 1234567 555-010-0199 end")
+            .text()
+            .expect("text"),
+        "ids 1234567 [REDACTED:phone] end"
+    );
+    assert_eq!(
+        engine
+            .redact_text("build 2026-01-02 555-010-0199")
+            .text()
+            .expect("text"),
+        "build 2026-01-02 [REDACTED:phone]"
+    );
+}
+
+#[test]
+fn two_adjacent_parenthesised_numbers_do_not_merge() {
+    // A second parenthesis may not open once the candidate is already a complete number; otherwise
+    // the pair exceeded the digit bound and was refused as one span, leaking both.
+    let engine = engine();
+    for text in [
+        "(555) 010-0199 (555) 010-0100",
+        "(555)010-0199 (555)010-0100",
+    ] {
+        assert_eq!(
+            engine.redact_text(text).text().expect("text"),
+            "[REDACTED:phone] [REDACTED:phone]",
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn an_unclosed_parenthesis_does_not_leave_the_area_code_in_the_clear() {
+    // The `(` sits inside the masked span, which is the point: a typo in a log line is not a reason
+    // to print an area code.
+    let result = engine().redact_text("unclosed (555 010-0199");
+    let text = result.text().expect("text");
+    assert_eq!(text, "unclosed [REDACTED:phone]");
+}
+
+#[test]
+fn an_address_after_stray_colons_is_still_an_address() {
+    // A refused colon run used to be skipped whole, which jumped over the address inside it.
+    let engine = engine();
+    for (text, expected) in [
+        ("addr :2001:db8::1 up", "addr :[REDACTED:ipv6] up"),
+        ("addr :::1 up", "addr :[REDACTED:ipv6] up"),
+        // The stray colons stay: they are punctuation, not address. The address itself is masked.
+        ("addr ::::2001:db8::1 up", "addr ::::[REDACTED:ipv6] up"),
+    ] {
+        assert_eq!(
+            engine.redact_text(text).text().expect("text"),
+            expected,
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_run_of_empty_parenthesised_groups_does_not_become_quadratic() {
+    // Every rejected start used to rescan to the end of the input. The scan is bounded per candidate
+    // and a refused run is skipped whole, so this is linear in the input.
+    let engine = engine();
+    let time = |repetitions: usize| -> f64 {
+        let text = "(1) ".repeat(repetitions);
+        let started = std::time::Instant::now();
+        let _ = engine.redact_text(&text);
+        started.elapsed().as_secs_f64()
+    };
+    let small = time(5_000).max(0.002);
+    let large = time(50_000);
+    assert!(
+        large < small * 25.0,
+        "20k chars took {small}s, 200k took {large}s"
+    );
+}
