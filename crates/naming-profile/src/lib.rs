@@ -14,6 +14,18 @@
 //! is, and is told at start-up which prefix a participant carries. The estate's own profile is
 //! generated from its registry (see [`Profile::from_registry`]) and never enters this repository.
 //!
+//! # The estate is a name, and it defaults to `diverge`
+//!
+//! Records default to `diverge:<role>:<id>`. Subject identifiers default to
+//! `urn:diverge:<platform>:<kind>:<id>` — the estate name sits at the second index, the position
+//! `hal` occupies in the estate's own identifiers — and [`Profile::default_profile_for_estate`] names
+//! it, so a deployment mints under its own root instead of borrowing one.
+//!
+//! The name is a root, not an alias: a registry rooted at `urn:acme:` refuses `urn:diverge:…`, and
+//! that is the point — an identifier should say whose estate it belongs to. To accept two roots while
+//! a migration runs, register both prefixes; `class` then stops being unique, which is exactly the
+//! case [`Profile::from_registry`] refuses to guess at and an explicit mapping handles.
+//!
 //! # The subject dialect check is configuration, and it fails closed
 //!
 //! The reference hard-codes one root when it validates the third segment of a subject identifier
@@ -41,8 +53,17 @@ use regex::Regex;
 use serde_json::Value as Json;
 use std::collections::BTreeMap;
 
-/// The prefix family the default profile uses: `diverge:<role>:<id>`.
+/// The prefix family the default profile uses for records: `diverge:<role>:<id>`.
 pub const DEFAULT_NAMESPACE: &str = "diverge";
+
+/// The estate name the default profile puts in the subject root: `urn:diverge:<platform>:<kind>:<id>`.
+///
+/// The estate name is the second index of a subject identifier — the position `hal` holds in the
+/// estate's own identifiers — so a deployment names itself once and mints under that root.
+pub const DEFAULT_ESTATE: &str = "diverge";
+
+/// The role carried by the subject identifiers themselves, as distinct from records about a subject.
+pub const SUBJECT_ROLE: &str = "subject";
 
 /// The roles the default profile declares. Generic on purpose: no estate vocabulary.
 pub const DEFAULT_ROLES: &[&str] = &[
@@ -439,6 +460,21 @@ fn string_field(value: &Json, key: &str) -> Option<String> {
     value.get(key).and_then(Json::as_str).map(str::to_owned)
 }
 
+/// An estate name occupies the second index of a subject root: `urn:<estate>:<platform>:<kind>:<id>`.
+///
+/// Lowercase alphanumerics and interior hyphens, up to 31 characters — a DNS-label-shaped name, so it
+/// reads as an authority rather than as a sentence.
+fn is_estate_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    if !(first.is_ascii_lowercase() || first.is_ascii_digit()) {
+        return false;
+    }
+    name.len() <= 31 && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
 /// One role's binding to a prefix.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoleBinding {
@@ -458,10 +494,33 @@ pub struct Profile {
 }
 
 impl Profile {
-    /// The default profile: `diverge:<role>:<id>` for every role in [`DEFAULT_ROLES`].
+    /// The default profile: `diverge:<role>:<id>` for records, and `urn:diverge:<platform>:<kind>:<id>`
+    /// for the subject identifiers themselves.
     #[must_use]
     pub fn default_profile() -> Self {
-        let roles = DEFAULT_ROLES
+        Self::default_profile_named(DEFAULT_ESTATE)
+    }
+
+    /// The default profile with the estate named by the operator.
+    ///
+    /// `default_profile_for_estate("acme")` yields `urn:acme:<platform>:<kind>:<id>`, so an operator
+    /// who is not `diverge` and does not want to be inherits a coherent shape rather than a borrowed
+    /// name. The name is not an alias: a registry rooted at `urn:acme:` will not classify a token
+    /// minted under another estate, and should not.
+    ///
+    /// # Errors
+    /// A name that is not `[a-z0-9][a-z0-9-]{0,30}`.
+    pub fn default_profile_for_estate(estate: &str) -> Result<Self, Error> {
+        if !is_estate_name(estate) {
+            return Err(Error::new(format!(
+                "estate name '{estate}' must match [a-z0-9][a-z0-9-]{{0,30}}"
+            )));
+        }
+        Ok(Self::default_profile_named(estate))
+    }
+
+    fn default_profile_named(estate: &str) -> Self {
+        let mut roles: BTreeMap<String, RoleBinding> = DEFAULT_ROLES
             .iter()
             .map(|role| {
                 let binding = RoleBinding {
@@ -472,6 +531,17 @@ impl Profile {
                 ((*role).to_owned(), binding)
             })
             .collect();
+        roles.insert(
+            SUBJECT_ROLE.to_owned(),
+            RoleBinding {
+                prefix: format!("urn:{estate}:"),
+                aliases: Vec::new(),
+                // platform, kind, id — the shape the estate's own subject identifiers already have.
+                pattern: format!(
+                    "^urn:{estate}:[a-z0-9][a-z0-9.\\-]*:[a-z0-9\\-]+:[a-z0-9][a-z0-9._\\-]*$"
+                ),
+            },
+        );
         Self { roles }
     }
 

@@ -4,7 +4,7 @@
 //! the estate's classifier unchanged. A port that passes its own tests and disagrees with that
 //! script is not a port.
 
-use naming_profile::{Profile, Registry, Verdict};
+use naming_profile::{Profile, Registry, SUBJECT_ROLE, Verdict};
 use serde_json::Value as Json;
 
 const REGISTRY: &str = include_str!("vectors/registry-synthetic.json");
@@ -102,6 +102,54 @@ fn the_longest_registered_prefix_wins() {
         matches!(verdict, Verdict::Ok { ref role, .. } if role.as_deref() == Some("participant")),
         "{verdict:?}"
     );
+}
+
+#[test]
+fn the_default_subject_root_names_the_estate_at_the_second_index() {
+    let profile = Profile::default_profile();
+    assert_eq!(profile.prefix_for(SUBJECT_ROLE), Some("urn:diverge:"));
+
+    let registry = profile.to_role_registry().expect("renders");
+    let verdict = registry.classify("urn:diverge:alpha.fleet:device:ws-014");
+    assert!(
+        matches!(verdict, Verdict::Ok { ref role, .. } if role.as_deref() == Some("subject")),
+        "{verdict:?}"
+    );
+
+    // A subject identifier missing kind and id is not an instance of one.
+    assert!(!registry.classify("urn:diverge:alpha.fleet:device").is_ok());
+}
+
+#[test]
+fn the_estate_name_is_the_operators_to_choose() {
+    let profile = Profile::default_profile_for_estate("acme").expect("acme is a name");
+    assert_eq!(profile.prefix_for(SUBJECT_ROLE), Some("urn:acme:"));
+
+    let registry = profile.to_role_registry().expect("renders");
+    assert!(registry.classify("urn:acme:beta.fleet:room:r-1").is_ok());
+
+    // A root is not an alias: an identifier should say whose estate it belongs to.
+    let foreign = registry.classify("urn:diverge:beta.fleet:room:r-1");
+    assert!(
+        matches!(
+            foreign,
+            Verdict::Denied {
+                code: "I6/UNREGISTERED",
+                ..
+            }
+        ),
+        "{foreign:?}"
+    );
+}
+
+#[test]
+fn an_estate_name_that_is_not_a_name_is_refused() {
+    for bad in ["", "HAL", "hal_fm", "a b", "-leading", "urn:hal"] {
+        let result = Profile::default_profile_for_estate(bad);
+        assert!(result.is_err(), "estate name {bad:?} should be refused");
+    }
+    assert!(Profile::default_profile_for_estate(&"x".repeat(32)).is_err());
+    assert!(Profile::default_profile_for_estate("acme-2").is_ok());
 }
 
 #[test]
