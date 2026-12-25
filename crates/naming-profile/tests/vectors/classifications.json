@@ -1,0 +1,122 @@
+[
+  {
+    "token": "urn:kb:spec:pki-01",
+    "verdict": "ok",
+    "code": null,
+    "prefix": "urn:kb:"
+  },
+  {
+    "token": "urn:kb:",
+    "verdict": "info",
+    "code": "DECLARATION",
+    "prefix": null
+  },
+  {
+    "token": "urn:kb:spec",
+    "verdict": "info",
+    "code": "DECLARATION",
+    "prefix": null
+  },
+  {
+    "token": "urn:kb:SPEC:bad-doc",
+    "verdict": "error",
+    "code": "I6/PATTERN",
+    "prefix": null
+  },
+  {
+    "token": "artifact://sha256/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "verdict": "ok",
+    "code": null,
+    "prefix": "artifact://sha256/"
+  },
+  {
+    "token": "artifact://sha256/not-a-digest",
+    "verdict": "error",
+    "code": "I6/PATTERN",
+    "prefix": null
+  },
+  {
+    "token": "artifact://sha512/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "verdict": "error",
+    "code": "I6/UNREGISTERED",
+    "prefix": null
+  },
+  {
+    "token": "orgcrit:reversible-change@v0",
+    "verdict": "ok",
+    "code": null,
+    "prefix": "orgcrit:"
+  },
+  {
+    "token": "orgcrit:reversible-change",
+    "verdict": "error",
+    "code": "I6/PATTERN",
+    "prefix": null
+  },
+  {
+    "token": "orgrec:actor:example-operator",
+    "verdict": "ok",
+    "code": null,
+    "prefix": "orgrec:"
+  },
+  {
+    "token": "orgrec:actor:",
+    "verdict": "info",
+    "code": "DECLARATION",
+    "prefix": null
+  },
+  {
+    "token": "orgrec:bogus:example-operator",
+    "verdict": "error",
+    "code": "I6/PATTERN",
+    "prefix": null
+  },
+  {
+    "token": "urn:sub:alpha.fleet:device:ws-014",
+    "verdict": "ok",
+    "code": null,
+    "prefix": "urn:sub:"
+  },
+  {
+    "token": "urn:sub:alpha.fleet:contract:node@1.2.3",
+    "verdict": "ok",
+    "code": null,
+    "prefix": "urn:sub:"
+  },
+  {
+    "token": "urn:sub:alpha.fleet:device",
+    "verdict": "info",
+    "code": "DECLARATION",
+    "prefix": null
+  },
+  {
+    "token": "urn:sub:gamma.unknown:device:ws-014",
+    "verdict": "error",
+    "code": "I6/UNREGISTERED-DIALECT",
+    "prefix": null
+  },
+  {
+    "token": "urn:sub:",
+    "verdict": "info",
+    "code": "DECLARATION",
+    "prefix": null
+  },
+  {
+    "token": "legacy://bucket/key",
+    "verdict": "error",
+    "code": "PROHIBITED",
+    "prefix": null
+  },
+  {
+    "token": "https://example.com/thing",
+    "verdict": "error",
+    "code": "I6/UNREGISTERED",
+    "prefix": null
+  },
+  {
+    "token": "example.com:thing",
+    "verdict": "error",
+    "code": "I6/UNREGISTERED",
+    "prefix": null
+  }
+]

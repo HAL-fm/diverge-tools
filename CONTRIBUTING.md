@@ -20,10 +20,16 @@ cited is a bug in the port.
 ## 2. No organ names
 
 Crates carry generic roles — `participant`, `event`, `evidence`, `criterion`, `knowledge`,
-`subject.placement`, `procedure`, `step` — with defaults of the form `diverge:<role>:<id>`.
+`subject.placement`, `procedure`, `step` — with defaults of the form `diverge:<role>:<id>`, and
+subject identifiers under `urn:diverge:<platform>:<kind>:<id>`. The estate name at the second index
+is the operator's to choose (`Profile::default_profile_for_estate`); it is a root, not an alias.
 `mnemosyne`, `reliquary`, `criterium`, `pia`, `arachnoid`, `dura`, `urn:hal:` and `urn:tm:` never
 appear in a crate. HAL-fm's names arrive as a naming profile (data, loaded at startup), and the
 interim `scripts/naming-check.sh` fails the gate when one leaks in.
+
+A line may name one deliberately, to explain why it is refused, if it carries `id-contract: mention`
+— the estate's own marker for a documented mention. A name on a line that also mentions an allowed
+identifier still passes, so a reviewer reads the diff rather than trusting the script.
 
 ## 3. Bytes that a signature covers have golden vectors
 

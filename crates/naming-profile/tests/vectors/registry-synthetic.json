@@ -1,0 +1,96 @@
+{
+  "registry": "example.identifiers/v1",
+  "version": "0.0.1",
+  "status": "active",
+  "enforcement_mode": "strict",
+  "subject_prefix": "urn:sub:",
+  "notes": "Shape-identical to the estate's registry, with inert names. The port is graded against this: the real registry carries private vocabulary and never enters a public crate. A deployment generates its own profile from its own registry file.",
+  "prefixes": [
+    {
+      "prefix": "urn:kb:",
+      "class": "knowledge",
+      "authority_repo": "example/knowledge",
+      "pattern": "^urn:kb:[a-z0-9-]+:[a-z0-9_.-]+$",
+      "declaration_pattern": "^urn:kb:[a-z0-9-]+$",
+      "version_in_identifier": false,
+      "example": "urn:kb:spec:pki-01",
+      "status": "active"
+    },
+    {
+      "prefix": "artifact://sha256/",
+      "class": "evidence",
+      "authority_repo": "example/evidence",
+      "pattern": "^artifact://sha256/[0-9a-f]{64}$",
+      "version_in_identifier": false,
+      "example": "artifact://sha256/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "self_verifying": true,
+      "status": "active"
+    },
+    {
+      "prefix": "orgcrit:",
+      "class": "criterion",
+      "authority_repo": "example/criteria",
+      "pattern": "^orgcrit:[a-z0-9][a-z0-9._-]*@v[0-9]+$",
+      "version_in_identifier": true,
+      "version_syntax": "@v<n>",
+      "example": "orgcrit:reversible-change@v0",
+      "status": "active"
+    },
+    {
+      "prefix": "orgrec:",
+      "class": "participant",
+      "authority_repo": "example/records",
+      "pattern": "^orgrec:(actor|site|role):[a-z0-9][a-z0-9._-]*$",
+      "declaration_pattern": "^orgrec:(actor|site|role):?$",
+      "version_in_identifier": false,
+      "example": "orgrec:actor:example-operator",
+      "status": "active"
+    },
+    {
+      "prefix": "urn:sub:",
+      "class": "subject",
+      "authority_repo": "example/subjects",
+      "pattern": "^urn:sub:[a-z0-9][a-z0-9.\\-]*:[a-z0-9\\-]+:[a-z0-9][a-z0-9._\\-]*$",
+      "declaration_pattern": "^urn:sub:[a-z0-9][a-z0-9.\\-]*:[a-z0-9\\-]+$",
+      "example": "urn:sub:alpha.fleet:device:ws-014",
+      "hard_prefix": true,
+      "segment_count": 3,
+      "kind_grammars": [
+        {
+          "kind": "contract",
+          "pattern": "^urn:sub:[a-z0-9][a-z0-9.\\-]*:contract:[a-z0-9][a-z0-9._\\-]*@[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "example": "urn:sub:alpha.fleet:contract:node@1.2.3"
+        }
+      ],
+      "platforms": [
+        { "platform": "alpha.fleet", "kinds": ["device", "contract"] },
+        { "platform": "beta.matrix-state", "kinds": ["room", "chat-record"] }
+      ],
+      "status": "active"
+    }
+  ],
+  "prohibited_prefixes": [
+    {
+      "prefix": "legacy://",
+      "reason": "unstructured and unverifiable",
+      "replace_with": "artifact://sha256/<digest>"
+    }
+  ],
+  "cross_reference_rules": [
+    {
+      "id": "X1",
+      "holder": "example.participation-event/v0",
+      "field": "criteria[]",
+      "must_match": ["orgcrit:"],
+      "severity": "warning"
+    },
+    {
+      "id": "X3",
+      "holder": "example.artifact-manifest/v0",
+      "field": "producer.participant_id",
+      "must_match": ["orgrec:"],
+      "severity": "error",
+      "required": true
+    }
+  ]
+}
