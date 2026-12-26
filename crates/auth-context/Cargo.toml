@@ -1,0 +1,19 @@
+[package]
+name = "auth-context"
+version = "0.1.0"
+description = "A signed auth context for commands: canonical bytes over the claims, a signer and verifier seam, capability arithmetic over a data-supplied role table, and a coded refusal for every way a context can fail to hold"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+canonical-json = { path = "../canonical-json" }
+hmac = "0.12"
+sha2 = "0.10"
+
+[dev-dependencies]
+serde_json = "1"

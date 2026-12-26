@@ -14,6 +14,7 @@ members = [
     "crates/quota-enforcer",
     "crates/event-router",
     "crates/state-overlay-reconcile",
+    "crates/auth-context",
 ]
 
 [workspace.package]

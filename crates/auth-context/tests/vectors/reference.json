@@ -1,0 +1,292 @@
+{
+  "audience": "!room:example.test",
+  "case_count": 31,
+  "cases": [
+    {
+      "capabilities": {
+        "commands": [
+          "/search find",
+          "/story plan"
+        ],
+        "context_cap_tokens": 12000,
+        "depth": 2,
+        "granted_by": [
+          "tester"
+        ]
+      },
+      "case": "a_signed_command_verifies_and_names_the_human",
+      "command": "/search find",
+      "outcome": "verified",
+      "principal": "discord:user-1"
+    },
+    {
+      "capabilities": {
+        "commands": [
+          "/search find",
+          "/story plan"
+        ],
+        "context_cap_tokens": 12000,
+        "depth": 2,
+        "granted_by": [
+          "tester"
+        ]
+      },
+      "case": "capabilities_come_from_the_roles_table",
+      "command": "/search find",
+      "outcome": "verified",
+      "principal": "discord:user-1"
+    },
+    {
+      "case": "changing_the_command_breaks_the_signature",
+      "outcome": "refused",
+      "reason": "bad_signature"
+    },
+    {
+      "case": "adding_a_role_breaks_the_signature",
+      "outcome": "refused",
+      "reason": "bad_signature"
+    },
+    {
+      "case": "another_audience_is_refused",
+      "outcome": "refused",
+      "reason": "wrong_room"
+    },
+    {
+      "case": "an_expired_command_is_refused",
+      "outcome": "refused",
+      "reason": "expired"
+    },
+    {
+      "case": "a_future_command_is_refused",
+      "outcome": "refused",
+      "reason": "not_yet_valid"
+    },
+    {
+      "case": "an_issuer_outside_the_realm_is_refused",
+      "outcome": "refused",
+      "reason": "bad_issuer"
+    },
+    {
+      "case": "an_unsupported_version_is_refused",
+      "outcome": "refused",
+      "reason": "unsupported_version"
+    },
+    {
+      "case": "a_different_scope_is_refused",
+      "outcome": "refused",
+      "reason": "unknown_scope"
+    },
+    {
+      "case": "content_without_the_key_is_refused",
+      "outcome": "refused",
+      "reason": "missing_context"
+    },
+    {
+      "case": "a_public_caller_may_not_plan_a_story",
+      "outcome": "refused",
+      "reason": "command_not_allowed"
+    },
+    {
+      "case": "a_forged_signature_is_refused",
+      "outcome": "refused",
+      "reason": "bad_signature"
+    },
+    {
+      "capabilities": {
+        "commands": [
+          "/search find",
+          "/story plan"
+        ],
+        "context_cap_tokens": 12000,
+        "depth": 2,
+        "granted_by": [
+          "tester"
+        ]
+      },
+      "case": "the_first_use_of_a_nonce_verifies",
+      "command": "/search find",
+      "outcome": "verified",
+      "principal": "discord:user-1",
+      "seen_nonces": [
+        "nonce-0000000000000001"
+      ]
+    },
+    {
+      "case": "the_same_nonce_twice_is_refused",
+      "outcome": "refused",
+      "reason": "replayed",
+      "seen_nonces": [
+        "nonce-0000000000000001"
+      ]
+    },
+    {
+      "capabilities": {
+        "commands": [
+          "/search find",
+          "/story plan"
+        ],
+        "context_cap_tokens": 12000,
+        "depth": 2,
+        "granted_by": [
+          "tester"
+        ]
+      },
+      "case": "exactly_at_the_expiry_threshold_verifies",
+      "command": "/search find",
+      "outcome": "verified",
+      "principal": "discord:user-1"
+    },
+    {
+      "case": "one_second_past_the_expiry_threshold_is_refused",
+      "outcome": "refused",
+      "reason": "expired"
+    },
+    {
+      "capabilities": {
+        "commands": [
+          "/search find",
+          "/story plan"
+        ],
+        "context_cap_tokens": 12000,
+        "depth": 2,
+        "granted_by": [
+          "tester"
+        ]
+      },
+      "case": "exactly_at_the_not_yet_valid_threshold_verifies",
+      "command": "/search find",
+      "outcome": "verified",
+      "principal": "discord:user-1"
+    },
+    {
+      "case": "one_second_before_the_not_yet_valid_threshold_is_refused",
+      "outcome": "refused",
+      "reason": "not_yet_valid"
+    },
+    {
+      "case": "an_expired_context_with_a_bad_signature_reports_expiry_first",
+      "outcome": "refused",
+      "reason": "expired"
+    },
+    {
+      "case": "a_command_with_extra_words_is_not_allowed",
+      "outcome": "refused",
+      "reason": "command_not_allowed"
+    },
+    {
+      "case": "an_empty_signature_is_refused",
+      "outcome": "refused",
+      "reason": "bad_signature"
+    },
+    {
+      "capabilities": {
+        "commands": [
+          "*"
+        ],
+        "context_cap_tokens": 26000,
+        "depth": 9,
+        "granted_by": [
+          "lead"
+        ]
+      },
+      "case": "the_lead_role_reaches_furthest",
+      "command_allowed": true,
+      "outcome": "capabilities"
+    },
+    {
+      "capabilities": {
+        "commands": [
+          "/search find"
+        ],
+        "context_cap_tokens": 8000,
+        "depth": 1,
+        "granted_by": []
+      },
+      "case": "unknown_roles_grant_nothing_beyond_the_default",
+      "command_allowed": false,
+      "outcome": "capabilities"
+    },
+    {
+      "capabilities": {
+        "commands": [
+          "*",
+          "/search find",
+          "/story plan"
+        ],
+        "context_cap_tokens": 26000,
+        "depth": 9,
+        "granted_by": [
+          "lead",
+          "tester"
+        ]
+      },
+      "case": "roles_union_rather_than_sum",
+      "command_allowed": true,
+      "outcome": "capabilities"
+    },
+    {
+      "capabilities": {
+        "commands": [
+          "*"
+        ],
+        "context_cap_tokens": 26000,
+        "depth": 9,
+        "granted_by": [
+          "lead"
+        ]
+      },
+      "case": "role_names_are_case_tolerant",
+      "command_allowed": true,
+      "outcome": "capabilities"
+    },
+    {
+      "capabilities": {
+        "commands": [
+          "/search find"
+        ],
+        "context_cap_tokens": 8000,
+        "depth": 1,
+        "granted_by": []
+      },
+      "case": "an_empty_role_list_gets_the_default",
+      "command_allowed": false,
+      "outcome": "capabilities"
+    },
+    {
+      "capabilities": {
+        "commands": [
+          "*"
+        ],
+        "context_cap_tokens": 26000,
+        "depth": 6,
+        "granted_by": [
+          "officers"
+        ]
+      },
+      "case": "the_wildcard_role_allows_any_command",
+      "command_allowed": true,
+      "outcome": "capabilities"
+    },
+    {
+      "canonical": "auth-context.canonical/v1\n{\"audience\":\"!room:example.test\",\"command\":\"/search find\",\"expires_at\":1763500120,\"issued_at\":1763500000,\"issuer\":\"@gateway:example.test\",\"key_id\":\"agent-gateway\",\"nonce\":\"nonce-0000000000000001\",\"parameters\":{\"limit\":3,\"query\":\"who is first\"},\"roles\":[\"tester\"],\"signed_what\":\"auth-context.canonical/v1\",\"subject\":\"user-1\",\"subject_display\":\"tester\",\"txn_id\":\"txn-0001\",\"v\":1}",
+      "case": "the_canonical_bytes_and_signature",
+      "contains_scope": true,
+      "outcome": "serialised",
+      "sha256": "cacbd6da976c5b25c4a9cf51725da98657c145afd60af8bce3ff1c3830ffc9ac",
+      "signature": "45e25962b39eb9c93c21ffbf4157fa788857785c7bb4279e11f5139baa4a20d2"
+    },
+    {
+      "canonical": "auth-context.canonical/v1\n{\"audience\":\"!room:example.test\",\"command\":\"/search find\",\"expires_at\":1763500120,\"issued_at\":1763500000,\"issuer\":\"@gateway:example.test\",\"key_id\":\"agent-gateway\",\"nonce\":\"nonce-0000000000000001\",\"parameters\":{\"limit\":3,\"query\":\"who is first\"},\"roles\":[\"tester\"],\"signed_what\":\"auth-context.canonical/v1\",\"subject\":\"user-1\",\"txn_id\":\"txn-0001\",\"v\":1}",
+      "case": "the_canonical_bytes_without_an_optional_field",
+      "outcome": "serialised",
+      "signature": "a6ef1dcff4b9c5d8edc29527ec5d847dcd6869b0e311ed95135361d85462e888"
+    },
+    {
+      "case": "the_signature_is_excluded_from_the_signed_bytes",
+      "equal": true,
+      "outcome": "serialised"
+    }
+  ],
+  "issuer": "@gateway:example.test",
+  "now": 1763500000
+}
