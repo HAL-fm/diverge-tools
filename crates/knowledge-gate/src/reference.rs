@@ -759,11 +759,17 @@ fn block_prefix(line: &str) -> usize {
 }
 
 /// The byte length of the list marker at the start of `rest`, when it opens one.
+///
+/// A marker may be followed by a space or a tab, and both open a list item: reading only the space
+/// left `-\t[r]: x` looking like a paragraph, so the definition behind it was never scanned.
 fn list_marker(rest: &str) -> Option<usize> {
     let bytes = rest.as_bytes();
     let first = *bytes.first()?;
     if matches!(first, b'-' | b'*' | b'+') {
-        return bytes.get(1).is_some_and(|byte| *byte == b' ').then_some(2);
+        return bytes
+            .get(1)
+            .is_some_and(|byte| is_marker_space(*byte))
+            .then_some(2);
     }
     if !first.is_ascii_digit() {
         return None;
@@ -778,8 +784,13 @@ fn list_marker(rest: &str) -> Option<usize> {
     }
     bytes
         .get(digits + 1)
-        .is_some_and(|byte| *byte == b' ')
+        .is_some_and(|byte| is_marker_space(*byte))
         .then_some(digits + 2)
+}
+
+/// Whether a byte separates a list marker from its content.
+fn is_marker_space(byte: u8) -> bool {
+    byte == b' ' || byte == b'\t'
 }
 
 /// The destination part of a definition: `<...>`, or up to the first whitespace.

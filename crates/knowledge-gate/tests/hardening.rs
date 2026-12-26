@@ -98,6 +98,21 @@ fn a_definition_behind_a_block_marker_is_still_scanned() {
     assert_eq!(code("[a]: ../../../other/x.md\n"), "cross_repo_link");
 }
 
+/// A tab after a list marker opens a list item, so a definition behind it is scanned.
+///
+/// Reading only a space as the separator left `-\t[r]: x` looking like a paragraph, and the definition
+/// behind it was never read at all - invisible rather than refused.
+#[test]
+fn a_tab_after_a_list_marker_still_opens_a_list_item() {
+    assert_eq!(code("-\t[a]: ../../../other/x.md\n"), "cross_repo_link");
+    assert_eq!(code("*\t[a]: ../../../other/x.md\n"), "cross_repo_link");
+    assert_eq!(code("1.\t[a]: ../../../other/x.md\n"), "cross_repo_link");
+    assert_eq!(code("> -\t[a]: ../../../other/x.md\n"), "cross_repo_link");
+    // The rule is about where the definition is read, not about tabs: a safe target behind a tab
+    // separator is still accepted.
+    assert_eq!(code("-\t[a]: siblings.md\n"), "accepted");
+}
+
 /// A fence indented four columns is indented code, not a fence.
 ///
 /// Honouring it as a fence blanks the rest of the body on the strength of code text, which hides every
