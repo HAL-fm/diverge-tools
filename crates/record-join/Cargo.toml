@@ -1,0 +1,14 @@
+[package]
+name = "record-join"
+version = "0.1.0"
+description = "A deterministic, read-only subject projection that joins three record dialects by subject identifier and reports every absent or unreadable section instead of inventing a default"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+naming-profile = { path = "../naming-profile" }
