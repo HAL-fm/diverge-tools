@@ -6,12 +6,6 @@ use crate::IpamError;
 use crate::cidr::Block;
 use crate::stats::{SubnetStats, round_percentage};
 
-/// The pool a tenancy gets when the caller names none, as the reference's own default.
-pub const DEFAULT_SUBNET_CIDR: &str = "10.200.0.0/20";
-
-/// The number of leading host addresses reserved for infrastructure when the caller names none.
-pub const DEFAULT_RESERVED_INFRASTRUCTURE_COUNT: u32 = 10;
-
 /// One tenancy's IPv4 pool.
 ///
 /// The allocator holds no addresses of its own: the tenancy's allocated set arrives on every call,
@@ -55,17 +49,6 @@ pub struct SubnetIpam {
     reserved: u32,
     /// Hosts allocation may hand out: the host walk less the reserved range.
     total_usable: u64,
-}
-
-impl Default for SubnetIpam {
-    fn default() -> Self {
-        // The default pool is a constant of this crate, built from parts rather than parsed, so the
-        // default construction has no failure path and no fallback arm.
-        Self::assemble(
-            Block::new(Ipv4Addr::new(10, 200, 0, 0), 20),
-            DEFAULT_RESERVED_INFRASTRUCTURE_COUNT,
-        )
-    }
 }
 
 impl SubnetIpam {

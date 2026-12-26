@@ -140,11 +140,12 @@ fn preferred_static_ip_allocation() {
     );
 }
 
-// Not ported: the reference has no default-pool test, but its constructor's defaults are part of
-// the behaviour a caller relies on.
+// Not ported: the reference's constructor defaults the pool and the reserved count. This crate has no
+// default at all - the caller names both - so what is pinned here is that the values the reference
+// used as defaults still allocate identically when they are supplied explicitly.
 #[test]
-fn default_pool_is_the_reference_default() {
-    let ipam = SubnetIpam::default();
+fn the_reference_defaults_allocate_identically_when_supplied() {
+    let ipam = SubnetIpam::new("10.200.0.0/20", 10).expect("a /20 pool");
     assert_eq!(ipam.subnet_cidr(), "10.200.0.0/20");
     assert_eq!(ipam.reserved_infrastructure_count(), 10);
     assert_eq!(ipam.total_usable_hosts(), 4084);

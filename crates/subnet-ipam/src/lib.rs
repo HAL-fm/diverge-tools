@@ -9,8 +9,9 @@
 //! # The shapes
 //!
 //! - A [`SubnetIpam`] is one tenancy's pool: a canonical block, a reserved infrastructure range, and
-//!   the usable host count derived from both. [`SubnetIpam::new`] parses the block;
-//!   [`SubnetIpam::default`] is the reference's own default pool.
+//!   the usable host count derived from both. [`SubnetIpam::new`] parses the block and takes the
+//!   reserved count as data; there is no default pool, because a pool this crate chose would be one a
+//!   caller could hand out by forgetting to configure anything.
 //! - [`SubnetIpam::allocate`] returns the lowest free host address.
 //! - [`SubnetIpam::allocate_preferred`] honours a requested address or refuses with the reason.
 //! - A [`SubnetStats`] is total addresses, usable hosts, allocated hosts, available hosts and
@@ -116,7 +117,7 @@ mod cidr;
 mod ipam;
 mod stats;
 
-pub use ipam::{DEFAULT_RESERVED_INFRASTRUCTURE_COUNT, DEFAULT_SUBNET_CIDR, SubnetIpam};
+pub use ipam::SubnetIpam;
 pub use stats::SubnetStats;
 
 /// Why an operation on a subnet was refused.
