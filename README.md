@@ -43,6 +43,7 @@ implementation and gets the same behaviour.
 | [`execution-gate`](crates/execution-gate) | A two-condition gate for planned actions: execute mode **and** an allowlist entry must both hold, echo is the default and the only safe one, extra withholding conditions append and can only narrow, invalid configuration is refused at construction rather than per call, and an execution comes back with its exit code and output capped and marked truncated. |
 | [`disposition-dlq`](crates/disposition-dlq) | A dead-letter view for outcomes that could not be completed: exactly one disposition per outcome, refused rather than replaced when a second is written, a notice body built only from allow-listed fields, and a requeue that appends a retry linked to the original instead of rewriting it, behind a store seam with a real compare-and-swap. |
 | [`closed-vocabulary-plan`](crates/closed-vocabulary-plan) | Each tool's argument names as a closed vocabulary supplied as data: exact membership rather than pattern matching, declared shapes for values, and a deterministic `argv` plan whose prerequisites follow a stable establishment order, or a coded no-plan refusal instead of an empty command line. |
+| [`context-compile`](crates/context-compile) | Bounded dependency-graph expansion under a declared token budget: a stated pre-order traversal that ignores the order a source returns children in, a pointer table naming what was deferred for lazy loading, and a coded refusal for a cycle, a missing node or a required node that does not fit. |
 
 ## Quick start
 

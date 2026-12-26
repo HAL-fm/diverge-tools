@@ -1,0 +1,11 @@
+[package]
+name = "context-compile"
+version = "0.1.0"
+description = "Bounded dependency-graph expansion under a declared token budget with a deterministic pointer table for lazy loading, behind a graph-source seam"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
