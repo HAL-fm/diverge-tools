@@ -1,0 +1,14 @@
+[package]
+name = "declared-vs-actual"
+version = "0.1.0"
+description = "Declared-versus-measured diffing with deterministic fingerprinted findings, a recurring/resolved finding ledger merge, and freshness judged against an instant the caller supplies, where absence of evidence is never health"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde_json = "1"

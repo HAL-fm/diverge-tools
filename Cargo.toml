@@ -41,6 +41,7 @@ members = [
     "crates/peering-policy",
     "crates/fleet-mesh-plan",
     "crates/tenant-boundary",
+    "crates/declared-vs-actual",
 ]
 
 [workspace.package]
