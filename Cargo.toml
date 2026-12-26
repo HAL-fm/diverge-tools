@@ -40,6 +40,7 @@ members = [
     "crates/subnet-ipam",
     "crates/peering-policy",
     "crates/fleet-mesh-plan",
+    "crates/tenant-boundary",
 ]
 
 [workspace.package]

@@ -1,0 +1,1015 @@
+{
+  "driven_by": "a script outside this repository that imports the reference context module, builds each declaration in 'cases' with the other four values held at the base below, and records the outcome it produced; the 'assertion' cases drive the reference's cross-tenant assertion the same way. Nothing here is transcribed by hand from the reference's source.",
+  "base": {
+    "realm": "alpha-corp",
+    "mount_point": "tenants/alpha",
+    "fleet_subdomain": "alpha-fleet",
+    "network_id": "mesh-alpha-prod",
+    "peer_networks": []
+  },
+  "case_count": 62,
+  "assertion_case_count": 8,
+  "cases": [
+    {
+      "case": "realm_valid",
+      "field": "realm",
+      "declared": "alpha-corp",
+      "reference": {
+        "outcome": "accept",
+        "stored": "alpha-corp"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "realm_blank",
+      "field": "realm",
+      "declared": "",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "blank_name"
+      }
+    },
+    {
+      "case": "realm_spaces",
+      "field": "realm",
+      "declared": "   ",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "blank_name"
+      }
+    },
+    {
+      "case": "realm_traversal",
+      "field": "realm",
+      "declared": "../escaped-realm",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "path_traversal"
+      }
+    },
+    {
+      "case": "realm_slash",
+      "field": "realm",
+      "declared": "alpha/beta",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "path_traversal"
+      }
+    },
+    {
+      "case": "realm_space_inside",
+      "field": "realm",
+      "declared": "alpha corp",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "invalid_grammar"
+      }
+    },
+    {
+      "case": "realm_trailing_newline",
+      "field": "realm",
+      "declared": "alpha-corp\n",
+      "reference": {
+        "outcome": "accept",
+        "stored": "alpha-corp\n"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "control_character"
+      },
+      "diverges": "the reference's end-anchored pattern accepts one trailing newline and stores it; here a control character is refused wherever it appears"
+    },
+    {
+      "case": "realm_leading_tab",
+      "field": "realm",
+      "declared": "\talpha-corp",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "control_character"
+      }
+    },
+    {
+      "case": "realm_nul",
+      "field": "realm",
+      "declared": "alpha\u0000corp",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "control_character"
+      }
+    },
+    {
+      "case": "realm_non_ascii",
+      "field": "realm",
+      "declared": "\u00e9quipe",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "non_ascii_name"
+      }
+    },
+    {
+      "case": "realm_len_64",
+      "field": "realm",
+      "declared": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reference": {
+        "outcome": "accept",
+        "stored": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "realm_len_65",
+      "field": "realm",
+      "declared": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "name_too_long"
+      }
+    },
+    {
+      "case": "realm_punctuated",
+      "field": "realm",
+      "declared": "alpha.corp",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "invalid_grammar"
+      }
+    },
+    {
+      "case": "realm_underscore_dash",
+      "field": "realm",
+      "declared": "Alpha_1-x",
+      "reference": {
+        "outcome": "accept",
+        "stored": "Alpha_1-x"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "realm_dotdot_inside",
+      "field": "realm",
+      "declared": "alpha..corp",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "path_traversal"
+      }
+    },
+    {
+      "case": "network_valid",
+      "field": "network",
+      "declared": "mesh-alpha-prod",
+      "reference": {
+        "outcome": "accept",
+        "stored": "mesh-alpha-prod"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "network_blank",
+      "field": "network",
+      "declared": "",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "blank_name"
+      }
+    },
+    {
+      "case": "network_traversal",
+      "field": "network",
+      "declared": "..%2f",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "path_traversal"
+      }
+    },
+    {
+      "case": "network_dotdot",
+      "field": "network",
+      "declared": "..",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "path_traversal"
+      }
+    },
+    {
+      "case": "subdomain_valid",
+      "field": "realm",
+      "declared": "alpha-corp",
+      "reference": {
+        "outcome": "accept",
+        "stored": "alpha-corp"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "subdomain_upper",
+      "field": "subdomain",
+      "declared": "Alpha-Fleet",
+      "reference": {
+        "outcome": "accept",
+        "stored": "alpha-fleet"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "subdomain_padded",
+      "field": "subdomain",
+      "declared": "  alpha-fleet  ",
+      "reference": {
+        "outcome": "accept",
+        "stored": "alpha-fleet"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "subdomain_invalid",
+      "field": "subdomain",
+      "declared": "-invalid_subdomain!",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "invalid_grammar"
+      }
+    },
+    {
+      "case": "subdomain_single_char",
+      "field": "subdomain",
+      "declared": "a",
+      "reference": {
+        "outcome": "accept",
+        "stored": "a"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "subdomain_double_hyphen",
+      "field": "subdomain",
+      "declared": "a--b",
+      "reference": {
+        "outcome": "accept",
+        "stored": "a--b"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "subdomain_len_63",
+      "field": "subdomain",
+      "declared": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reference": {
+        "outcome": "accept",
+        "stored": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "subdomain_len_64",
+      "field": "subdomain",
+      "declared": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "name_too_long"
+      }
+    },
+    {
+      "case": "subdomain_trailing_tab",
+      "field": "subdomain",
+      "declared": "alpha-fleet\t",
+      "reference": {
+        "outcome": "accept",
+        "stored": "alpha-fleet"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "control_character"
+      },
+      "diverges": "the reference trims the tab and accepts the value; here a control character is refused"
+    },
+    {
+      "case": "subdomain_trailing_newline",
+      "field": "subdomain",
+      "declared": "alpha-fleet\n",
+      "reference": {
+        "outcome": "accept",
+        "stored": "alpha-fleet"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "control_character"
+      },
+      "diverges": "the reference trims the newline and accepts the value; here a control character is refused"
+    },
+    {
+      "case": "subdomain_blank",
+      "field": "subdomain",
+      "declared": "",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "blank_name"
+      }
+    },
+    {
+      "case": "subdomain_only_spaces",
+      "field": "subdomain",
+      "declared": "   ",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "blank_name"
+      }
+    },
+    {
+      "case": "subdomain_dotted",
+      "field": "subdomain",
+      "declared": "alpha.fleet",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "invalid_grammar"
+      }
+    },
+    {
+      "case": "subdomain_underscore",
+      "field": "subdomain",
+      "declared": "alpha_fleet",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "invalid_grammar"
+      }
+    },
+    {
+      "case": "subdomain_traversal",
+      "field": "subdomain",
+      "declared": "../alpha",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "path_traversal"
+      }
+    },
+    {
+      "case": "subdomain_nul",
+      "field": "subdomain",
+      "declared": "alpha\u0000fleet",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "control_character"
+      }
+    },
+    {
+      "case": "mount_valid",
+      "field": "realm",
+      "declared": "alpha-corp",
+      "reference": {
+        "outcome": "accept",
+        "stored": "alpha-corp"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "mount_slashes_both_ends",
+      "field": "scope",
+      "declared": "/tenants/alpha/",
+      "reference": {
+        "outcome": "accept",
+        "stored": "tenants/alpha"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "mount_traversal",
+      "field": "scope",
+      "declared": "tenants/../root",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "path_traversal"
+      }
+    },
+    {
+      "case": "mount_double_slash",
+      "field": "scope",
+      "declared": "tenants//alpha",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "invalid_grammar"
+      }
+    },
+    {
+      "case": "mount_space_wrapped_slashes",
+      "field": "scope",
+      "declared": " /tenants/alpha ",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "invalid_grammar"
+      }
+    },
+    {
+      "case": "mount_blank",
+      "field": "scope",
+      "declared": "",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "blank_name"
+      }
+    },
+    {
+      "case": "mount_only_slashes",
+      "field": "scope",
+      "declared": "////",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "invalid_grammar"
+      }
+    },
+    {
+      "case": "mount_trailing_newline",
+      "field": "scope",
+      "declared": "tenants/alpha\n",
+      "reference": {
+        "outcome": "accept",
+        "stored": "tenants/alpha"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "control_character"
+      },
+      "diverges": "the reference trims the newline and accepts the value; here a control character is refused"
+    },
+    {
+      "case": "mount_nul",
+      "field": "scope",
+      "declared": "tenants/al\u0000pha",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "control_character"
+      }
+    },
+    {
+      "case": "mount_len_128",
+      "field": "scope",
+      "declared": "tenants/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reference": {
+        "outcome": "accept",
+        "stored": "tenants/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "mount_len_129",
+      "field": "scope",
+      "declared": "tenants/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "name_too_long"
+      }
+    },
+    {
+      "case": "mount_dotted_component",
+      "field": "scope",
+      "declared": "tenants/./alpha",
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "invalid_grammar"
+      }
+    },
+    {
+      "case": "peers_empty",
+      "field": "peers",
+      "declared": [],
+      "reference": {
+        "outcome": "accept",
+        "stored": []
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "peers_two",
+      "field": "peers",
+      "declared": [
+        "mesh-shared-01",
+        "mesh-shared-02"
+      ],
+      "reference": {
+        "outcome": "accept",
+        "stored": [
+          "mesh-shared-01",
+          "mesh-shared-02"
+        ]
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "peers_unordered_duplicate",
+      "field": "peers",
+      "declared": [
+        "mesh-b",
+        "mesh-a",
+        "mesh-b"
+      ],
+      "reference": {
+        "outcome": "accept",
+        "stored": [
+          "mesh-b",
+          "mesh-a"
+        ]
+      },
+      "port": {
+        "outcome": "accept"
+      },
+      "diverges": "the reference keeps arrival order; here the set is ordered by identifier",
+      "stored_order_differs": true
+    },
+    {
+      "case": "peers_duplicate",
+      "field": "peers",
+      "declared": [
+        "mesh-shared-01",
+        "mesh-shared-01"
+      ],
+      "reference": {
+        "outcome": "accept",
+        "stored": [
+          "mesh-shared-01"
+        ]
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "peers_padded_duplicate",
+      "field": "peers",
+      "declared": [
+        " mesh-shared-01",
+        "mesh-shared-01 "
+      ],
+      "reference": {
+        "outcome": "accept",
+        "stored": [
+          "mesh-shared-01"
+        ]
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "peers_self",
+      "field": "peers",
+      "declared": [
+        "mesh-alpha-prod"
+      ],
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "self_peering"
+      }
+    },
+    {
+      "case": "peers_self_and_other",
+      "field": "peers",
+      "declared": [
+        "mesh-shared-01",
+        "mesh-alpha-prod"
+      ],
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "self_peering"
+      }
+    },
+    {
+      "case": "peers_blank",
+      "field": "peers",
+      "declared": [
+        ""
+      ],
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "blank_name"
+      }
+    },
+    {
+      "case": "peers_spaces",
+      "field": "peers",
+      "declared": [
+        "   "
+      ],
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "blank_name"
+      }
+    },
+    {
+      "case": "peers_traversal",
+      "field": "peers",
+      "declared": [
+        "mesh/../x"
+      ],
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "path_traversal"
+      }
+    },
+    {
+      "case": "peers_trailing_newline",
+      "field": "peers",
+      "declared": [
+        "mesh-01\n"
+      ],
+      "reference": {
+        "outcome": "accept",
+        "stored": [
+          "mesh-01"
+        ]
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "control_character"
+      },
+      "diverges": "the reference trims the newline and accepts the value; here a control character is refused"
+    },
+    {
+      "case": "peers_nul",
+      "field": "peers",
+      "declared": [
+        "mesh\u000001"
+      ],
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "control_character"
+      }
+    },
+    {
+      "case": "peers_mixed_several_faults",
+      "field": "peers",
+      "declared": [
+        "zz-bad/../x",
+        "aa-\u0000",
+        "mm-ok"
+      ],
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "control_character"
+      }
+    },
+    {
+      "case": "peers_several_faults_b",
+      "field": "peers",
+      "declared": [
+        "aa-\u0000",
+        "zz-bad/../x",
+        "mm-ok"
+      ],
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "control_character"
+      }
+    },
+    {
+      "case": "peers_over_identifier_bound",
+      "field": "peers",
+      "declared": [
+        "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+      ],
+      "reference": {
+        "outcome": "accept",
+        "stored": [
+          "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+        ]
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "name_too_long"
+      },
+      "diverges": "the reference declares no bound on a peer at all; here a peer is bounded like every other identifier"
+    }
+  ],
+  "assertion_cases": [
+    {
+      "case": "identical",
+      "this": {
+        "realm": "alpha-corp",
+        "mount_point": "tenants/alpha",
+        "fleet_subdomain": "alpha-fleet",
+        "network_id": "mesh-alpha"
+      },
+      "other": {
+        "realm": "alpha-corp",
+        "mount_point": "tenants/alpha",
+        "fleet_subdomain": "alpha-fleet",
+        "network_id": "mesh-alpha"
+      },
+      "reference": {
+        "outcome": "accept"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "realm_and_mount_differ",
+      "this": {
+        "realm": "alpha-corp",
+        "mount_point": "tenants/alpha",
+        "fleet_subdomain": "alpha-fleet",
+        "network_id": "mesh-alpha"
+      },
+      "other": {
+        "realm": "beta-corp",
+        "mount_point": "tenants/beta",
+        "fleet_subdomain": "beta-fleet",
+        "network_id": "mesh-beta"
+      },
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "cross_tenant",
+        "boundaries": [
+          "realm",
+          "scope"
+        ]
+      }
+    },
+    {
+      "case": "realm_differs",
+      "this": {
+        "realm": "alpha-corp",
+        "mount_point": "tenants/alpha",
+        "fleet_subdomain": "alpha-fleet",
+        "network_id": "mesh-alpha"
+      },
+      "other": {
+        "realm": "other-corp",
+        "mount_point": "tenants/alpha",
+        "fleet_subdomain": "alpha-fleet",
+        "network_id": "mesh-alpha"
+      },
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "cross_tenant",
+        "boundaries": [
+          "realm"
+        ]
+      }
+    },
+    {
+      "case": "mount_differs",
+      "this": {
+        "realm": "alpha-corp",
+        "mount_point": "tenants/alpha",
+        "fleet_subdomain": "alpha-fleet",
+        "network_id": "mesh-alpha"
+      },
+      "other": {
+        "realm": "alpha-corp",
+        "mount_point": "tenants/other",
+        "fleet_subdomain": "alpha-fleet",
+        "network_id": "mesh-alpha"
+      },
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "cross_tenant",
+        "boundaries": [
+          "scope"
+        ]
+      }
+    },
+    {
+      "case": "subdomain_differs",
+      "this": {
+        "realm": "alpha-corp",
+        "mount_point": "tenants/alpha",
+        "fleet_subdomain": "alpha-fleet",
+        "network_id": "mesh-alpha"
+      },
+      "other": {
+        "realm": "alpha-corp",
+        "mount_point": "tenants/alpha",
+        "fleet_subdomain": "other-fleet",
+        "network_id": "mesh-alpha"
+      },
+      "reference": {
+        "outcome": "accept"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "network_differs",
+      "this": {
+        "realm": "alpha-corp",
+        "mount_point": "tenants/alpha",
+        "fleet_subdomain": "alpha-fleet",
+        "network_id": "mesh-alpha"
+      },
+      "other": {
+        "realm": "alpha-corp",
+        "mount_point": "tenants/alpha",
+        "fleet_subdomain": "alpha-fleet",
+        "network_id": "mesh-other"
+      },
+      "reference": {
+        "outcome": "accept"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "peers_differ",
+      "this": {
+        "realm": "alpha-corp",
+        "mount_point": "tenants/alpha",
+        "fleet_subdomain": "alpha-fleet",
+        "network_id": "mesh-alpha"
+      },
+      "other": {
+        "realm": "alpha-corp",
+        "mount_point": "tenants/alpha",
+        "fleet_subdomain": "alpha-fleet",
+        "network_id": "mesh-alpha",
+        "peer_networks": [
+          "mesh-shared"
+        ]
+      },
+      "reference": {
+        "outcome": "accept"
+      },
+      "port": {
+        "outcome": "accept"
+      }
+    },
+    {
+      "case": "realm_and_mount_differ_reversed",
+      "this": {
+        "realm": "beta-corp",
+        "mount_point": "tenants/beta",
+        "fleet_subdomain": "beta-fleet",
+        "network_id": "mesh-beta"
+      },
+      "other": {
+        "realm": "alpha-corp",
+        "mount_point": "tenants/alpha",
+        "fleet_subdomain": "alpha-fleet",
+        "network_id": "mesh-alpha"
+      },
+      "reference": {
+        "outcome": "refuse"
+      },
+      "port": {
+        "outcome": "refuse",
+        "code": "cross_tenant",
+        "boundaries": [
+          "realm",
+          "scope"
+        ]
+      }
+    }
+  ]
+}
