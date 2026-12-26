@@ -1,0 +1,11 @@
+[package]
+name = "procedure-manifest"
+version = "0.1.0"
+description = "A declared procedure as data: generic-role hook plans, step, child and lease identities derived from the declaration alone, evidence on both outcomes, and a deterministic backflow queue behind a store seam"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true

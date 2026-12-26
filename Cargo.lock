@@ -385,6 +385,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "procedure-manifest"
+version = "0.1.0"
+
+[[package]]
 name = "quota-enforcer"
 version = "0.1.0"
 dependencies = [
