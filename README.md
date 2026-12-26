@@ -26,6 +26,7 @@ implementation and gets the same behaviour.
 | [`judgement-gate`](crates/judgement-gate) | Typed judgement in, typed decision out: thresholds that can only withhold, pinned model and question-set versions, a shadow mode that structurally cannot act, and a decline on every missing or malformed input. |
 | [`artifact-review-gate`](crates/artifact-review-gate) | Deterministic pre-review refusals that run before any model is paid — no artifact, no commits ahead, runtime state, binaries, credential-shaped filenames, too many files — and a verdict contract that skips rather than approves on anything missing, ambiguous or negated. |
 | [`cloudevent-sign`](crates/cloudevent-sign) | CloudEvents 1.0 envelopes signed over their canonical bytes with HMAC-SHA256: fail-closed verification, a signer and a sink seam with no ambient key or clock, and a fan-out where one failing sink never stops the others. |
+| [`quota-enforcer`](crates/quota-enforcer) | Unit-bound, time-stamped readings enforced against injectable tier caps: fail-closed on stale telemetry, an outage, an unknown tier, a unit that is not the metric's own and a value that is not a finite non-negative number, each with a stable code, and no clock in the crate. |
 
 ## Quick start
 
