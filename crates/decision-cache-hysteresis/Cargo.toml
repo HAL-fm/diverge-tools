@@ -1,0 +1,11 @@
+[package]
+name = "decision-cache-hysteresis"
+version = "0.1.0"
+description = "A bounded LRU decision cache and a per-(subject, fault) hysteresis cooldown behind an injected clock: a cooldown recorded for one fault class never suppresses another on the same subject"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
