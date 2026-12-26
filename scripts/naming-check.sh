@@ -17,7 +17,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-ORGANS='mnemosyne|criterium|reliquary|arachnoid|dura|pia|thought-machine|erpnext|hal-fm'
+ORGANS='mnemosyne|criterium|reliquary|arachnoid|thought-machine|erpnext|hal-fm'
+# Short organ names are also ordinary English fragments: `dura` matches `Duration`, `durable` and
+# `durability` — including the standard library type every time bound in a Rust crate needs — and `pia`
+# matches `pianissimo`. They are matched on word boundaries instead of as substrings, so a real mention
+# (`dura`, `dura.api`, `pia-svc`) still fails while `std::time::Duration` does not. A name embedded in a
+# longer identifier with an underscore (`dura_organ`) is not caught; that gap is part of why this check is
+# interim until `publication-sanitize` (#65) replaces it.
+SHORT_ORGANS='dura|pia'
 ALLOWED='reliquary\.canonical/v1|reliquary\.artifact-manifest/v[0-9]|naming-check'
 
 # Real estate documents, exempt by name.
@@ -32,7 +39,12 @@ exempt() {
 status=0
 while IFS= read -r file; do
   if exempt "$file"; then continue; fi
-  hits=$(grep -nEi "$ORGANS|urn:(hal|tm):" "$file" | grep -Ev "$ALLOWED" | grep -v 'id-contract: mention' || true)
+  hits=$(
+    {
+      grep -nEi "$ORGANS|urn:(hal|tm):" "$file" || true
+      grep -nEi "\b($SHORT_ORGANS)\b" "$file" || true
+    } | grep -Ev "$ALLOWED" | grep -v 'id-contract: mention' || true
+  )
   if [ -n "$hits" ]; then
     echo "naming: organ name in $file" >&2
     echo "$hits" >&2
