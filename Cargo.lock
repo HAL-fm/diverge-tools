@@ -290,6 +290,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "participation-record"
+version = "0.1.0"
+dependencies = [
+ "naming-profile",
+]
+
+[[package]]
 name = "payload-boundary"
 version = "0.1.0"
 dependencies = [

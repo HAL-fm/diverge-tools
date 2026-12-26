@@ -1,0 +1,14 @@
+[package]
+name = "participation-record"
+version = "0.1.0"
+description = "One participant, one canonical identifier, many platform claims, and the events that attribute circumstance, evidence and criteria to it"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+naming-profile = { path = "../naming-profile" }
