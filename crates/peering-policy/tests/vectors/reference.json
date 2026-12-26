@@ -1,0 +1,623 @@
+{
+  "driven_by": "a script outside this repository that loads the reference decision code and runs this case table through it",
+  "case_count": 38,
+  "cases": [
+    {
+      "case": "self_peering",
+      "outcome": "deny",
+      "source": "net-alpha-prod",
+      "target": "net-alpha-prod",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-alpha-prod"
+        ]
+      }
+    },
+    {
+      "case": "self_peering_despite_wildcard",
+      "outcome": "deny",
+      "source": "net-alpha-prod",
+      "target": "net-alpha-prod",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "*"
+        ]
+      }
+    },
+    {
+      "case": "self_peering_empty_names",
+      "outcome": "deny",
+      "source": "",
+      "target": "",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "*"
+        ]
+      },
+      "note": "a blank pair was refused as self-peering, before any name check"
+    },
+    {
+      "case": "matrix_allows_by_network_key",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "net-shared-01",
+      "realm": "realm-other",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "net-alpha-prod": [
+          "net-shared-01"
+        ]
+      }
+    },
+    {
+      "case": "matrix_allows_by_realm_key",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "net-shared-01",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-shared-01"
+        ]
+      }
+    },
+    {
+      "case": "matrix_allows_by_union",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "net-other-prod",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "net-alpha-prod": [
+          "net-other-prod"
+        ],
+        "realm-alpha": [
+          "net-shared-01"
+        ]
+      }
+    },
+    {
+      "case": "matrix_miss_unlisted_target",
+      "outcome": "deny",
+      "source": "net-alpha-prod",
+      "target": "net-unlisted-target",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-shared-01"
+        ]
+      }
+    },
+    {
+      "case": "matrix_miss_source_key_absent",
+      "outcome": "deny",
+      "source": "net-alpha-prod",
+      "target": "net-shared-01",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-other": [
+          "net-shared-01"
+        ]
+      }
+    },
+    {
+      "case": "matrix_entry_with_empty_target_list",
+      "outcome": "deny",
+      "source": "net-alpha-prod",
+      "target": "net-shared-01",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": []
+      }
+    },
+    {
+      "case": "matrix_wildcard_value",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "net-shared-01",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "*"
+        ]
+      }
+    },
+    {
+      "case": "matrix_wildcard_on_the_network_key",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "net-shared-01",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "net-alpha-prod": [
+          "*"
+        ]
+      }
+    },
+    {
+      "case": "matrix_wildcard_key_is_not_a_source_wildcard",
+      "outcome": "deny",
+      "source": "net-alpha-prod",
+      "target": "net-shared-01",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "*": [
+          "net-shared-01"
+        ]
+      }
+    },
+    {
+      "case": "matrix_empty_allows_any_target",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "net-other-prod",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {},
+      "note": "the reference checked its matrix only when truthy, so an empty one allowed every pair"
+    },
+    {
+      "case": "cross_tier_unlisted_first",
+      "outcome": "deny",
+      "source": "net-alpha-prod",
+      "target": "net-dev-sandbox",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-shared-01"
+        ]
+      }
+    },
+    {
+      "case": "cross_tier_blocked",
+      "outcome": "deny",
+      "source": "net-alpha-prod",
+      "target": "net-dev-sandbox",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-dev-sandbox"
+        ]
+      }
+    },
+    {
+      "case": "cross_tier_override_true",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "net-dev-sandbox",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": true,
+      "allow_cross_tier": true,
+      "matrix": {
+        "realm-alpha": [
+          "net-dev-sandbox"
+        ]
+      }
+    },
+    {
+      "case": "cross_tier_override_string_false",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "net-dev-sandbox",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": true,
+      "allow_cross_tier": "false",
+      "matrix": {
+        "realm-alpha": [
+          "net-dev-sandbox"
+        ]
+      },
+      "note": "the reference read the override for truthiness, so the string 'false' granted it"
+    },
+    {
+      "case": "cross_tier_override_zero",
+      "outcome": "deny",
+      "source": "net-alpha-prod",
+      "target": "net-dev-sandbox",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": true,
+      "allow_cross_tier": 0,
+      "matrix": {
+        "realm-alpha": [
+          "net-dev-sandbox"
+        ]
+      }
+    },
+    {
+      "case": "cross_tier_override_empty_string",
+      "outcome": "deny",
+      "source": "net-alpha-prod",
+      "target": "net-dev-sandbox",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": true,
+      "allow_cross_tier": "",
+      "matrix": {
+        "realm-alpha": [
+          "net-dev-sandbox"
+        ]
+      }
+    },
+    {
+      "case": "cross_tier_qa_token_uppercase",
+      "outcome": "deny",
+      "source": "net-alpha-prod",
+      "target": "NET-QA-01",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "NET-QA-01"
+        ]
+      }
+    },
+    {
+      "case": "cross_tier_test_token",
+      "outcome": "deny",
+      "source": "net-alpha-prod",
+      "target": "net-test-01",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-test-01"
+        ]
+      }
+    },
+    {
+      "case": "target_named_preprod",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "net-preprod-01",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-preprod-01"
+        ]
+      }
+    },
+    {
+      "case": "target_named_prod_and_dev",
+      "outcome": "deny",
+      "source": "net-alpha-prod",
+      "target": "net-prod-dev",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-prod-dev"
+        ]
+      }
+    },
+    {
+      "case": "source_non_prod_to_dev_target",
+      "outcome": "allow",
+      "source": "net-alpha-dev",
+      "target": "net-dev-sandbox",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "development",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-dev-sandbox"
+        ]
+      }
+    },
+    {
+      "case": "source_non_prod_to_prod_target",
+      "outcome": "allow",
+      "source": "net-alpha-dev",
+      "target": "net-alpha-prod",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "development",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-alpha-prod"
+        ]
+      }
+    },
+    {
+      "case": "environment_absent_cross_tier",
+      "outcome": "deny",
+      "source": "net-alpha-prod",
+      "target": "net-dev-sandbox",
+      "realm": "realm-alpha",
+      "environment_present": false,
+      "environment": null,
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-dev-sandbox"
+        ]
+      },
+      "note": "a missing environment defaulted to production in the reference"
+    },
+    {
+      "case": "environment_absent_same_tier",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "net-shared-01",
+      "realm": "realm-alpha",
+      "environment_present": false,
+      "environment": null,
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-shared-01"
+        ]
+      },
+      "note": "a missing environment defaulted to production in the reference"
+    },
+    {
+      "case": "environment_empty",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "net-dev-sandbox",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-dev-sandbox"
+        ]
+      },
+      "note": "the reference coerced and lowercased the value; matching no production word, it read as non-production"
+    },
+    {
+      "case": "environment_null",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "net-dev-sandbox",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": null,
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-dev-sandbox"
+        ]
+      },
+      "note": "an absent value became the text 'none' in the reference, which reads as non-production"
+    },
+    {
+      "case": "environment_number",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "net-dev-sandbox",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": 42,
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-dev-sandbox"
+        ]
+      },
+      "note": "a number became its own text in the reference, which reads as non-production"
+    },
+    {
+      "case": "environment_unrecognised",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "net-dev-sandbox",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "staging",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-dev-sandbox"
+        ]
+      },
+      "note": "an unrecognised environment fell through as non-production"
+    },
+    {
+      "case": "environment_uppercase",
+      "outcome": "deny",
+      "source": "net-alpha-prod",
+      "target": "net-dev-sandbox",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "PRODUCTION",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-dev-sandbox"
+        ]
+      }
+    },
+    {
+      "case": "environment_preproduction",
+      "outcome": "deny",
+      "source": "net-alpha-prod",
+      "target": "net-dev-sandbox",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "preproduction",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-dev-sandbox"
+        ]
+      }
+    },
+    {
+      "case": "target_without_tier_token_from_prod",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "net-partner-01",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-partner-01"
+        ]
+      },
+      "note": "the reference treated a target name with no development word as the same tier"
+    },
+    {
+      "case": "target_without_tier_token_from_dev",
+      "outcome": "allow",
+      "source": "net-alpha-dev",
+      "target": "net-partner-01",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "development",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-partner-01"
+        ]
+      }
+    },
+    {
+      "case": "target_shared_token",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "net-shared-01",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-shared-01"
+        ]
+      }
+    },
+    {
+      "case": "blank_source_network",
+      "outcome": "allow",
+      "source": "",
+      "target": "net-shared-01",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "net-shared-01"
+        ]
+      },
+      "note": "a blank name was looked up literally, and the realm key authorized the target"
+    },
+    {
+      "case": "blank_target_network",
+      "outcome": "allow",
+      "source": "net-alpha-prod",
+      "target": "",
+      "realm": "realm-alpha",
+      "environment_present": true,
+      "environment": "production",
+      "allow_cross_tier_present": false,
+      "allow_cross_tier": null,
+      "matrix": {
+        "realm-alpha": [
+          "*"
+        ]
+      },
+      "note": "a wildcard entry authorized the blank target"
+    }
+  ]
+}
