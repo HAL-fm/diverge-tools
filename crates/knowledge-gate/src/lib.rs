@@ -305,6 +305,17 @@ pub enum Error {
         /// The document's location, so the refusal says what it walked out of.
         location: String,
     },
+    /// The body carries a raw HTML tag.
+    ///
+    /// A tag can hold an `href`, `src` or `srcset` that this crate does not read, so a body it cannot
+    /// see inside is a body it cannot clear: the alternative to refusing is a reference that escapes
+    /// every boundary above while looking, to a reader, like markup rather than a link.
+    RawHtml {
+        /// The 1-based line.
+        line: usize,
+        /// The tag, as it was written.
+        tag: String,
+    },
 }
 
 impl Error {
@@ -328,6 +339,7 @@ impl Error {
             Self::MalformedLink { .. } => "malformed_link",
             Self::NamespaceViolation { .. } => "namespace_violation",
             Self::CrossRepoLink { .. } => "cross_repo_link",
+            Self::RawHtml { .. } => "raw_html",
         }
     }
 }
@@ -408,6 +420,12 @@ impl fmt::Display for Error {
                 "the relative reference {target:?} on line {line} walks above the repository root \
                  of {location:?}, and a link that leaves the repository is how one repository \
                  quietly acquires authority over another"
+            ),
+            Self::RawHtml { line, tag } => write!(
+                f,
+                "line {line} carries the raw HTML tag {tag:?}; a tag's href, src or srcset is a \
+                 reference this gate cannot read, so markup is refused rather than passed through \
+                 unchecked"
             ),
         }
     }

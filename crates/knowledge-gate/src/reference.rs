@@ -243,34 +243,105 @@ impl Location {
     /// Whether a relative or root-relative target stays inside the repository.
     ///
     /// A target whose `..` segments walk above the root answers `false`, which is the whole of what
-    /// this crate means by a cross-repository link.
+    /// this crate means by a cross-repository link. The target is percent-decoded first, so an encoded
+    /// `..` is a parent step like any other rather than a token the comparison never looks inside.
     #[must_use]
     pub fn contains(&self, target: &str) -> bool {
         self.resolve(target).is_some()
     }
 
     /// Resolve a target to the segments of the path it names, or nothing when it leaves the root.
-    fn resolve<'a>(&'a self, target: &'a str) -> Option<Vec<&'a str>> {
-        let path = match target.find(['#', '?']) {
-            Some(index) => &target[..index],
-            None => target,
-        };
-        let mut stack: Vec<&str> = if path.starts_with('/') {
+    fn resolve(&self, target: &str) -> Option<Vec<String>> {
+        let decoded = percent_decode(path_of(target))?;
+        let mut stack: Vec<String> = if decoded.starts_with('/') {
             Vec::new()
         } else {
-            self.directory().iter().map(String::as_str).collect()
+            self.directory().to_vec()
         };
-        for segment in path.split('/') {
+        for segment in decoded.split('/') {
             match segment {
                 "" | "." => {}
                 ".." => {
                     stack.pop()?;
                 }
-                other => stack.push(other),
+                other => stack.push(other.to_owned()),
             }
         }
         Some(stack)
     }
+}
+
+/// The path part of a target, before any fragment or query.
+fn path_of(target: &str) -> &str {
+    match target.find(['#', '?']) {
+        Some(index) => &target[..index],
+        None => target,
+    }
+}
+
+/// A target's path with its percent escapes decoded once.
+///
+/// Answers nothing when an escape is malformed, when decoding produces a path separator, a backslash,
+/// a `%` or a control character, or when the bytes are not UTF-8. An encoded separator is a second
+/// path smuggled past a comparison that only ever sees one, and a `%` that survives decoding is an
+/// escape applied twice - both are refused rather than compared in their encoded form.
+fn percent_decode(path: &str) -> Option<String> {
+    let bytes = path.as_bytes();
+    let mut decoded: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        if byte != b'%' {
+            decoded.push(byte);
+            index += 1;
+            continue;
+        }
+        let value = hex(*bytes.get(index + 1)?)? * 16 + hex(*bytes.get(index + 2)?)?;
+        if value == b'/' || value == b'\\' || value == b'%' || value < 0x20 || value == 0x7f {
+            return None;
+        }
+        decoded.push(value);
+        index += 3;
+    }
+    String::from_utf8(decoded).ok()
+}
+
+/// The value of one hexadecimal digit.
+fn hex(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
+}
+
+/// Whether a namespaced target's path climbs back out of the prefix it matched.
+///
+/// The prefix is matched against the target as written, so a target can match a prefix and then name
+/// a path outside it. The part after the prefix is decoded and resolved here, and a `..` that would
+/// pop past the prefix root is a violation rather than a reference.
+fn escapes_prefix(target: &str, namespace: &Namespace) -> bool {
+    let Some(prefix) = namespace.prefix_for(target) else {
+        return false;
+    };
+    let Some(decoded) = percent_decode(path_of(&target[prefix.len()..])) else {
+        return true;
+    };
+    let mut depth = 0_usize;
+    for segment in decoded.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                if depth == 0 {
+                    return true;
+                }
+                depth -= 1;
+            }
+            _ => depth += 1,
+        }
+    }
+    false
 }
 
 /// How a document wrote a reference.
@@ -379,8 +450,31 @@ impl Reference {
                 detail: format!("{target:?} is not a POSIX target"),
             });
         }
+        // Every target is decoded once before anything compares it, so an encoded `..` is a parent
+        // step rather than a token nobody looks inside. A malformed escape, an encoded separator or a
+        // `%` that survives decoding is a malformed target, not a target to compare as written.
+        if percent_decode(path_of(target)).is_none() {
+            return Err(Error::MalformedLink {
+                line,
+                detail: format!(
+                    "{target:?} carries a percent escape that does not decode to a plain path segment"
+                ),
+            });
+        }
         let scope = if target.starts_with('#') {
             Scope::Fragment
+        } else if target.starts_with("//") {
+            // Protocol-relative: the target starts with an authority, not with a path inside this
+            // repository. Resolving it as a path would read `//host/x` as the in-repository path
+            // `host/x` and quietly accept a network reference as a local one.
+            if !namespace.accepts(target) {
+                return Err(Error::NamespaceViolation {
+                    line,
+                    target: target.to_owned(),
+                    declared: namespace.prefixes().join(", "),
+                });
+            }
+            Scope::Namespaced
         } else if scheme_of(target).is_some() {
             if !namespace.accepts(target) {
                 return Err(Error::NamespaceViolation {
@@ -399,6 +493,16 @@ impl Reference {
                 location: location.path().to_owned(),
             });
         };
+        // A namespaced target can match a prefix and then name a path outside it. The prefix is
+        // matched on the target as written, so the path after it is decoded and resolved once more
+        // and a climb past the prefix root is refused here rather than resolved by a reader.
+        if matches!(scope, Scope::Namespaced) && escapes_prefix(target, namespace) {
+            return Err(Error::NamespaceViolation {
+                line,
+                target: target.to_owned(),
+                declared: namespace.prefixes().join(", "),
+            });
+        }
         Ok(Self {
             line,
             target: target.to_owned(),
@@ -460,6 +564,14 @@ pub(crate) fn scan(
 fn raw_references(body: &str, body_line: usize) -> Result<Vec<Found>, Error> {
     let masked = mask(body);
     let starts = line_starts(body);
+    // Markup is refused before any reference is read: a tag can carry an href, src or srcset that this
+    // crate does not parse, so a body it cannot see inside is a body it cannot clear.
+    if let Some((offset, tag)) = raw_html(&masked) {
+        return Err(Error::RawHtml {
+            line: line_of(&starts, body_line, offset),
+            tag,
+        });
+    }
     let mut found: Vec<Found> = Vec::new();
     let mut consumed: Vec<(usize, usize)> = Vec::new();
     let mut index = 0;
@@ -609,16 +721,65 @@ fn inline(
 }
 
 /// Parse a reference definition at the start of a line, returning its column and its destination.
+///
+/// A definition is still a definition when it sits inside a block quote or a list item, so the marker
+/// in front of it is stepped over rather than read as "not a definition". Skipping those lines left a
+/// reference this gate never saw, which is worse than never having scanned at all.
 fn definition(masked: &str, original: &str) -> Option<(usize, String)> {
-    let trimmed = masked.trim_start_matches([' ', '\t']);
-    let column = masked.len() - trimmed.len();
-    let rest = trimmed.strip_prefix('[')?;
+    let column = block_prefix(masked);
+    let rest = masked.get(column..)?.strip_prefix('[')?;
     let close = rest.find("]:")?;
     if close == 0 {
         return None;
     }
     let after = column + 1 + close + 2;
     Some((column, destination(&original[after..])))
+}
+
+/// The byte length of the block quote and list markers a line opens with.
+fn block_prefix(line: &str) -> usize {
+    let bytes = line.as_bytes();
+    let mut index = 0;
+    loop {
+        while bytes
+            .get(index)
+            .is_some_and(|byte| *byte == b' ' || *byte == b'\t')
+        {
+            index += 1;
+        }
+        if bytes.get(index) == Some(&b'>') {
+            index += 1;
+            continue;
+        }
+        match list_marker(&line[index..]) {
+            Some(width) => index += width,
+            None => return index,
+        }
+    }
+}
+
+/// The byte length of the list marker at the start of `rest`, when it opens one.
+fn list_marker(rest: &str) -> Option<usize> {
+    let bytes = rest.as_bytes();
+    let first = *bytes.first()?;
+    if matches!(first, b'-' | b'*' | b'+') {
+        return bytes.get(1).is_some_and(|byte| *byte == b' ').then_some(2);
+    }
+    if !first.is_ascii_digit() {
+        return None;
+    }
+    let digits = bytes
+        .iter()
+        .take_while(|byte| byte.is_ascii_digit())
+        .count();
+    let delimiter = *bytes.get(digits)?;
+    if !matches!(delimiter, b'.' | b')') {
+        return None;
+    }
+    bytes
+        .get(digits + 1)
+        .is_some_and(|byte| *byte == b' ')
+        .then_some(digits + 2)
 }
 
 /// The destination part of a definition: `<...>`, or up to the first whitespace.
@@ -646,7 +807,13 @@ fn mask(body: &str) -> String {
         let end = offset + line.len();
         offset = end + 1;
         let trimmed = line.trim_start_matches([' ', '\t']);
-        let marker = fence_span(trimmed);
+        // Only a fence indented by at most three columns opens one; past that the line is indented
+        // code, and honouring it as a fence would blank everything after it.
+        let marker = if indentation(line) <= 3 {
+            fence_span(trimmed)
+        } else {
+            None
+        };
         match (fence, marker) {
             (Some((character, width)), Some((candidate, count)))
                 if candidate == character && count >= width =>
@@ -666,6 +833,10 @@ fn mask(body: &str) -> String {
 }
 
 /// The fence a line opens or closes, when it is a fence line.
+///
+/// A backtick fence's info string may not itself contain a backtick, so a line that does is not a
+/// fence at all - it is text that happens to begin with backticks, and treating it as a fence would
+/// blank the following lines and hide every reference in them.
 fn fence_span(trimmed: &str) -> Option<(u8, usize)> {
     let bytes = trimmed.as_bytes();
     let first = *bytes.first()?;
@@ -676,7 +847,75 @@ fn fence_span(trimmed: &str) -> Option<(u8, usize)> {
     if count < 3 {
         return None;
     }
+    if first == b'`' && trimmed[count..].contains('`') {
+        return None;
+    }
     Some((first, count))
+}
+
+/// The indentation width of a line, in columns, counting a tab as four.
+///
+/// A fence may be indented by up to three columns; further in, the line is an indented code block and
+/// opening a fence there would blank the rest of the body on the strength of code text.
+fn indentation(line: &str) -> usize {
+    let mut width = 0;
+    for byte in line.bytes() {
+        match byte {
+            b' ' => width += 1,
+            b'\t' => width += 4,
+            _ => break,
+        }
+        if width > 3 {
+            break;
+        }
+    }
+    width
+}
+
+/// The first raw HTML tag in a masked body, as its offset and the tag as written.
+///
+/// An autolink is not a tag: after `<` it has a scheme and a colon, which no tag name is followed by.
+/// A tag is `<name`, `</name` or `<name ...>`, and every one of its attributes can hold a reference
+/// this crate does not read. Refusing them is the choice made here over documenting markup as out of
+/// scope, because an unread reference is one that clears every boundary above while looking like
+/// markup rather than a link.
+fn raw_html(masked: &str) -> Option<(usize, String)> {
+    let bytes = masked.as_bytes();
+    let mut index = 0;
+    while let Some(relative) = masked[index..].find('<') {
+        let open = index + relative;
+        index = open + 1;
+        let mut cursor = open + 1;
+        if bytes.get(cursor) == Some(&b'/') {
+            cursor += 1;
+        }
+        let name_start = cursor;
+        while bytes
+            .get(cursor)
+            .is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'-')
+        {
+            cursor += 1;
+        }
+        if cursor == name_start {
+            continue;
+        }
+        if !bytes[name_start].is_ascii_alphabetic() {
+            continue;
+        }
+        // A tag name is followed by a delimiter, never by the colon that makes an autolink.
+        if !bytes
+            .get(cursor)
+            .is_some_and(|byte| matches!(*byte, b'>' | b'/' | b' ' | b'\t'))
+        {
+            continue;
+        }
+        let Some(close) = masked[cursor..].find('>') else {
+            continue;
+        };
+        let end = cursor + close + 1;
+        return Some((open, masked[open..end].to_owned()));
+    }
+    None
 }
 
 /// How many of a byte repeat from a position.
