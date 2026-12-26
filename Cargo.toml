@@ -9,6 +9,7 @@ members = [
     "crates/story-session-lease",
     "crates/payload-boundary",
     "crates/judgement-gate",
+    "crates/artifact-review-gate",
 ]
 
 [workspace.package]
