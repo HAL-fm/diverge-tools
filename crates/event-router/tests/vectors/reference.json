@@ -1,0 +1,192 @@
+{
+  "case_count": 19,
+  "cases": [
+    {
+      "case": "created_carries_action_and_fields",
+      "outcome": "routed",
+      "detail": {
+        "data": {
+          "action": "JOIN",
+          "groupId": "group-1",
+          "userId": "user@example.test"
+        },
+        "ok": true,
+        "translated": "MembershipChanged"
+      },
+      "note": "the action is implied by the type, so the emitter never says it"
+    },
+    {
+      "case": "removed_is_leave",
+      "outcome": "routed",
+      "detail": {
+        "data": {
+          "action": "LEAVE",
+          "groupId": "group-1",
+          "userId": "user@example.test"
+        },
+        "ok": true,
+        "translated": "MembershipChanged"
+      }
+    },
+    {
+      "case": "unknown_type_left_alone",
+      "outcome": "unmapped",
+      "detail": {
+        "data": {},
+        "ok": false,
+        "translated": "something.else"
+      },
+      "note": "an unmapped type comes back unchanged with ok=false"
+    },
+    {
+      "case": "empty_type_left_alone",
+      "outcome": "unmapped",
+      "detail": {
+        "data": {},
+        "ok": false,
+        "translated": ""
+      }
+    },
+    {
+      "case": "whitespace_type_left_alone",
+      "outcome": "unmapped",
+      "detail": {
+        "data": {},
+        "ok": false,
+        "translated": "   "
+      }
+    },
+    {
+      "case": "nil_data_gets_the_handler_only",
+      "outcome": "routed",
+      "detail": {
+        "ok": true,
+        "translated": "MembershipChanged"
+      }
+    },
+    {
+      "case": "an_empty_source_value_is_not_copied",
+      "outcome": "routed",
+      "detail": {
+        "data": {
+          "action": "JOIN",
+          "groupId": "group-1",
+          "userId": ""
+        },
+        "ok": true,
+        "translated": "MembershipChanged"
+      }
+    },
+    {
+      "case": "a_non_string_source_is_not_copied",
+      "outcome": "routed",
+      "detail": {
+        "data": {
+          "action": "JOIN",
+          "groupId": "group-1",
+          "userId": 42
+        },
+        "ok": true,
+        "translated": "MembershipChanged"
+      }
+    },
+    {
+      "case": "the_route_action_overwrites_the_data",
+      "outcome": "routed",
+      "detail": {
+        "data": {
+          "action": "JOIN",
+          "groupId": "group-1",
+          "userId": "user@example.test"
+        },
+        "ok": true,
+        "translated": "MembershipChanged"
+      },
+      "note": "a payload cannot choose the action"
+    },
+    {
+      "case": "a_field_can_be_renamed",
+      "outcome": "routed",
+      "detail": {
+        "data": {
+          "objectId": "obj-1",
+          "object_id": "obj-1",
+          "untouched": "kept"
+        },
+        "ok": true,
+        "translated": "StorageEvent"
+      },
+      "note": "the target name is the consumer's, the source is the emitter's"
+    },
+    {
+      "case": "a_route_without_fields_leaves_data_alone",
+      "outcome": "routed",
+      "detail": {
+        "data": {
+          "untouched": "kept"
+        },
+        "ok": true,
+        "translated": "TenantLifecycleEvent"
+      }
+    },
+    {
+      "case": "an_empty_path_keeps_the_defaults",
+      "outcome": "loaded",
+      "detail": {
+        "route_count": 2
+      }
+    },
+    {
+      "case": "a_missing_file_keeps_the_defaults",
+      "outcome": "loaded",
+      "detail": {
+        "route_count": 2
+      },
+      "note": "a deployment that has not customised the map still works"
+    },
+    {
+      "case": "a_file_adds_routes_without_restating_the_defaults",
+      "outcome": "loaded",
+      "detail": {
+        "route_count": 3
+      },
+      "note": "the defaults survive the overlay"
+    },
+    {
+      "case": "a_route_without_a_handler_is_refused",
+      "outcome": "error",
+      "detail": {
+        "error_kind": "no_handler"
+      }
+    },
+    {
+      "case": "an_empty_handler_is_refused",
+      "outcome": "error",
+      "detail": {
+        "error_kind": "no_handler"
+      }
+    },
+    {
+      "case": "unparseable_json_is_refused",
+      "outcome": "error",
+      "detail": {
+        "error_kind": "unparseable"
+      }
+    },
+    {
+      "case": "a_file_overrides_a_default_handler",
+      "outcome": "loaded",
+      "detail": {
+        "route_count": 2
+      },
+      "note": "the file wins: the reference overlays by assignment"
+    },
+    {
+      "case": "the_overriding_handler_is_the_one_that_answers",
+      "outcome": "OtherHandler",
+      "detail": {
+        "ok": true
+      }
+    }
+  ]
+}
