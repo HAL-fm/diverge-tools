@@ -30,6 +30,7 @@ members = [
     "crates/closed-vocabulary-plan",
     "crates/context-compile",
     "crates/write-gate",
+    "crates/knowledge-gate",
 ]
 
 [workspace.package]
