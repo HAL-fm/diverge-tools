@@ -1,0 +1,11 @@
+[package]
+name = "bridge-health"
+version = "0.1.0"
+description = "Measured bridge health: a measurement adjudicated to healthy, degraded or offline by declared latency thresholds and a status code, a synthetic loopback roundtrip judged by the same rule, and a fleet report that is healthy only when every declared bridge has a fresh healthy measurement"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
