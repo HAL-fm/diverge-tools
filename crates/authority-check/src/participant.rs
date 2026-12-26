@@ -3,7 +3,7 @@
 //! A [`ParticipantRegistry`] is the source of truth for identity, and it is a seam: the crate declares
 //! the trait and ships an in-memory implementation for tests and single-process deployments. A caller
 //! with a database, a directory service or a file of records implements it once and gets the same gate
-//! behaviour, because the gate asks exactly one question — "is there a record for this id?" — and reads
+//! behaviour, because the gate asks exactly one question -- "is there a record for this id?" -- and reads
 //! nothing else from it.
 //!
 //! # What the registry does not decide
@@ -16,7 +16,7 @@
 //!
 //! # No ambient authority
 //!
-//! An implementation may read whatever its deployment gives it — that is the point of the seam — but
+//! An implementation may read whatever its deployment gives it -- that is the point of the seam -- but
 //! the trait as declared takes nothing but an id. No environment variable is read here, no path is
 //! resolved here, and the in-memory implementation holds its records in a map the caller built.
 
@@ -39,8 +39,8 @@ pub enum Standing {
     Revoked,
     /// A status this crate does not name.
     ///
-    /// Reading it as inactive is the fail-closed choice: a registry that grows a new status — `pending`,
-    /// `probation`, a typo — must not thereby hand out authority the crate has never been taught to
+    /// Reading it as inactive is the fail-closed choice: a registry that grows a new status -- `pending`,
+    /// `probation`, a typo -- must not thereby hand out authority the crate has never been taught to
     /// recognise.
     Unrecognised,
 }
@@ -155,7 +155,7 @@ impl Participant {
 /// A registry of participant records.
 ///
 /// Implementations return the record, or `None` when there is none. They must not refuse on the basis of
-/// standing — see the module docs — and they must be total: no panics, no clocks, no lookups that depend
+/// standing -- see the module docs -- and they must be total: no panics, no clocks, no lookups that depend
 /// on the order a caller happens to ask.
 ///
 /// A record for an inactive participant must still be returned. The gate is what refuses it, and the
@@ -181,7 +181,7 @@ pub struct InMemoryRegistry {
 impl InMemoryRegistry {
     /// A registry holding these records.
     ///
-    /// A later record with the same id replaces an earlier one, so the last declaration wins — the same
+    /// A later record with the same id replaces an earlier one, so the last declaration wins -- the same
     /// rule a map insert follows, stated here so it is not a surprise.
     #[must_use]
     pub fn new<I>(participants: I) -> Self

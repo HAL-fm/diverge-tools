@@ -2,8 +2,8 @@
 //!
 //! The source returned a dictionary with `actor` (or `None`), `matched_rule`, `host_capability` and
 //! `host_attested`, and the caller failed closed on a `None` actor. The port returns the resolution or a
-//! [`Refusal`], so the `None` case is a value nobody can ignore, and the capability test — which the source
-//! spelled as three string keywords, one of them naming two legs — is a typed requirement with the legs in
+//! [`Refusal`], so the `None` case is a value nobody can ignore, and the capability test -- which the source
+//! spelled as three string keywords, one of them naming two legs -- is a typed requirement with the legs in
 //! the table.
 
 use authority_check::{

@@ -1,6 +1,6 @@
 //! Which actor a request comes from, resolved from attested signals by declared rules.
 //!
-//! Authority in this crate is about the producer — the process that wants to run a procedure. The actor
+//! Authority in this crate is about the producer -- the process that wants to run a procedure. The actor
 //! is the different question a reviewer asks afterwards: on whose behalf. The answer is not configured
 //! per caller and it is not inferred; it is a lookup over a [`ResolutionRules`] table, and the signals it
 //! looks at arrive from an [`AttestationSource`]. That is the source's design, kept: the resolver never
@@ -9,7 +9,7 @@
 //! # How a rule matches
 //!
 //! A rule consists of a procedure (optional, exact) and a set of [`Signal`]s, each a key with an
-//! [`AttributeMatch`]. Every signal must hit — the match is an AND, as in the source, where a rule that
+//! [`AttributeMatch`]. Every signal must hit -- the match is an AND, as in the source, where a rule that
 //! declared a flow and a worker group needed both. A rule that declares nothing but its procedure matches
 //! any attestation for that procedure; a rule that declares nothing at all matches every request, which is
 //! what "no signals to check" means and is the shape a catch-all rule is written in.
@@ -17,7 +17,7 @@
 //! The supported match shapes are exact, exact-ignoring-case, contains-ignoring-case, basename and
 //! prefix. The source compiled a glob for its flow path; a glob is a small language with its own edge
 //! cases, and every flow path it was actually used with is one of these five. Expressing the pattern as a
-//! declared shape keeps the match total — there is no input a rule can fail to decide — and inspectable,
+//! declared shape keeps the match total -- there is no input a rule can fail to decide -- and inspectable,
 //! which a compiled pattern is not.
 //!
 //! # Host capability
@@ -31,7 +31,7 @@
 //!
 //! The source resolved first-match-wins and did not look further, so two rules that both matched
 //! silently resolved to whichever was written first. [`MatchMode::Unique`], the default, refuses that
-//! case with [`crate::Refusal::AmbiguousActor`] unless every matching rule names the same actor — two
+//! case with [`crate::Refusal::AmbiguousActor`] unless every matching rule names the same actor -- two
 //! rules agreeing is a redundant table, not a contradiction. [`MatchMode::FirstMatchWins`] restores the
 //! source's behaviour for a deployment that relied on rule order, and says so in one word rather than in
 //! a comment.
@@ -42,8 +42,8 @@ use crate::{Refusal, trimmed};
 
 /// What the host attests about itself at the instant of the request.
 ///
-/// `capabilities` are the legs the host proved — a network identity, a hardware root, whatever this
-/// deployment attests — and `attributes` are named facts the resolver's rules can read, such as a flow
+/// `capabilities` are the legs the host proved -- a network identity, a hardware root, whatever this
+/// deployment attests -- and `attributes` are named facts the resolver's rules can read, such as a flow
 /// path or a permissioned-as principal. Neither is a credential: an attestation source is the thing that
 /// decided these are true, and the gate does not re-derive them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -504,7 +504,7 @@ impl ResolutionRules {
 
     /// Resolve the actor for this request.
     ///
-    /// No matching rule is [`Refusal::ActorUnresolved`] — the source returned `None` and failed closed at
+    /// No matching rule is [`Refusal::ActorUnresolved`] -- the source returned `None` and failed closed at
     /// the caller; here the failure is the return value. More than one matching rule naming different
     /// actors is [`Refusal::AmbiguousActor`] in [`MatchMode::Unique`], and the first rule's actor in
     /// [`MatchMode::FirstMatchWins`].

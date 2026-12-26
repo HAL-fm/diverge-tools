@@ -1,6 +1,6 @@
 //! Declared authority to run one procedure: a commission, found by producer and procedure.
 //!
-//! A commission is a record written down before the work happens, naming a procedure and — usually — the
+//! A commission is a record written down before the work happens, naming a procedure and -- usually -- the
 //! producer allowed to run it, with an expiry. It is the source's `_commission_for`: a matching, unexpired
 //! commission for this `(procedure, producer)`, or nothing.
 //!

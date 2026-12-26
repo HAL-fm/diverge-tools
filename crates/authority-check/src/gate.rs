@@ -18,7 +18,7 @@
 //!
 //! Identity questions fail before authority questions, because "who is asking" is a cheaper refusal than
 //! "may they" and because an empty id is a caller bug rather than a policy outcome. Authority fails before
-//! attestation, so an unauthorised producer is refused without the host being asked to attest at all —
+//! attestation, so an unauthorised producer is refused without the host being asked to attest at all --
 //! which is also what keeps the gate from spending a hardware call on a request that was never going to
 //! proceed. Everything fails before confirmation, for the reason above.
 //!
@@ -226,7 +226,7 @@ impl Verdict {
 
     /// Whether a rule confirmation, rather than only the registry, was recorded.
     ///
-    /// Informational. A `false` here is not a weaker authority — the registry is the authority — it only
+    /// Informational. A `false` here is not a weaker authority -- the registry is the authority -- it only
     /// says nothing was written down beside it.
     #[must_use]
     pub fn is_confirmed(&self) -> bool {

@@ -10,7 +10,7 @@
 //!
 //! A [`Gate`] composes them. It returns a [`Verdict`] only when the deterministic rule authorises the
 //! request; every other outcome is a [`Refusal`] with a stable [`code`](Refusal::code). There is no
-//! decision value for "denied" because a denial is not a decision a caller may proceed on — it is an
+//! decision value for "denied" because a denial is not a decision a caller may proceed on -- it is an
 //! error, and errors do not get dropped on the floor the way a boolean does.
 //!
 //! # What fails closed
@@ -31,8 +31,8 @@
 //! rather than a convention a caller has to remember: [`Gate::check`] consults a [`Confirmer`] only
 //! after authority has been established, so a judgement cannot reach the decision when the
 //! deterministic rule refuses, and a low-confidence judgement cannot undo an authorisation. A
-//! confirmation appears in the [`Verdict`] as a [`Confirmation`] — what was said, and whether the gate
-//! counted it as confirmed — and it is the only thing it can do.
+//! confirmation appears in the [`Verdict`] as a [`Confirmation`] -- what was said, and whether the gate
+//! counted it as confirmed -- and it is the only thing it can do.
 //!
 //! # Where this is stricter than the source
 //!
@@ -45,7 +45,7 @@
 //!    the requirement's scope written as `scope:*`.
 //! 2. **Two matching rules that disagree are ambiguous.** The source returned the first matching rule
 //!    and said nothing about the rest, so a table with overlapping rules silently resolved to whichever
-//!    one was written first. [`MatchMode::Unique`] — the default — refuses when the matching rules name
+//!    one was written first. [`MatchMode::Unique`] -- the default -- refuses when the matching rules name
 //!    different actors; [`MatchMode::FirstMatchWins`] keeps the source's answer and is tested beside
 //!    it, so a deployment that depended on rule order can still say so.
 //! 3. **A commission's expiry is typed.** The source carried `expires` as text and skipped a commission
@@ -293,8 +293,8 @@ impl std::error::Error for Refusal {}
 
 /// The text a producer or procedure is matched on: trimmed, and never empty.
 ///
-/// Trimming is the only normalisation this crate performs on an identifier. Everything else — a prefix,
-/// an alias, a case fold — is the registry's business, because those are naming decisions and a naming
+/// Trimming is the only normalisation this crate performs on an identifier. Everything else -- a prefix,
+/// an alias, a case fold -- is the registry's business, because those are naming decisions and a naming
 /// decision belongs to the operator's profile rather than to the gate. See the crate docs.
 pub(crate) fn trimmed(value: &str) -> &str {
     value.trim()

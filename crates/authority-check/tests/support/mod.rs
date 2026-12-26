@@ -2,7 +2,7 @@
 //! stranger, and an attestation that resolves to a builder.
 //!
 //! Nothing here reaches outside the process. The instant is pinned, the registry is in memory, the
-//! attestation is a constant, and the commission table is empty unless a case fills it — which is what lets
+//! attestation is a constant, and the commission table is empty unless a case fills it -- which is what lets
 //! the same cases run on both gate targets under qemu.
 #![allow(dead_code)]
 

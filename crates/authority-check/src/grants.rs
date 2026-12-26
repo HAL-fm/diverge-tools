@@ -11,9 +11,9 @@
 //!
 //! A grant covers a required keyword when, after trimming:
 //!
-//! - the grant is `*` — the wildcard that covers every procedure a participant could be asked to run,
+//! - the grant is `*` -- the wildcard that covers every procedure a participant could be asked to run,
 //! - the grant is the keyword, character for character, or
-//! - the grant is `<scope>:*` and the keyword starts with `<scope>:` — a wildcard over one scope, so
+//! - the grant is `<scope>:*` and the keyword starts with `<scope>:` -- a wildcard over one scope, so
 //!   `repos:*` covers `repos:write` and does not cover `reports:write`.
 //!
 //! Nothing else covers. In particular a narrow grant does not cover a wider requirement: `repos:write`
@@ -36,7 +36,7 @@ pub const WILDCARD: &str = "*";
 /// namespace prefix, and nothing at all.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProcedureMatch {
-    /// Every procedure, including the empty one — though the gate refuses an empty procedure long before
+    /// Every procedure, including the empty one -- though the gate refuses an empty procedure long before
     /// a grant rule is consulted.
     Any,
     /// The procedure, character for character.
@@ -46,8 +46,8 @@ pub enum ProcedureMatch {
     /// The procedure contains this text anywhere.
     ///
     /// The loosest shape, and the one the source used for its first family. It is kept because a
-    /// procedure namespace is not always a prefix — `procedure::run:materialize:kb` carries its family in
-    /// the middle — and a table that could not say so would push that string test back into code.
+    /// procedure namespace is not always a prefix -- `procedure::run:materialize:kb` carries its family in
+    /// the middle -- and a table that could not say so would push that string test back into code.
     Contains(String),
 }
 
