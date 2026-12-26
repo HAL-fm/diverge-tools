@@ -225,6 +225,86 @@ fn two_rules_sharing_a_pattern_are_refused() {
     );
 }
 
+/// A pattern pair that names a shared branch is refused whichever rule is declared first.
+///
+/// Routing takes the first match, so a shadowed rule is one a reviewer would believe was applied while
+/// it can never be reached. The check compares rules as **sets of branches**, not as written strings:
+/// identical patterns are only the easiest case, and `*/*` against `release/*` overlap without either
+/// being a literal name of the other. Segment count is part of the comparison, so `*` (any single
+/// segment) and `release/*` never name the same branch and are allowed to coexist.
+#[test]
+fn overlapping_pattern_pairs_are_refused_in_both_declaration_orders() {
+    let cases = [
+        (
+            "trunk",
+            Protection::Open,
+            "*",
+            Protection::Protected,
+            "trunk",
+        ),
+        (
+            "*/*",
+            Protection::Open,
+            "release/*",
+            Protection::Protected,
+            "release/x",
+        ),
+        (
+            "release/*",
+            Protection::Open,
+            "*/*",
+            Protection::Protected,
+            "release/x",
+        ),
+        (
+            "*/x",
+            Protection::Open,
+            "release/*",
+            Protection::Protected,
+            "release/x",
+        ),
+    ];
+    for (left, left_protection, right, right_protection, witness) in cases {
+        for (first, first_protection, second, second_protection) in [
+            (left, left_protection, right, right_protection),
+            (right, right_protection, left, left_protection),
+        ] {
+            let data = PolicyData {
+                families: vec![family("record", "acme:record:")],
+                branches: vec![
+                    rule("first", &[first], &["record"], first_protection),
+                    rule("second", &[second], &["record"], second_protection),
+                ],
+                grants: Vec::new(),
+                // A token is supplied so the only thing wrong with this policy is the overlap: a
+                // protected rule with no token would be refused for that instead, and the test would
+                // pass for the wrong reason.
+                review_token: Some("review-token".to_owned()),
+            };
+            match Policy::new(data) {
+                Err(ConfigError::OverlappingBranchRules {
+                    first: earlier,
+                    second: later,
+                    branch,
+                }) => {
+                    assert_eq!(
+                        (earlier.as_str(), later.as_str()),
+                        ("first", "second"),
+                        "{first} declared before {second}"
+                    );
+                    assert_eq!(
+                        branch, witness,
+                        "{first} declared before {second}: the witness is a branch both match"
+                    );
+                }
+                other => panic!(
+                    "{first} declared before {second}: expected an overlap error, got {other:?}"
+                ),
+            }
+        }
+    }
+}
+
 #[test]
 fn a_family_needs_a_name_and_a_prefix() {
     for (name, prefix) in [("", "acme:record:"), ("record", ""), (" ", "acme:record:")] {

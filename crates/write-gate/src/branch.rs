@@ -32,6 +32,10 @@ impl Protection {
     }
 }
 
+/// A literal that stands in for a segment both patterns leave open, when naming the branch two rules
+/// both match. `*` matches it, so the witness is a branch both really match.
+const OVERLAP_FILLER: &str = "x";
+
 /// One segment of a branch pattern.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Segment {
@@ -127,6 +131,39 @@ impl BranchPattern {
         self.segments
             .iter()
             .all(|segment| matches!(segment, Segment::Literal(_)))
+    }
+
+    /// A branch name this pattern and `other` both match, if they have one.
+    ///
+    /// Two patterns overlap when they declare the same number of segments and agree position by
+    /// position, where `*` agrees with anything. Segment count matters: `*` is any single segment, so
+    /// `*` and `release/*` can never name the same branch and do not overlap.
+    ///
+    /// The answer is a branch both really match rather than a yes/no, because the refusal names the
+    /// branch that would be shadowed and a bare "they overlap" would leave a reader to find it. Where
+    /// both patterns are `*` at a position there is no literal to name, so a filler literal stands in:
+    /// `*` matches it and any literal at that position would do equally.
+    #[must_use]
+    pub fn overlap(&self, other: &Self) -> Option<String> {
+        if self.segments.len() != other.segments.len() {
+            return None;
+        }
+        let mut witness: Vec<&str> = Vec::with_capacity(self.segments.len());
+        for (mine, theirs) in self.segments.iter().zip(&other.segments) {
+            let segment = match (mine, theirs) {
+                (Segment::Literal(mine), Segment::Literal(theirs)) => {
+                    if mine != theirs {
+                        return None;
+                    }
+                    mine.as_str()
+                }
+                (Segment::Literal(mine), Segment::Any) => mine.as_str(),
+                (Segment::Any, Segment::Literal(theirs)) => theirs.as_str(),
+                (Segment::Any, Segment::Any) => OVERLAP_FILLER,
+            };
+            witness.push(segment);
+        }
+        Some(witness.join("/"))
     }
 
     /// Whether a branch name is one of the names this pattern declares.
@@ -258,11 +295,18 @@ impl BranchRule {
         self.writable.iter().any(|declared| declared == family)
     }
 
-    /// The branch names this rule spells out literally, for the overlap check.
-    pub(crate) fn literal_names(&self) -> impl Iterator<Item = &str> {
-        self.patterns
-            .iter()
-            .filter(|pattern| pattern.is_literal())
-            .map(BranchPattern::source)
+    /// A branch name both rules declare, if they declare one.
+    ///
+    /// Two rules overlap when any pattern of one overlaps any pattern of the other. The rules are
+    /// compared as sets of branches, not as written strings: identical patterns are only the easiest
+    /// case, and a check that only caught identical strings let `*/*` and `release/*` both through while
+    /// routing silently applied whichever came first.
+    pub(crate) fn overlaps(&self, other: &Self) -> Option<String> {
+        self.patterns.iter().find_map(|mine| {
+            other
+                .patterns
+                .iter()
+                .find_map(|theirs| mine.overlap(theirs))
+        })
     }
 }

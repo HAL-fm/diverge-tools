@@ -89,23 +89,11 @@ impl Policy {
         }
         for (index, first) in data.branches.iter().enumerate() {
             for second in &data.branches[index + 1..] {
-                for literal in second.literal_names() {
-                    if first.matches(literal) {
-                        return Err(ConfigError::OverlappingBranchRules {
-                            first: first.name().to_owned(),
-                            second: second.name().to_owned(),
-                            branch: literal.to_owned(),
-                        });
-                    }
-                }
-                if let Some(shared) = first
-                    .patterns()
-                    .find(|pattern| second.patterns().any(|other| other == *pattern))
-                {
+                if let Some(shared) = first.overlaps(second) {
                     return Err(ConfigError::OverlappingBranchRules {
                         first: first.name().to_owned(),
                         second: second.name().to_owned(),
-                        branch: shared.to_owned(),
+                        branch: shared,
                     });
                 }
             }
