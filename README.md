@@ -37,6 +37,7 @@ implementation and gets the same behaviour.
 | [`criterion-eval`](crates/criterion-eval) | Version-bearing evaluation standards: a criterion whose identifier carries its own `@v<n>` version and whose optional `version` field must agree with it, named checks judged against readings supplied behind a seam, a declared failure action the crate records but never takes, a deterministic evaluation, and a receipt that cites the exact revision judged against. |
 | [`record-join`](crates/record-join) | A deterministic, read-only subject projection that joins three record dialects (`subject.placement`, `subject.readiness`, `subject.purpose`) by subject identifier, normalises their vocabularies, and reports every absent, ambiguous or unreadable section with its reason instead of inventing a default. |
 | [`post-model`](crates/post-model) | A backend-neutral canonical post with one derived dedupe key, a deterministic newest-first merge whose tie-break is documented, and a submission whose `pending`/`partial`/`posted`/`failed` status is derived from each target's outcome and re-checked on read. |
+| [`event-dedupe`](crates/event-dedupe) | A bounded redelivery ledger for verified events: the first claim on an identifier wins and later claims are told so with a different type, a first-in-first-out eviction rule stated as a contract so a duplicate's remaining window is a number the caller can compute, and a coded refusal for every claim that cannot be answered. |
 
 ## Quick start
 
