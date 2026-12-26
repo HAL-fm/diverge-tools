@@ -1,0 +1,19 @@
+[package]
+name = "attestation"
+version = "0.1.0"
+description = "Activity records that cite content-addressed evidence: canonical bytes, a signature block published beside the record, and a coded refusal for every way a citation can be weaker than it claims"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+canonical-json = { path = "../canonical-json" }
+hmac = "0.12"
+sha2 = "0.10"
+
+[dev-dependencies]
+serde_json = "1"

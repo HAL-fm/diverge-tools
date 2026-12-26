@@ -30,6 +30,7 @@ implementation and gets the same behaviour.
 | [`event-router`](crates/event-router) | Data-driven translation of an emitter's event types and field names into a consumer's vocabulary: no built-in routes, an injectable source seam, required-field checks, and a coded refusal for every unmapped or incomplete event. |
 | [`state-overlay-reconcile`](crates/state-overlay-reconcile) | A declared base overlaid by a sparse set of in-flight changes: tombstones that hide rather than fall through, a projection pass that confirms or rejects what the base now says, and a TTL sweep that rejects what nobody confirmed — behind a store seam with a real compare-and-swap, and with the clock passed in. |
 | [`auth-context`](crates/auth-context) | A signed context a command carries: canonical bytes over the claims, a signer and verifier seam, capability arithmetic over a role table supplied as data, and a coded refusal for every way a context can fail to hold — tampered, expired, replayed, another audience, an empty subject, an unknown algorithm. |
+| [`attestation`](crates/attestation) | Activity records that cite content-addressed evidence and refuse to cite anything else: the vocabulary arrives as data, the signature block is published beside the record, and every way a citation can be weaker than it claims — a claim instead of evidence, a missing field, a bad timestamp, an unrecognised key — is a coded refusal. |
 
 ## Quick start
 

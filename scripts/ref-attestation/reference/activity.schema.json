@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:example:contract:activity@0.1.2",
+  "title": "Activity",
+  "description": "Contract: an ActivityPub Activity wrapping a contract event for the broadcasting bus. The `object` is a contract instance or a reference to one; the envelope is standard ActivityStreams 2.0 so any federated bus can carry it.",
+  "type": "object",
+  "required": ["@context", "id", "type", "actor", "object", "published"],
+  "properties": {
+    "@context": {
+      "type": "array",
+      "minItems": 2,
+      "prefixItems": [
+        { "const": "https://www.w3.org/ns/activitystreams" },
+        { "type": "object", "description": "Context extension defining the prefix for contract references." }
+      ],
+      "items": false
+    },
+    "id": { "type": "string", "format": "uri", "description": "Globally unique IRI for this activity." },
+    "type": {
+      "type": "string",
+      "enum": ["Create", "Update", "Delete", "Undo", "Offer", "Accept", "Reject", "Move", "Flag"],
+      "description": "Create/Update/Delete carry state; Undo carries revocation; Offer/Accept/Reject carry reconciliation proposals and authority decisions; Move carries platform migration (GCP→LAN); Flag surfaces drift or harm for attention."
+    },
+    "actor": {
+      "type": "string",
+      "format": "uri",
+      "description": "Keycloak-backed actor IRI. Must resolve to the accountable participant; anonymous activity is invalid."
+    },
+    "object": {
+      "oneOf": [
+        { "type": "string", "format": "uri", "description": "Reference to a contract instance (preferred on the bus — dereference, don't duplicate)." },
+        {
+          "type": "object",
+          "description": "Inline contract instance (config-subject or receipt) when payload must travel with the activity.",
+          "properties": {
+            "type": { "type": "string", "enum": ["ConfigSubject", "ReconciliationReceipt", "DriftReport"] }
+          },
+          "required": ["type"]
+        }
+      ]
+    },
+    "target": {
+      "type": ["string", "null"],
+      "format": "uri",
+      "description": "Bus or collection the activity is addressed to (e.g. audit collection, platform inbox)."
+    },
+    "published": { "type": "string", "format": "date-time" },
+    "to": { "type": "array", "items": { "type": "string", "format": "uri" } },
+    "cc": { "type": "array", "items": { "type": "string", "format": "uri" } }
+  }
+}

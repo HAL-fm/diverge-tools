@@ -20,6 +20,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "attestation"
+version = "0.1.0"
+dependencies = [
+ "canonical-json",
+ "hmac",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "auth-context"
 version = "0.1.0"
 dependencies = [

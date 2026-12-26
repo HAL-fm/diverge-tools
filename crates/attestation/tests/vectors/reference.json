@@ -1,0 +1,193 @@
+{
+  "case_count": 29,
+  "cases": [
+    {
+      "case": "a_conforming_activity_is_built",
+      "conforms": true,
+      "id_prefix": "urn:example:activity:",
+      "keys": [
+        "@context",
+        "actor",
+        "id",
+        "object",
+        "published",
+        "type"
+      ],
+      "object": "artifact://sha256/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "outcome": "built",
+      "published": "2026-11-17T00:00:00Z",
+      "type": "Create"
+    },
+    {
+      "case": "object_refused:https://example.test/receipt",
+      "message": "object must be a content-addressed artifact 'artifact://sha256/<64 hex>', got 'https://example.test/receipt.json'; put the evidence in the artifact store rather",
+      "outcome": "refused"
+    },
+    {
+      "case": "object_refused:urn:example:forge:repo:x",
+      "message": "object must be a content-addressed artifact 'artifact://sha256/<64 hex>', got 'urn:example:forge:repo:x'; put the evidence in the artifact store rather than cit",
+      "outcome": "refused"
+    },
+    {
+      "case": "object_refused:artifact://sha256/notahash",
+      "message": "object must be a content-addressed artifact 'artifact://sha256/<64 hex>', got 'artifact://sha256/notahash'; put the evidence in the artifact store rather than c",
+      "outcome": "refused"
+    },
+    {
+      "case": "object_refused:artifact://sha256/aaaaaaaaaa",
+      "message": "object must be a content-addressed artifact 'artifact://sha256/<64 hex>', got 'artifact://sha256/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "outcome": "refused"
+    },
+    {
+      "case": "object_refused:",
+      "message": "object must be a content-addressed artifact 'artifact://sha256/<64 hex>', got ''; put the evidence in the artifact store rather than citing a claim",
+      "outcome": "refused"
+    },
+    {
+      "case": "actor_refused:@tars:example.test",
+      "message": "actor must be a participant id 'example:agent:<slug>', got '@tars:example.test' (the participant id is the fleet's, not an identity provider's subject)",
+      "outcome": "refused"
+    },
+    {
+      "case": "actor_refused:https://example.test/tars",
+      "message": "actor must be a participant id 'example:agent:<slug>', got 'https://example.test/tars' (the participant id is the fleet's, not an identity provider's subject)",
+      "outcome": "refused"
+    },
+    {
+      "case": "actor_refused:tars",
+      "message": "actor must be a participant id 'example:agent:<slug>', got 'tars' (the participant id is the fleet's, not an identity provider's subject)",
+      "outcome": "refused"
+    },
+    {
+      "case": "actor_refused:",
+      "message": "actor must be a participant id 'example:agent:<slug>', got '' (the participant id is the fleet's, not an identity provider's subject)",
+      "outcome": "refused"
+    },
+    {
+      "case": "an_unknown_type_is_refused",
+      "message": "unknown activity type 'Publish'; expected one of ['Accept', 'Create', 'Delete', 'Flag', 'Move', 'Offer', 'Reject', 'Undo', 'Update']",
+      "outcome": "refused"
+    },
+    {
+      "case": "every_contract_type_is_accepted",
+      "outcome": "built",
+      "types": [
+        "Accept",
+        "Create",
+        "Delete",
+        "Flag",
+        "Move",
+        "Offer",
+        "Reject",
+        "Undo",
+        "Update"
+      ]
+    },
+    {
+      "case": "a_flag_carries_a_target",
+      "outcome": "built",
+      "target": "urn:example:collection:audit"
+    },
+    {
+      "case": "the_digest_is_extractable",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "outcome": "digest",
+      "refuses_a_non_artifact": "refused"
+    },
+    {
+      "case": "a_missing_field_is_a_contract_error",
+      "errors": [
+        "[root] '@context' is a required property",
+        "[root] 'id' is a required property",
+        "[root] 'actor' is a required property",
+        "[root] 'object' is a required property",
+        "[root] 'published' is a required property"
+      ],
+      "outcome": "schema"
+    },
+    {
+      "case": "an_unknown_type_is_a_contract_error",
+      "errors": [
+        "[type] 'Publish' is not one of ['Create', 'Update', 'Delete', 'Undo', 'Offer', 'Accept', 'Reject', 'Move', 'Flag']"
+      ],
+      "outcome": "schema"
+    },
+    {
+      "case": "a_context_that_is_not_the_contract_is_a_contract_error",
+      "errors": [
+        "[@context] ['https://www.w3.org/ns/activitystreams'] is too short"
+      ],
+      "outcome": "schema"
+    },
+    {
+      "case": "a_published_that_is_not_a_date_time_is_a_contract_error",
+      "errors": [],
+      "outcome": "schema"
+    },
+    {
+      "case": "a_non_uri_id_is_not_a_contract_error",
+      "errors": [],
+      "outcome": "schema"
+    },
+    {
+      "case": "a_non_uri_target_is_not_a_contract_error",
+      "errors": [],
+      "outcome": "schema"
+    },
+    {
+      "case": "a_non_uri_recipient_is_not_a_contract_error",
+      "errors": [],
+      "outcome": "schema"
+    },
+    {
+      "case": "a_schema_valid_activity_that_is_not_an_attestation",
+      "conforms": true,
+      "message": "object must be a content-addressed artifact 'artifact://sha256/<64 hex>', got 'https://example.test/receipt.json'; put the evidence in the artifact store rather",
+      "outcome": "refused"
+    },
+    {
+      "canonical": "{\"@context\":[\"https://www.w3.org/ns/activitystreams\",{\"ext\":\"urn:example:ext:\"}],\"actor\":\"example:agent:tars\",\"id\":\"urn:example:activity:00000000-0000-4000-8000-000000000000\",\"object\":\"artifact://sha256/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"published\":\"2026-11-17T00:00:00Z\",\"target\":\"urn:example:collection:audit\",\"type\":\"Flag\"}",
+      "case": "the_canonical_bytes",
+      "outcome": "serialised",
+      "sha256": "103b476481e2a3bbca432fcc9e7685f806bb2bddefee3577475010f9f393df8e"
+    },
+    {
+      "case": "the_canonical_bytes_ignore_key_order",
+      "equal": true,
+      "outcome": "serialised"
+    },
+    {
+      "case": "the_signature_block_declares_its_scope",
+      "key_version": 1,
+      "keys": [
+        "key_id",
+        "key_version",
+        "signed_what",
+        "type",
+        "value"
+      ],
+      "outcome": "block",
+      "signed_what": "activity.canonical/v1"
+    },
+    {
+      "case": "a_signed_activity_verifies",
+      "outcome": "verified",
+      "verified": true
+    },
+    {
+      "case": "a_tampered_activity_does_not_verify",
+      "outcome": "verified",
+      "verified": false
+    },
+    {
+      "case": "an_unknown_scope_is_refused",
+      "message": "signature covers 'other/v1', not 'activity.canonical/v1'; refusing to guess at the canonical form",
+      "outcome": "refused"
+    },
+    {
+      "case": "a_signature_from_another_key_does_not_verify",
+      "outcome": "verified",
+      "verified": false
+    }
+  ]
+}
