@@ -115,6 +115,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "crosspost-normalize"
+version = "0.1.0"
+dependencies = [
+ "naming-profile",
+ "post-model",
+ "serde_json",
+]
+
+[[package]]
 name = "crypto-common"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
