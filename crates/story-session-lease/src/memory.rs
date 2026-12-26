@@ -92,20 +92,50 @@ impl LeaseStore for MemoryStore {
         Ok(true)
     }
 
-    fn save(&self, session: &Session) -> Result<(), StoreError> {
+    fn save_if(
+        &self,
+        session: &Session,
+        expected_state: SessionState,
+        expected_attempt: u32,
+    ) -> Result<bool, StoreError> {
         let mut state = self.lock();
         let Some(slot) = state
             .sessions
             .iter_mut()
             .find(|s| s.session_id == session.session_id)
         else {
-            return Err(StoreError::new(format!(
-                "no session '{}' to save",
-                session.session_id
-            )));
+            return Ok(false);
         };
+        if slot.state != expected_state || slot.attempt != expected_attempt {
+            return Ok(false);
+        }
         *slot = session.clone();
-        Ok(())
+        Ok(true)
+    }
+
+    fn expire_if(
+        &self,
+        session: &Session,
+        expected_state: SessionState,
+        expected_attempt: u32,
+        now: Timestamp,
+    ) -> Result<bool, StoreError> {
+        let mut state = self.lock();
+        let Some(slot) = state
+            .sessions
+            .iter_mut()
+            .find(|s| s.session_id == session.session_id)
+        else {
+            return Ok(false);
+        };
+        if slot.state != expected_state || slot.attempt != expected_attempt {
+            return Ok(false);
+        }
+        if !slot.lease_expires_at.is_some_and(|expires| expires < now) {
+            return Ok(false);
+        }
+        *slot = session.clone();
+        Ok(true)
     }
 
     fn working_with_expired_lease(&self, now: Timestamp) -> Result<Vec<Session>, StoreError> {

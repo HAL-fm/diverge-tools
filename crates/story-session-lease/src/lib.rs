@@ -47,7 +47,7 @@
 //!   `procedure` prefix plus a slug and eight hex digits of the story id's digest. Enqueueing twice
 //!   then yields the same identifier without asking the store, which is what "idempotent" has to mean
 //!   when two processes enqueue the same story at once.
-//! * **`hp`-style construction, `frappe.session.user`, and the doctype layer** do not exist here. The
+//! * **The request's session user and the record layer** do not exist here. The
 //!   acting identity is a field on the engine ([`LeaseEngine::actor`]) and defaults to `"unknown"`,
 //!   exactly where the reference fell back to the same string.
 //!
@@ -501,6 +501,32 @@ pub enum Refusal {
         /// Where it was handed.
         target: Option<String>,
     },
+    /// The lease moved: another owner holds it, or it was reclaimed at a later attempt.
+    LeaseLost {
+        /// Who holds it now, if anyone.
+        claimed_by: Option<String>,
+        /// The attempt it is on now.
+        attempt: u32,
+    },
+    /// The lease expired before the owner acted, whether or not the sweep has noticed yet.
+    LeaseExpired {
+        /// The state the session is in.
+        state: SessionState,
+        /// When the lease ran out.
+        expired_at: Timestamp,
+    },
+    /// A session holding a lease may only be closed by its owner, with its token.
+    LeaseRequired {
+        /// The state the session is in.
+        state: SessionState,
+    },
+    /// The row moved between the read and the write. Another writer got there first.
+    WriteConflict {
+        /// The state this caller expected.
+        expected_state: SessionState,
+        /// The attempt this caller expected.
+        expected_attempt: u32,
+    },
     /// `outbox_mark` for a key that is not there.
     MissingOutbox {
         /// The key that was asked for.
@@ -524,6 +550,26 @@ impl fmt::Display for Refusal {
                 Some(target) => write!(f, "session closed for {target}"),
                 None => f.write_str("session closed for no target"),
             },
+            Self::LeaseLost {
+                claimed_by,
+                attempt,
+            } => match claimed_by {
+                Some(owner) => write!(f, "the lease is held by {owner} at attempt {attempt}"),
+                None => write!(f, "no lease is held (attempt {attempt})"),
+            },
+            Self::LeaseExpired { state, expired_at } => {
+                write!(f, "the lease expired at {expired_at} in {state}")
+            }
+            Self::LeaseRequired { state } => {
+                write!(f, "a {state} session may only be closed by its owner")
+            }
+            Self::WriteConflict {
+                expected_state,
+                expected_attempt,
+            } => write!(
+                f,
+                "the row moved: expected {expected_state} at attempt {expected_attempt}"
+            ),
             Self::MissingOutbox { key } => write!(f, "no outbox row for '{key}'"),
         }
     }
@@ -629,11 +675,39 @@ pub trait LeaseStore: Send + Sync {
         lease_expires_at: Timestamp,
     ) -> Result<bool, StoreError>;
 
-    /// Write a whole session row back.
+    /// Write the session back, but only if the row still carries `expected_state` and
+    /// `expected_attempt`.
+    ///
+    /// `Ok(false)` means somebody else moved the row first and **nothing was written**. There is no
+    /// unconditional write on this trait: every state change is a compare-and-swap, because a stale
+    /// owner's `heartbeat` arriving after its lease was reclaimed must not be able to overwrite the new
+    /// owner's row — and because two sweeps racing each other must not both write what they inferred.
     ///
     /// # Errors
     /// Any store failure.
-    fn save(&self, session: &Session) -> Result<(), StoreError>;
+    fn save_if(
+        &self,
+        session: &Session,
+        expected_state: SessionState,
+        expected_attempt: u32,
+    ) -> Result<bool, StoreError>;
+
+    /// Return a session to pending, but only while it is still in `expected_state` at
+    /// `expected_attempt` **and** its lease has expired at `now`.
+    ///
+    /// The lease condition is part of the write rather than a check before it: a heartbeat that lands
+    /// between the sweep's read and its write extends the lease, and a sweep that wrote anyway would
+    /// take a live worker's session away.
+    ///
+    /// # Errors
+    /// Any store failure.
+    fn expire_if(
+        &self,
+        session: &Session,
+        expected_state: SessionState,
+        expected_attempt: u32,
+        now: Timestamp,
+    ) -> Result<bool, StoreError>;
 
     /// Sessions holding a lease that has expired at `now`.
     ///
@@ -854,11 +928,52 @@ pub struct Enqueued {
     pub created: bool,
 }
 
+/// The right to act as a session's owner, for one turn.
+///
+/// A claim is not merely "you are the owner now"; it is "you are owner as of attempt N". Every write
+/// only the owner may make — `start`, `heartbeat`, `close` — takes a token and fails closed when the
+/// row no longer carries it. The attempt is what makes that a fence rather than a name check: an owner
+/// whose lease expired and was reclaimed by somebody else still knows the owner's *name*, so a token
+/// carrying only the name would let a stale worker write over a live one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeaseToken {
+    /// Who holds the lease.
+    pub owner: String,
+    /// Which claim this is. Increments on every successful claim.
+    pub attempt: u32,
+}
+
+impl LeaseToken {
+    /// A token for a claim.
+    #[must_use]
+    pub fn new(owner: impl Into<String>, attempt: u32) -> Self {
+        Self {
+            owner: owner.into(),
+            attempt,
+        }
+    }
+
+    /// Whether this token still describes the session's live lease.
+    #[must_use]
+    pub fn holds(&self, session: &Session) -> bool {
+        session.claimed_by.as_deref() == Some(self.owner.as_str())
+            && session.attempt == self.attempt
+    }
+}
+
+/// Where a story goes when its turns were spent on the work rather than on faults.
+pub const ESCALATION_TARGET: &str = "research";
+
+/// Where a story goes when its turns were spent on infrastructure rather than on the work.
+pub const DEAD_LETTER_TARGET: &str = "dead-letter";
+
 /// What `claim` did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Claimed {
     /// The session.
     pub session: String,
+    /// The fence: pass this to `start`, `heartbeat` and `close`.
+    pub token: LeaseToken,
     /// Where it is: `claimed`.
     pub state: SessionState,
     /// When the lease stops protecting the owner.
@@ -1102,22 +1217,33 @@ impl<'a> LeaseEngine<'a> {
         )?;
         Ok(Claimed {
             session: session.session_id,
+            token: LeaseToken::new(owner.trim(), session.attempt),
             state: session.state,
             lease_expires_at: session.lease_expires_at.unwrap_or(lease_expires_at),
             attempt: session.attempt,
         })
     }
 
-    /// `claimed` -> `running`.
+    /// `claimed` -> `running`. The token proves the caller is still the owner.
     ///
     /// # Errors
-    /// [`Refusal::MissingSession`] or [`Refusal::NotClaimed`], or a store failure.
-    pub fn start(&self, story_id: &str, note: &str) -> Result<Session, Error> {
+    /// [`Refusal::MissingSession`], [`Refusal::NotClaimed`], [`Refusal::LeaseLost`],
+    /// [`Refusal::LeaseExpired`] or [`Refusal::WriteConflict`], or a store failure.
+    pub fn start(&self, story_id: &str, token: &LeaseToken, note: &str) -> Result<Session, Error> {
         let now = self.clock.now();
         let mut session = self
             .store
             .session_by_story(story_id)?
             .ok_or(Refusal::MissingSession)?;
+        if !session.state.is_working() {
+            return Err(Refusal::NotClaimed {
+                state: session.state,
+            }
+            .into());
+        }
+        self.require_lease(&session, token, now)?;
+        // Only a claimed session starts. `blocked` is a worker waiting on something, not a worker
+        // beginning: the reference had one edge here and this port does not widen it.
         if session.state != SessionState::Claimed {
             return Err(Refusal::NotClaimed {
                 state: session.state,
@@ -1128,11 +1254,8 @@ impl<'a> LeaseEngine<'a> {
         session.state = SessionState::Running;
         session.heartbeat_at = Some(now);
         session.updated_at = now;
-        self.store.save(&session)?;
-        let actor = session
-            .claimed_by
-            .clone()
-            .unwrap_or_else(|| self.actor_or_unknown().to_owned());
+        self.write(&session, before, token.attempt)?;
+        let actor = token.owner.clone();
         self.append(
             &session,
             before.as_str(),
@@ -1146,9 +1269,19 @@ impl<'a> LeaseEngine<'a> {
 
     /// Extend the lease while work is alive. No transition: a heartbeat is not a change of state.
     ///
+    /// Refused when the lease has already expired, even if the sweep has not run yet: a lease that
+    /// lapsed stops protecting its owner at the instant it lapsed, and letting a heartbeat revive it
+    /// afterwards is how two owners end up working the same story.
+    ///
     /// # Errors
-    /// [`Refusal::MissingSession`] or [`Refusal::NotWorking`], or a store failure.
-    pub fn heartbeat(&self, story_id: &str, ttl_minutes: i64) -> Result<Timestamp, Error> {
+    /// [`Refusal::MissingSession`], [`Refusal::NotWorking`], [`Refusal::LeaseLost`],
+    /// [`Refusal::LeaseExpired`] or [`Refusal::WriteConflict`], or a store failure.
+    pub fn heartbeat(
+        &self,
+        story_id: &str,
+        token: &LeaseToken,
+        ttl_minutes: i64,
+    ) -> Result<Timestamp, Error> {
         let now = self.clock.now();
         let mut session = self
             .store
@@ -1160,20 +1293,27 @@ impl<'a> LeaseEngine<'a> {
             }
             .into());
         }
+        self.require_lease(&session, token, now)?;
         let lease_expires_at = now.plus_seconds(ttl_minutes.saturating_mul(60));
+        let before = session.state;
         session.heartbeat_at = Some(now);
         session.lease_expires_at = Some(lease_expires_at);
         session.updated_at = now;
-        self.store.save(&session)?;
+        self.write(&session, before, token.attempt)?;
         Ok(lease_expires_at)
     }
 
     /// Close a turn. A closure is a contract: no terminal state without a reason, and none without a
     /// receipt.
     ///
+    /// A session holding a lease may only be closed by its owner, with its token; a session holding no
+    /// lease (still pending) may be closed administratively without one. The distinction is deliberate:
+    /// an unauthenticated close must not be able to take a story away from a worker who is on it.
+    ///
     /// # Errors
-    /// [`Refusal::NotTerminalState`], [`Refusal::ClosureRequiresReason`],
-    /// [`Refusal::MissingSession`] or [`Refusal::AlreadyClosed`], or a store failure.
+    /// [`Refusal::NotTerminalState`], [`Refusal::ClosureRequiresReason`], [`Refusal::MissingSession`],
+    /// [`Refusal::AlreadyClosed`], [`Refusal::LeaseRequired`], [`Refusal::LeaseLost`],
+    /// [`Refusal::LeaseExpired`] or [`Refusal::WriteConflict`], or a store failure.
     pub fn close(&self, request: &CloseRequest<'_>) -> Result<Closed, Error> {
         let state =
             SessionState::parse(request.state).ok_or_else(|| Refusal::NotTerminalState {
@@ -1199,6 +1339,28 @@ impl<'a> LeaseEngine<'a> {
             }
             .into());
         }
+        let expected_attempt = match request.token {
+            Some(token) => {
+                if !session.state.is_working() {
+                    return Err(Refusal::LeaseLost {
+                        claimed_by: session.claimed_by.clone(),
+                        attempt: session.attempt,
+                    }
+                    .into());
+                }
+                self.require_lease(&session, token, now)?;
+                token.attempt
+            }
+            None => {
+                if session.state.is_working() {
+                    return Err(Refusal::LeaseRequired {
+                        state: session.state,
+                    }
+                    .into());
+                }
+                session.attempt
+            }
+        };
         let before = session.state;
         session.state = state;
         session.closure_reason = Some(request.reason.trim().to_owned());
@@ -1210,7 +1372,7 @@ impl<'a> LeaseEngine<'a> {
         let receipt = self.make_receipt(&session, request.note)?;
         session.receipt = Some(receipt.document.clone());
         session.receipt_digest = Some(receipt.digest.clone());
-        self.store.save(&session)?;
+        self.write(&session, before, expected_attempt)?;
         let actor = session
             .claimed_by
             .clone()
@@ -1261,7 +1423,11 @@ impl<'a> LeaseEngine<'a> {
         let turns = session.attempt;
         let before = session.state;
         if turns >= request.max_turns {
-            let target = if infra { "dead-letter" } else { "doc-brown" };
+            let target = if infra {
+                DEAD_LETTER_TARGET
+            } else {
+                ESCALATION_TARGET
+            };
             session.state = SessionState::HandedOff;
             session.closure_reason = Some("redirect-limit".to_owned());
             session.closure_target = Some(target.to_owned());
@@ -1272,7 +1438,7 @@ impl<'a> LeaseEngine<'a> {
             let receipt = self.make_receipt(&session, request.guidance)?;
             session.receipt = Some(receipt.document);
             session.receipt_digest = Some(receipt.digest);
-            self.store.save(&session)?;
+            self.write(&session, before, turns)?;
             self.append(
                 &session,
                 before.as_str(),
@@ -1281,7 +1447,7 @@ impl<'a> LeaseEngine<'a> {
                 if infra {
                     "three strikes: to dead letter"
                 } else {
-                    "three strikes: to doc brown"
+                    "three strikes: to research"
                 },
                 now,
             )?;
@@ -1291,9 +1457,9 @@ impl<'a> LeaseEngine<'a> {
                 return Ok(Redirected::DeadLetter { turns });
             }
             self.queue
-                .set_workflow_state(request.story_id, "Assigned", Some("doc-brown"))?;
+                .set_workflow_state(request.story_id, "Assigned", Some(ESCALATION_TARGET))?;
             return Ok(Redirected::Escalated {
-                to: "doc-brown".to_owned(),
+                to: ESCALATION_TARGET.to_owned(),
                 turns,
             });
         }
@@ -1303,7 +1469,7 @@ impl<'a> LeaseEngine<'a> {
         session.guidance = Some(request.guidance.to_owned());
         session.last_error = Some(format!("redirect turn {turns}"));
         session.updated_at = now;
-        self.store.save(&session)?;
+        self.write(&session, before, turns)?;
         let reason = format!("redirect: {}", truncate(request.guidance, 150));
         self.append(
             &session,
@@ -1341,7 +1507,14 @@ impl<'a> LeaseEngine<'a> {
                 before, session.attempt
             ));
             expired.updated_at = now;
-            self.store.save(&expired)?;
+            // The lease is part of the write, so a heartbeat that landed between the read and this
+            // write wins and the row is left alone.
+            if !self
+                .store
+                .expire_if(&expired, before, session.attempt, now)?
+            {
+                continue;
+            }
             self.append(
                 &expired,
                 before.as_str(),
@@ -1398,7 +1571,9 @@ impl<'a> LeaseEngine<'a> {
             let receipt = self.make_receipt(&closed, &format!("task is {story_state}"))?;
             closed.receipt = Some(receipt.document);
             closed.receipt_digest = Some(receipt.digest.clone());
-            self.store.save(&closed)?;
+            if !self.store.save_if(&closed, before, session.attempt)? {
+                continue;
+            }
             self.append(
                 &closed,
                 before.as_str(),
@@ -1450,7 +1625,11 @@ impl<'a> LeaseEngine<'a> {
         let mut session = session;
         if turns >= request.max_turns {
             let infra = request.cause == "infra";
-            let target = if infra { "dead-letter" } else { "doc-brown" };
+            let target = if infra {
+                DEAD_LETTER_TARGET
+            } else {
+                ESCALATION_TARGET
+            };
             session.state = SessionState::HandedOff;
             session.closure_reason = Some("redirect-limit".to_owned());
             session.closure_target = Some(target.to_owned());
@@ -1460,7 +1639,7 @@ impl<'a> LeaseEngine<'a> {
             let receipt = self.make_receipt(&session, request.guidance)?;
             session.receipt = Some(receipt.document);
             session.receipt_digest = Some(receipt.digest);
-            self.store.save(&session)?;
+            self.write(&session, before, turns)?;
             self.append(
                 &session,
                 before.as_str(),
@@ -1469,7 +1648,7 @@ impl<'a> LeaseEngine<'a> {
                 if infra {
                     "three strikes: dead letter"
                 } else {
-                    "three strikes: to doc brown"
+                    "three strikes: to research"
                 },
                 now,
             )?;
@@ -1479,9 +1658,9 @@ impl<'a> LeaseEngine<'a> {
                 return Ok(Redirected::DeadLetter { turns });
             }
             self.queue
-                .set_workflow_state(request.story_id, "Assigned", Some("doc-brown"))?;
+                .set_workflow_state(request.story_id, "Assigned", Some(ESCALATION_TARGET))?;
             return Ok(Redirected::Escalated {
-                to: "doc-brown".to_owned(),
+                to: ESCALATION_TARGET.to_owned(),
                 turns,
             });
         }
@@ -1496,7 +1675,7 @@ impl<'a> LeaseEngine<'a> {
         session.attempt = turns + 1;
         session.guidance = Some(request.guidance.to_owned());
         session.updated_at = now;
-        self.store.save(&session)?;
+        self.write(&session, before, turns)?;
         let reason = format!("reopen: {}", truncate(request.guidance, 150));
         self.append(
             &session,
@@ -1661,6 +1840,52 @@ impl<'a> LeaseEngine<'a> {
         Ok(())
     }
 
+    /// The lease this token claims to hold must still be the live one, and still be live.
+    fn require_lease(
+        &self,
+        session: &Session,
+        token: &LeaseToken,
+        now: Timestamp,
+    ) -> Result<(), Error> {
+        if !token.holds(session) {
+            return Err(Refusal::LeaseLost {
+                claimed_by: session.claimed_by.clone(),
+                attempt: session.attempt,
+            }
+            .into());
+        }
+        if let Some(expires) = session.lease_expires_at
+            && expires < now
+        {
+            return Err(Refusal::LeaseExpired {
+                state: session.state,
+                expired_at: expires,
+            }
+            .into());
+        }
+        Ok(())
+    }
+
+    /// Write through the compare-and-swap, and report a lost race as a refusal rather than a panic.
+    fn write(
+        &self,
+        session: &Session,
+        expected_state: SessionState,
+        expected_attempt: u32,
+    ) -> Result<(), Error> {
+        if self
+            .store
+            .save_if(session, expected_state, expected_attempt)?
+        {
+            return Ok(());
+        }
+        Err(Refusal::WriteConflict {
+            expected_state,
+            expected_attempt,
+        }
+        .into())
+    }
+
     fn append(
         &self,
         session: &Session,
@@ -1724,6 +1949,9 @@ pub struct CloseRequest<'a> {
     pub target: &'a str,
     /// Free prose carried inside the receipt.
     pub note: &'a str,
+    /// The fence, when the caller holds the lease. A session holding a lease can only be closed with
+    /// its token; a pending one can be closed administratively without.
+    pub token: Option<&'a LeaseToken>,
 }
 
 /// What `close` did.

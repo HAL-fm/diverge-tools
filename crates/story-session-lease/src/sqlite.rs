@@ -81,12 +81,15 @@ const SESSION_COLUMNS: &str = "story_id, session_id, task, agent_ref, state, pay
 
 /// Sessions, transitions and outbox, in a SQLite database.
 ///
-/// One connection per operation, opened on the same file. That is deliberate: a claim is the one
-/// operation that must be atomic *across processes*, and a store holding a single shared connection
-/// would serialise claims inside one process while leaving two processes to interleave. Opening per
-/// call costs a file open and buys the property the crate is for. `PRAGMA busy_timeout` makes a
-/// competing writer wait rather than fail, and the claim itself is one conditional `UPDATE`, so the
-/// winner is decided by the database rather than by whoever looked first.
+/// One connection per store handle, opened at [`SqliteStore::open`] and held for the life of the
+/// handle. Two processes — or two handles in one process — therefore have two connections to the same
+/// file, and the database is what arbitrates between them: `PRAGMA busy_timeout` makes a competing
+/// writer wait rather than fail, and every state change is one conditional `UPDATE`, so the winner is
+/// decided by the SQL predicate rather than by whoever looked first.
+///
+/// The handle is `Send + Sync` and serialises its own callers on its connection, which is what SQLite
+/// requires of a connection. It does *not* serialise across handles, and it must not: a claim that only
+/// one handle at a time can make would be a mutex pretending to be a lease.
 pub struct SqliteStore {
     path: PathBuf,
     connection: Mutex<Connection>,
@@ -127,14 +130,28 @@ impl From<rusqlite::Error> for StoreError {
     }
 }
 
+/// A stored state this build cannot name.
+///
+/// Decoding it as `pending` would quietly hand an unknown row back to the queue — a state written by a
+/// newer deployment, or by something that is not this state machine at all, would be treated as
+/// work waiting to be claimed. Refusing is the only reading that does not invent a meaning.
+fn unknown_state(index: usize, state: &str) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(
+        index,
+        rusqlite::types::Type::Text,
+        Box::new(StoreError::new(format!("unknown stored state '{state}'"))),
+    )
+}
+
 fn row_to_session(row: &rusqlite::Row<'_>) -> rusqlite::Result<Session> {
     let state: String = row.get("state")?;
+    let state = SessionState::parse(&state).ok_or_else(|| unknown_state(4, &state))?;
     Ok(Session {
         story_id: row.get("story_id")?,
         session_id: row.get("session_id")?,
         task: row.get("task")?,
         agent_ref: row.get("agent_ref")?,
-        state: SessionState::parse(&state).unwrap_or(SessionState::Pending),
+        state,
         payload: row.get("payload")?,
         attempt: u32::try_from(row.get::<_, i64>("attempt")?).unwrap_or(0),
         claimed_by: row.get("claimed_by")?,
@@ -238,7 +255,12 @@ impl LeaseStore for SqliteStore {
         Ok(changed == 1)
     }
 
-    fn save(&self, session: &Session) -> Result<(), StoreError> {
+    fn save_if(
+        &self,
+        session: &Session,
+        expected_state: SessionState,
+        expected_attempt: u32,
+    ) -> Result<bool, StoreError> {
         let connection = self.connection()?;
         let changed = connection.execute(
             "UPDATE sessions SET task = ?2, agent_ref = ?3, state = ?4, payload = ?5, attempt = ?6,
@@ -246,7 +268,7 @@ impl LeaseStore for SqliteStore {
                  closure_reason = ?11, closure_target = ?12, closure_at = ?13, receipt = ?14,
                  receipt_digest = ?15, external_ref = ?16, guidance = ?17, last_error = ?18,
                  checkpoint_sha = ?19, checkpoint_at = ?20, updated_at = ?21
-              WHERE session_id = ?1",
+              WHERE session_id = ?1 AND state = ?22 AND attempt = ?23",
             params![
                 session.session_id,
                 session.task,
@@ -269,15 +291,57 @@ impl LeaseStore for SqliteStore {
                 session.checkpoint_sha,
                 optional_seconds(session.checkpoint_at),
                 session.updated_at.seconds(),
+                expected_state.as_str(),
+                i64::from(expected_attempt),
             ],
         )?;
-        if changed != 1 {
-            return Err(StoreError::new(format!(
-                "no session '{}' to save",
-                session.session_id
-            )));
-        }
-        Ok(())
+        Ok(changed == 1)
+    }
+
+    fn expire_if(
+        &self,
+        session: &Session,
+        expected_state: SessionState,
+        expected_attempt: u32,
+        now: Timestamp,
+    ) -> Result<bool, StoreError> {
+        let connection = self.connection()?;
+        let changed = connection.execute(
+            "UPDATE sessions SET task = ?2, agent_ref = ?3, state = ?4, payload = ?5, attempt = ?6,
+                 claimed_by = ?7, claimed_at = ?8, heartbeat_at = ?9, lease_expires_at = ?10,
+                 closure_reason = ?11, closure_target = ?12, closure_at = ?13, receipt = ?14,
+                 receipt_digest = ?15, external_ref = ?16, guidance = ?17, last_error = ?18,
+                 checkpoint_sha = ?19, checkpoint_at = ?20, updated_at = ?21
+              WHERE session_id = ?1 AND state = ?22 AND attempt = ?23
+                AND lease_expires_at IS NOT NULL AND lease_expires_at < ?24",
+            params![
+                session.session_id,
+                session.task,
+                session.agent_ref,
+                session.state.as_str(),
+                session.payload,
+                i64::from(session.attempt),
+                session.claimed_by,
+                optional_seconds(session.claimed_at),
+                optional_seconds(session.heartbeat_at),
+                optional_seconds(session.lease_expires_at),
+                session.closure_reason,
+                session.closure_target,
+                optional_seconds(session.closure_at),
+                session.receipt,
+                session.receipt_digest,
+                session.external_ref,
+                session.guidance,
+                session.last_error,
+                session.checkpoint_sha,
+                optional_seconds(session.checkpoint_at),
+                session.updated_at.seconds(),
+                expected_state.as_str(),
+                i64::from(expected_attempt),
+                now.seconds(),
+            ],
+        )?;
+        Ok(changed == 1)
     }
 
     fn working_with_expired_lease(&self, now: Timestamp) -> Result<Vec<Session>, StoreError> {
@@ -329,7 +393,8 @@ impl LeaseStore for SqliteStore {
         let rows = statement.query_map(params![], |row| row.get::<_, String>(0))?;
         let mut states = Vec::new();
         for row in rows {
-            states.push(SessionState::parse(&row?).unwrap_or(SessionState::Pending));
+            let state = row?;
+            states.push(SessionState::parse(&state).ok_or_else(|| unknown_state(0, &state))?);
         }
         Ok(states)
     }
@@ -499,10 +564,11 @@ fn read_outbox(connection: &Connection, key: &str) -> Result<Option<OutboxRow>, 
             params![key],
             |row| {
                 let state: String = row.get("state")?;
+                let state = OutboxState::parse(&state).ok_or_else(|| unknown_state(2, &state))?;
                 Ok(OutboxRow {
                     key: row.get("idempotency_key")?,
                     kind: row.get("kind")?,
-                    state: OutboxState::parse(&state).unwrap_or(OutboxState::Pending),
+                    state,
                     payload: row.get("payload")?,
                     session: row.get("session")?,
                     story_id: row.get("story_id")?,

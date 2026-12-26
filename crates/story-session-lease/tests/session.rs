@@ -1,5 +1,5 @@
 //! The state machine, graded against the reference's probe and against the invariants the probe
-//! cannot reach: a real race, a restart, and a receipt that has to verify.
+//! cannot reach: a real race, a restart, a fence that has to hold, and a receipt that has to verify.
 //!
 //! `// ported:` notes name the reference assertion each test stands in for
 //! (`tests/probe_loop_state.py`, sections 1-7).
@@ -8,8 +8,9 @@ use std::sync::{Arc, Barrier};
 
 use naming_profile::Profile;
 use story_session_lease::{
-    CloseRequest, Error, LeaseEngine, LeaseStore, ManualClock, MemoryQueue, MemoryStore, NullQueue,
-    OutboxState, RedirectRequest, Refusal, SessionState, SqliteStore, StoryQueue, Timestamp,
+    Clock, CloseRequest, Error, LeaseEngine, LeaseStore, LeaseToken, ManualClock, MemoryQueue,
+    MemoryStore, NullQueue, OutboxState, RedirectRequest, Refusal, SessionState, SqliteStore,
+    StoryQueue, Timestamp,
 };
 
 const A: &str = "story-a";
@@ -52,16 +53,22 @@ impl Fixture {
             .expect("enqueues");
         engine
     }
+}
 
-    fn close_request<'a>(state: &'a str, reason: &'a str) -> CloseRequest<'a> {
-        CloseRequest {
-            story_id: A,
-            state,
-            reason,
-            external_ref: "",
-            target: "",
-            note: "",
-        }
+fn close_request<'a>(
+    story_id: &'a str,
+    state: &'a str,
+    reason: &'a str,
+    token: Option<&'a LeaseToken>,
+) -> CloseRequest<'a> {
+    CloseRequest {
+        story_id,
+        state,
+        reason,
+        external_ref: "",
+        target: "",
+        note: "",
+        token,
     }
 }
 
@@ -100,7 +107,6 @@ fn enqueueing_twice_yields_one_session() {
     assert_eq!(second.attempt, 0);
 }
 
-// ported: probe_loop_state.py::results["history"] (the first entry is the enqueue)
 #[test]
 fn a_session_identifier_is_minted_from_the_story_under_the_profile() {
     let fixture = Fixture::new();
@@ -154,6 +160,7 @@ fn the_second_claimer_is_refused() {
     assert_eq!(first.state, SessionState::Claimed);
     assert_eq!(first.attempt, 1);
     assert_eq!(first.lease_expires_at, T0.plus_seconds(30 * 60));
+    assert_eq!(first.token, LeaseToken::new("sparky", 1));
 
     match engine.claim(A, "tars", 30) {
         Err(Error::Refused(Refusal::NotClaimable { state })) => {
@@ -184,14 +191,16 @@ fn a_claim_on_a_missing_session_is_refused() {
 fn start_moves_a_claimed_session_to_running_and_a_heartbeat_extends_the_lease() {
     let fixture = Fixture::new();
     let engine = fixture.enqueued(A);
-    engine.claim(A, "sparky", 30).expect("claims");
+    let claimed = engine.claim(A, "sparky", 30).expect("claims");
 
-    let started = engine.start(A, "running the probe").expect("starts");
+    let started = engine
+        .start(A, &claimed.token, "running the probe")
+        .expect("starts");
     assert_eq!(started.state, SessionState::Running);
     assert_eq!(started.heartbeat_at, Some(T0));
 
     fixture.clock.advance(600);
-    let lease = engine.heartbeat(A, 30).expect("heartbeats");
+    let lease = engine.heartbeat(A, &claimed.token, 30).expect("heartbeats");
     assert_eq!(lease, T0.plus_seconds(600 + 30 * 60));
 
     let history = engine.history(A, 10).expect("history");
@@ -214,13 +223,14 @@ fn start_moves_a_claimed_session_to_running_and_a_heartbeat_extends_the_lease() 
 fn start_and_heartbeat_are_refused_out_of_their_states() {
     let fixture = Fixture::new();
     let engine = fixture.enqueued(A);
-    match engine.start(A, "") {
+    let token = LeaseToken::new("sparky", 1);
+    match engine.start(A, &token, "") {
         Err(Error::Refused(Refusal::NotClaimed { state })) => {
             assert_eq!(state, SessionState::Pending);
         }
         other => panic!("expected start to be refused, got {other:?}"),
     }
-    match engine.heartbeat(A, 20) {
+    match engine.heartbeat(A, &token, 20) {
         Err(Error::Refused(Refusal::NotWorking { state })) => {
             assert_eq!(state, SessionState::Pending);
         }
@@ -236,13 +246,18 @@ fn start_and_heartbeat_are_refused_out_of_their_states() {
 fn a_closure_requires_a_reason_and_happens_once() {
     let fixture = Fixture::new();
     let engine = fixture.enqueued(A);
-    engine.claim(A, "sparky", 30).expect("claims");
+    let claimed = engine.claim(A, "sparky", 30).expect("claims");
 
-    match engine.close(&Fixture::close_request("done", "")) {
+    match engine.close(&close_request(A, "done", "", Some(&claimed.token))) {
         Err(Error::Refused(Refusal::ClosureRequiresReason)) => {}
         other => panic!("expected the empty reason to be refused, got {other:?}"),
     }
-    match engine.close(&Fixture::close_request("pending", "not terminal")) {
+    match engine.close(&close_request(
+        A,
+        "pending",
+        "not terminal",
+        Some(&claimed.token),
+    )) {
         Err(Error::Refused(Refusal::NotTerminalState { state })) => {
             assert_eq!(state, "pending");
         }
@@ -257,12 +272,13 @@ fn a_closure_requires_a_reason_and_happens_once() {
             external_ref: "TASK-2026-00325",
             target: "",
             note: "probe passed",
+            token: Some(&claimed.token),
         })
         .expect("closes");
     assert_eq!(closed.state, SessionState::Done);
     assert_eq!(closed.closure_at, T0);
 
-    match engine.close(&Fixture::close_request("done", "completed")) {
+    match engine.close(&close_request(A, "done", "completed", Some(&claimed.token))) {
         Err(Error::Refused(Refusal::AlreadyClosed { state })) => {
             assert_eq!(state, SessionState::Done);
         }
@@ -274,8 +290,8 @@ fn a_closure_requires_a_reason_and_happens_once() {
 fn a_closure_emits_a_receipt_that_verifies() {
     let fixture = Fixture::new();
     let engine = fixture.enqueued(A);
-    engine.claim(A, "sparky", 30).expect("claims");
-    engine.start(A, "working").expect("starts");
+    let claimed = engine.claim(A, "sparky", 30).expect("claims");
+    engine.start(A, &claimed.token, "working").expect("starts");
 
     let closed = engine
         .close(&CloseRequest {
@@ -285,6 +301,7 @@ fn a_closure_emits_a_receipt_that_verifies() {
             external_ref: "TASK-2026-00325",
             target: "",
             note: "probe passed",
+            token: Some(&claimed.token),
         })
         .expect("closes");
 
@@ -298,7 +315,6 @@ fn a_closure_emits_a_receipt_that_verifies() {
         Some(closed.receipt.as_str())
     );
 
-    // The receipt verifies: parse it back, canonicalise it, and the digest is the one recorded.
     let value = canonical_json::from_json(&document).expect("the receipt is JSON");
     assert_eq!(
         canonical_json::canonical_sha256(&value).expect("digests"),
@@ -326,7 +342,7 @@ fn a_closure_emits_a_receipt_that_verifies() {
 fn two_closures_of_the_same_turn_digest_the_same() {
     let digest = |fixture: &Fixture| {
         let engine = fixture.enqueued(A);
-        engine.claim(A, "sparky", 30).expect("claims");
+        let claimed = engine.claim(A, "sparky", 30).expect("claims");
         engine
             .close(&CloseRequest {
                 story_id: A,
@@ -335,6 +351,7 @@ fn two_closures_of_the_same_turn_digest_the_same() {
                 external_ref: "TASK-1",
                 target: "",
                 note: "same",
+                token: Some(&claimed.token),
             })
             .expect("closes")
             .receipt
@@ -344,6 +361,35 @@ fn two_closures_of_the_same_turn_digest_the_same() {
         digest(&left),
         digest(&right),
         "the receipt is a function of the record"
+    );
+}
+
+#[test]
+fn a_pending_session_may_be_closed_without_a_token() {
+    // Nothing is leased, so there is nothing to fence: an operator may cancel work nobody has started.
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    let closed = engine
+        .close(&close_request(A, "canceled", "withdrawn", None))
+        .expect("closes");
+    assert_eq!(closed.state, SessionState::Canceled);
+}
+
+#[test]
+fn a_leased_session_may_not_be_closed_without_its_token() {
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    engine.claim(A, "sparky", 30).expect("claims");
+    match engine.close(&close_request(A, "canceled", "withdrawn", None)) {
+        Err(Error::Refused(Refusal::LeaseRequired { state })) => {
+            assert_eq!(state, SessionState::Claimed);
+        }
+        other => panic!("expected a token to be required, got {other:?}"),
+    }
+    assert_eq!(
+        engine.session(A).expect("session").state,
+        SessionState::Claimed,
+        "the refusal changed nothing"
     );
 }
 
@@ -390,9 +436,9 @@ fn an_expired_lease_returns_the_session_to_pending() {
 fn a_live_lease_is_not_expired() {
     let fixture = Fixture::new();
     let engine = fixture.enqueued(A);
-    engine.claim(A, "sparky", 30).expect("claims");
+    let claimed = engine.claim(A, "sparky", 30).expect("claims");
     fixture.clock.advance(60);
-    engine.heartbeat(A, 30).expect("heartbeats");
+    engine.heartbeat(A, &claimed.token, 30).expect("heartbeats");
     fixture.clock.advance(60);
     assert_eq!(engine.tick().expect("ticks").expired(), 0);
     assert_eq!(
@@ -456,6 +502,247 @@ fn the_sweep_leaves_a_review_handoff_for_a_reviewer() {
     let session = engine.session(A).expect("session");
     assert_eq!(session.state, SessionState::HandedOff);
     assert_eq!(session.closure_reason.as_deref(), Some("worker-returned"));
+}
+
+// --- the fence ---------------------------------------------------------------
+
+#[test]
+fn a_stale_owner_cannot_write_after_its_lease_was_reclaimed() {
+    // The whole point of the token: A's lease lapses, B claims and starts, and A — which still knows
+    // its own name — must not be able to extend or close B's session.
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    let a = engine.claim(A, "sparky", 0).expect("A claims");
+
+    fixture.clock.advance(60);
+    engine
+        .tick()
+        .expect("the sweep returns A's session to pending");
+    let b = engine.claim(A, "tars", 30).expect("B claims");
+    engine.start(A, &b.token, "B is working").expect("B starts");
+    assert_eq!(b.token, LeaseToken::new("tars", 2));
+    assert_ne!(a.token, b.token);
+
+    match engine.heartbeat(A, &a.token, 30) {
+        Err(Error::Refused(Refusal::LeaseLost {
+            claimed_by,
+            attempt,
+        })) => {
+            assert_eq!(claimed_by.as_deref(), Some("tars"));
+            assert_eq!(attempt, 2);
+        }
+        other => panic!("expected A's heartbeat to be refused, got {other:?}"),
+    }
+    match engine.close(&close_request(
+        A,
+        "done",
+        "A thinks it is done",
+        Some(&a.token),
+    )) {
+        Err(Error::Refused(Refusal::LeaseLost {
+            claimed_by,
+            attempt,
+        })) => {
+            assert_eq!(claimed_by.as_deref(), Some("tars"));
+            assert_eq!(attempt, 2);
+        }
+        other => panic!("expected A's close to be refused, got {other:?}"),
+    }
+
+    let session = engine.session(A).expect("session");
+    assert_eq!(
+        session.state,
+        SessionState::Running,
+        "B's session is untouched"
+    );
+    assert_eq!(session.claimed_by.as_deref(), Some("tars"));
+    assert_eq!(session.attempt, 2);
+    assert_eq!(session.receipt, None, "A's closure wrote nothing");
+    assert_eq!(
+        engine.history(A, 100).expect("history").len(),
+        5,
+        "enqueue, A's claim, the expiry, B's claim, B's start — and nothing from A's refused writes"
+    );
+}
+
+#[test]
+fn the_same_owner_claiming_again_invalidates_its_earlier_token() {
+    // The attempt is why the fence is a fence. An owner that loses its lease and takes it again still
+    // holds its own name, so a token carrying only the name would be reusable — the token it held two
+    // turns ago would open the row it holds now. This is the case a name check cannot separate.
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    let first = engine.claim(A, "sparky", 0).expect("the first claim");
+    assert_eq!(first.token, LeaseToken::new("sparky", 1));
+
+    fixture.clock.advance(60);
+    engine.tick().expect("the sweep takes the lapsed lease");
+    let second = engine
+        .claim(A, "sparky", 30)
+        .expect("the same owner claims again");
+    assert_eq!(second.token, LeaseToken::new("sparky", 2));
+    assert_ne!(first.token, second.token);
+
+    match engine.heartbeat(A, &first.token, 30) {
+        Err(Error::Refused(Refusal::LeaseLost {
+            claimed_by,
+            attempt,
+        })) => {
+            assert_eq!(
+                claimed_by.as_deref(),
+                Some("sparky"),
+                "the name still matches"
+            );
+            assert_eq!(attempt, 2, "the attempt does not");
+        }
+        other => panic!("expected the earlier token to be refused, got {other:?}"),
+    }
+    // The current token works, so the refusal above is about the token and not about the session.
+    let lease = engine
+        .heartbeat(A, &second.token, 30)
+        .expect("the live token still works");
+    assert_eq!(lease, fixture.clock.now().plus_seconds(30 * 60));
+}
+
+#[test]
+fn an_expired_lease_refuses_a_heartbeat_before_the_sweep_runs() {
+    // The lease stops protecting its owner the instant it lapses, not when the sweep notices.
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    let claimed = engine.claim(A, "sparky", 0).expect("claims");
+
+    fixture.clock.advance(1);
+    match engine.heartbeat(A, &claimed.token, 30) {
+        Err(Error::Refused(Refusal::LeaseExpired { state, expired_at })) => {
+            assert_eq!(state, SessionState::Claimed);
+            assert_eq!(expired_at, T0);
+        }
+        other => panic!("expected the heartbeat to be refused, got {other:?}"),
+    }
+    match engine.close(&close_request(A, "done", "done", Some(&claimed.token))) {
+        Err(Error::Refused(Refusal::LeaseExpired { .. })) => {}
+        other => panic!("expected the close to be refused, got {other:?}"),
+    }
+
+    let session = engine.session(A).expect("session");
+    assert_eq!(
+        session.state,
+        SessionState::Claimed,
+        "no sweep ran, no row moved"
+    );
+    assert_eq!(session.lease_expires_at, Some(T0));
+    assert_eq!(session.receipt, None);
+    assert_eq!(
+        engine.tick().expect("ticks").expired(),
+        1,
+        "and the sweep still can"
+    );
+}
+
+#[test]
+fn a_stale_write_does_not_overwrite_a_newer_claim() {
+    // Straight at the store: a writer holding a row it read earlier must not be able to write it back
+    // once somebody else has claimed. This is the compare-and-swap itself, without the engine's help.
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    let a = engine.claim(A, "sparky", 0).expect("A claims");
+    let stale = fixture
+        .store
+        .session_by_story(A)
+        .expect("reads")
+        .expect("a row");
+
+    fixture.clock.advance(60);
+    engine.tick().expect("expires");
+    let b = engine.claim(A, "tars", 30).expect("B claims");
+
+    let mut stale = stale;
+    stale.heartbeat_at = Some(T0);
+    stale.updated_at = T0;
+    assert!(
+        !fixture
+            .store
+            .save_if(&stale, SessionState::Claimed, a.attempt)
+            .expect("the store answers"),
+        "a stale snapshot must not be written back"
+    );
+
+    let row = fixture
+        .store
+        .session_by_story(A)
+        .expect("reads")
+        .expect("a row");
+    assert_eq!(row.claimed_by.as_deref(), Some("tars"));
+    assert_eq!(row.attempt, 2);
+    assert_eq!(row, engine.session(A).expect("session"));
+    assert_eq!(b.token.attempt, 2);
+    assert_ne!(a.token.attempt, b.token.attempt);
+}
+
+#[test]
+fn the_sweep_only_expires_a_lease_that_has_actually_lapsed() {
+    // Three properties of the expiry write, all at the store, because they are all about the predicate
+    // the SQL carries rather than about anything the engine decides beforehand.
+    let fixture = Fixture::new();
+    let engine = fixture.enqueued(A);
+    let claimed = engine.claim(A, "sparky", 30).expect("claims");
+    let snapshot = fixture
+        .store
+        .session_by_story(A)
+        .expect("reads")
+        .expect("a row");
+    let mut expired = snapshot.clone();
+    expired.state = SessionState::Pending;
+    expired.claimed_by = None;
+    expired.lease_expires_at = None;
+
+    // Not yet lapsed: the write is refused even though the sweep believes it has a stale row.
+    assert!(
+        !fixture
+            .store
+            .expire_if(&expired, SessionState::Claimed, snapshot.attempt, T0)
+            .expect("the store answers"),
+        "a lease that has not lapsed cannot be swept"
+    );
+    assert_eq!(
+        engine.session(A).expect("session").state,
+        SessionState::Claimed,
+        "and the row is untouched"
+    );
+
+    // Lapsed: the write lands once.
+    fixture.clock.advance(30 * 60 + 1);
+    assert!(
+        fixture
+            .store
+            .expire_if(
+                &expired,
+                SessionState::Claimed,
+                snapshot.attempt,
+                fixture.clock.now()
+            )
+            .expect("the store answers"),
+        "the first sweep takes the row"
+    );
+    // A second sweep holding the same snapshot — another process that read before the first wrote —
+    // must not write it again: the row is no longer claimed at that attempt.
+    assert!(
+        !fixture
+            .store
+            .expire_if(
+                &expired,
+                SessionState::Claimed,
+                snapshot.attempt,
+                fixture.clock.now()
+            )
+            .expect("the store answers"),
+        "the second sweep is skipped, so its transition is never appended"
+    );
+    assert_eq!(
+        engine.session(A).expect("session").state,
+        SessionState::Pending
+    );
+    assert_eq!(claimed.token.attempt, snapshot.attempt);
 }
 
 // --- 6. the outbox -----------------------------------------------------------
@@ -552,8 +839,8 @@ fn a_redirect_needs_guidance_and_a_turn_to_redirect() {
 fn a_redirect_reuses_the_session_and_counts_turns() {
     let fixture = Fixture::new();
     let engine = fixture.enqueued(A);
-    engine.claim(A, "sparky", 30).expect("claims");
-    engine.start(A, "").expect("starts");
+    let claimed = engine.claim(A, "sparky", 30).expect("claims");
+    engine.start(A, &claimed.token, "").expect("starts");
 
     let outcome = engine
         .redirect(&redirect_request(A, "the tests do not run", "work"))
@@ -581,8 +868,8 @@ fn three_strikes_hands_the_story_to_research() {
     let fixture = Fixture::new();
     let engine = fixture.enqueued(A);
     for turn in 0..3 {
-        engine.claim(A, "sparky", 30).expect("claims");
-        engine.start(A, "").expect("starts");
+        let claimed = engine.claim(A, "sparky", 30).expect("claims");
+        engine.start(A, &claimed.token, "").expect("starts");
         if turn < 2 {
             engine
                 .redirect(&redirect_request(A, "still wrong", "work"))
@@ -595,14 +882,17 @@ fn three_strikes_hands_the_story_to_research() {
     assert_eq!(
         outcome,
         story_session_lease::Redirected::Escalated {
-            to: "doc-brown".to_owned(),
+            to: story_session_lease::ESCALATION_TARGET.to_owned(),
             turns: 3,
         }
     );
     let session = engine.session(A).expect("session");
     assert_eq!(session.state, SessionState::HandedOff);
     assert_eq!(session.closure_reason.as_deref(), Some("redirect-limit"));
-    assert_eq!(session.closure_target.as_deref(), Some("doc-brown"));
+    assert_eq!(
+        session.closure_target.as_deref(),
+        Some(story_session_lease::ESCALATION_TARGET)
+    );
     assert!(
         session.receipt_digest.is_some(),
         "an escalation is a closure"
@@ -620,16 +910,18 @@ fn turns_spent_on_infrastructure_go_to_the_dead_letter_queue() {
     let fixture = Fixture::new();
     let engine = fixture.enqueued(A);
     for _ in 0..3 {
-        engine.claim(A, "sparky", 30).expect("claims");
-        engine.start(A, "").expect("starts");
+        let claimed = engine.claim(A, "sparky", 30).expect("claims");
+        engine.start(A, &claimed.token, "").expect("starts");
         engine
             .redirect(&redirect_request(A, "capacity refused", "infra"))
             .expect("redirects");
     }
-    // The third redirect already spent the limit: each redirect re-queues, and the claim increments.
     let session = engine.session(A).expect("session");
     assert_eq!(session.state, SessionState::HandedOff);
-    assert_eq!(session.closure_target.as_deref(), Some("dead-letter"));
+    assert_eq!(
+        session.closure_target.as_deref(),
+        Some(story_session_lease::DEAD_LETTER_TARGET)
+    );
     let writes = fixture.queue.writes();
     assert!(
         writes.iter().any(|(_, state, _)| state == "dead-letter"),
@@ -641,8 +933,8 @@ fn turns_spent_on_infrastructure_go_to_the_dead_letter_queue() {
 fn a_reopen_returns_review_work_to_the_queue_and_clears_the_closure() {
     let fixture = Fixture::new();
     let engine = fixture.enqueued(A);
-    engine.claim(A, "sparky", 30).expect("claims");
-    engine.start(A, "").expect("starts");
+    let claimed = engine.claim(A, "sparky", 30).expect("claims");
+    engine.start(A, &claimed.token, "").expect("starts");
     engine
         .close(&CloseRequest {
             story_id: A,
@@ -651,6 +943,7 @@ fn a_reopen_returns_review_work_to_the_queue_and_clears_the_closure() {
             external_ref: "pr-1",
             target: "review",
             note: "",
+            token: Some(&claimed.token),
         })
         .expect("hands off");
 
@@ -676,16 +969,9 @@ fn a_reopen_returns_review_work_to_the_queue_and_clears_the_closure() {
 fn a_reopen_of_work_closed_somewhere_else_is_refused() {
     let fixture = Fixture::new();
     let engine = fixture.enqueued(A);
-    engine.claim(A, "sparky", 30).expect("claims");
+    let claimed = engine.claim(A, "sparky", 30).expect("claims");
     engine
-        .close(&CloseRequest {
-            story_id: A,
-            state: "done",
-            reason: "completed",
-            external_ref: "",
-            target: "",
-            note: "",
-        })
+        .close(&close_request(A, "done", "completed", Some(&claimed.token)))
         .expect("closes");
     match engine.reopen(&redirect_request(A, "again", "work")) {
         Err(Error::Refused(Refusal::ClosedForTarget { target })) => assert_eq!(target, None),
@@ -793,9 +1079,9 @@ fn a_sqlite_session_survives_a_restart() {
         let enqueued = engine
             .enqueue(A, "worker/loop@abc123", "", "payload")
             .expect("enqueues");
-        engine.claim(A, "sparky", 30).expect("claims");
-        engine.start(A, "working").expect("starts");
-        engine.heartbeat(A, 60).expect("heartbeats");
+        let claimed = engine.claim(A, "sparky", 30).expect("claims");
+        engine.start(A, &claimed.token, "working").expect("starts");
+        engine.heartbeat(A, &claimed.token, 60).expect("heartbeats");
         let closed = engine
             .close(&CloseRequest {
                 story_id: A,
@@ -804,6 +1090,7 @@ fn a_sqlite_session_survives_a_restart() {
                 external_ref: "TASK-1",
                 target: "",
                 note: "survives",
+                token: Some(&claimed.token),
             })
             .expect("closes");
         engine
@@ -856,18 +1143,52 @@ fn a_sqlite_session_survives_a_restart() {
 }
 
 #[test]
+fn a_stored_state_this_build_does_not_know_is_an_error() {
+    // Decoding an unknown state as `pending` would hand a row back to the queue on the strength of a
+    // guess. The store refuses instead.
+    let path = temp_path("unknown-state");
+    {
+        let store = SqliteStore::open(&path).expect("opens");
+        let clock = ManualClock::at(T0);
+        let profile = Profile::default_profile();
+        let queue = NullQueue;
+        LeaseEngine::new(&store, &clock, &profile, &queue, "alice")
+            .enqueue(A, "worker/loop@abc123", "", "")
+            .expect("enqueues");
+    }
+    {
+        let connection = rusqlite::Connection::open(&path).expect("opens");
+        connection
+            .execute(
+                "UPDATE sessions SET state = 'teleported' WHERE story_id = ?1",
+                [A],
+            )
+            .expect("writes a state this build does not know");
+    }
+    let store = SqliteStore::open(&path).expect("reopens");
+    let error = store
+        .session_by_story(A)
+        .expect_err("an unknown state is an error");
+    assert!(
+        error.to_string().contains("teleported"),
+        "the error names the state it could not read: {error}"
+    );
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
 fn the_transition_log_is_append_only() {
     // The log is evidence: nothing in the store's surface can change a row it already wrote. This test
     // asserts the property the trait promises, and it stays honest because `LeaseStore` offers no
     // update or delete for a transition at all — the assertion is on behaviour, not on a comment.
     let fixture = Fixture::new();
     let engine = fixture.enqueued(A);
-    engine.claim(A, "sparky", 30).expect("claims");
-    engine.start(A, "").expect("starts");
+    let claimed = engine.claim(A, "sparky", 30).expect("claims");
+    engine.start(A, &claimed.token, "").expect("starts");
     let first = engine.history(A, 100).expect("history");
-    engine.heartbeat(A, 30).expect("heartbeats");
+    engine.heartbeat(A, &claimed.token, 30).expect("heartbeats");
     engine
-        .start(A, "")
+        .start(A, &claimed.token, "")
         .expect_err("start is refused from running");
     let second = engine.history(A, 100).expect("history");
     assert_eq!(second, first, "a refusal writes nothing");
