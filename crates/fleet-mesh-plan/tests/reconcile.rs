@@ -736,3 +736,21 @@ fn the_node_role_is_declared_rather_than_assumed() {
         Some("mesh-node")
     );
 }
+
+/// A `/0` pool spans the address space, and its mask must be built without shifting a u32 by 32.
+///
+/// `u32::MAX << 32` is an overflow: a debug build panics on it and a release build wraps the shift, so
+/// the mask comes out as the exact opposite of a /0 - network and broadcast swap ends and the usable
+/// count is nonsense. A /0 has assignable hosts, so the pool is computed rather than refused.
+#[test]
+fn a_zero_prefix_pool_is_computed_without_shifting_by_thirty_two() {
+    let pool = Subnet::new("0.0.0.0/0", 2).expect("a /0 is a legal pool");
+    assert_eq!(pool.cidr(), "0.0.0.0/0");
+    assert_eq!(
+        pool.usable_hosts(),
+        4_294_967_292,
+        "the whole address space less network, broadcast and the reserved head"
+    );
+    assert!(pool.contains(0), "the pool reaches the first address");
+    assert!(pool.contains(u32::MAX), "the pool reaches the last address");
+}

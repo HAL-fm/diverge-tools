@@ -414,9 +414,11 @@ struct NodeIndex<'nodes> {
 
 /// Index the observed nodes by serial and by fleet identity, refusing an ambiguous key.
 fn index_nodes(nodes: &[Node]) -> Result<NodeIndex<'_>, Refusal> {
+    let mut id_claims: BTreeMap<&str, Vec<&Node>> = BTreeMap::new();
     let mut serial_claims: BTreeMap<&str, Vec<&Node>> = BTreeMap::new();
     let mut identity_claims: BTreeMap<u64, Vec<&Node>> = BTreeMap::new();
     for node in nodes {
+        id_claims.entry(node.id.as_str()).or_default().push(node);
         if let Some(serial) = node.serial.as_deref()
             && !serial.is_empty()
         {
@@ -424,6 +426,20 @@ fn index_nodes(nodes: &[Node]) -> Result<NodeIndex<'_>, Refusal> {
         }
         if let Some(identity) = node.fleet_host_id {
             identity_claims.entry(identity).or_default().push(node);
+        }
+    }
+    // The node's own identity is the first key an index keeps it by, so two observed nodes sharing
+    // one is refused before the serial and fleet-identity keys are considered. Whichever node an
+    // identity-keyed index dropped would be left looking unmanaged, and an unmanaged node can be
+    // planned for deprovision.
+    for (identity, claimants) in &id_claims {
+        if claimants.len() > 1 {
+            let names: Vec<&str> = claimants.iter().map(|node| node.name.as_str()).collect();
+            return Err(Refusal::AmbiguousObservation {
+                key: "node.id",
+                value: (*identity).to_owned(),
+                candidates: sorted_names(&names),
+            });
         }
     }
     for (serial, claimants) in &serial_claims {

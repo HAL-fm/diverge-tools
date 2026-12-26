@@ -77,7 +77,14 @@ impl Subnet {
                 problem: "it has no assignable host address",
             });
         }
-        let mask = u32::MAX << (32 - u32::from(prefix));
+        // A /0 mask is all ones. Shifting a u32 by 32 is an overflow, so the zero prefix is handled
+        // here rather than left to the shift operator: in a release build the shift wraps and the
+        // mask silently becomes the opposite of what it should be.
+        let mask = if prefix == 0 {
+            0
+        } else {
+            u32::MAX << (32 - u32::from(prefix))
+        };
         let network = address & mask;
         let broadcast = network | !mask;
         Ok(Self {
@@ -116,8 +123,12 @@ impl Subnet {
     }
 
     /// The number of assignable addresses, network and broadcast excluded.
+    ///
+    /// The span is computed in `u64` and saturated: a `/0` spans the whole address space, and a
+    /// difference taken in `u32` would wrap at exactly that size.
     fn host_count(&self) -> u64 {
-        u64::from(self.broadcast - self.network) + 1 - 2
+        let span = u64::from(self.broadcast) - u64::from(self.network) + 1;
+        span.saturating_sub(2)
     }
 
     /// Assign one address: the caller's preference when it declares one, otherwise the lowest free.

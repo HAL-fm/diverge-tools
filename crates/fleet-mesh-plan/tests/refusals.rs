@@ -327,3 +327,66 @@ fn a_configuration_built_without_the_constructor_is_still_checked() {
     );
     refuses(&bypassed, "missing_environment_label");
 }
+
+/// Two observed nodes sharing an identity are refused, because one of them would silently vanish.
+///
+/// The observed nodes are indexed by identity, so a second node with the same identity overwrote the
+/// first in that index. The first node then matched no host, fell out as unmanaged, and an unmanaged
+/// node is exactly what a deprovision policy acts on - so a duplicate identity could plan the removal
+/// of a node that is still there.
+#[test]
+fn two_observations_sharing_a_node_identity_are_refused() {
+    let observed = Snapshot::new(
+        Vec::new(),
+        vec![
+            Node::new("node-a", "b.internal"),
+            Node::new("node-a", "a.internal"),
+        ],
+        Vec::new(),
+    );
+    match plan(&config(), &observed) {
+        Err(refusal) => {
+            assert_eq!(refusal.code(), "ambiguous_observation");
+            assert_eq!(
+                refusal,
+                Refusal::AmbiguousObservation {
+                    key: "node.id",
+                    value: "node-a".to_owned(),
+                    candidates: vec!["a.internal".to_owned(), "b.internal".to_owned()],
+                },
+                "the candidates are named in name order, not observation order"
+            );
+        }
+        Ok(diff) => panic!("expected a refusal, got {} changes", diff.summary()),
+    }
+}
+
+#[test]
+fn the_duplicate_node_identity_refusal_does_not_depend_on_observation_order() {
+    let forward = Snapshot::new(
+        Vec::new(),
+        vec![
+            Node::new("node-a", "b.internal"),
+            Node::new("node-a", "a.internal"),
+        ],
+        Vec::new(),
+    );
+    let reversed = Snapshot::new(
+        Vec::new(),
+        vec![
+            Node::new("node-a", "a.internal"),
+            Node::new("node-a", "b.internal"),
+        ],
+        Vec::new(),
+    );
+    let first = plan(&config(), &forward).err();
+    let second = plan(&config(), &reversed).err();
+    assert!(
+        first.is_some(),
+        "a duplicate node identity is refused, not planned"
+    );
+    assert_eq!(
+        first, second,
+        "the same snapshot in the other order refuses identically"
+    );
+}
