@@ -29,6 +29,7 @@ implementation and gets the same behaviour.
 | [`quota-enforcer`](crates/quota-enforcer) | Unit-bound, time-stamped readings enforced against injectable tier caps: fail-closed on stale telemetry, an outage, an unknown tier, a unit that is not the metric's own and a value that is not a finite non-negative number, each with a stable code, and no clock in the crate. |
 | [`event-router`](crates/event-router) | Data-driven translation of an emitter's event types and field names into a consumer's vocabulary: no built-in routes, an injectable source seam, required-field checks, and a coded refusal for every unmapped or incomplete event. |
 | [`state-overlay-reconcile`](crates/state-overlay-reconcile) | A declared base overlaid by a sparse set of in-flight changes: tombstones that hide rather than fall through, a projection pass that confirms or rejects what the base now says, and a TTL sweep that rejects what nobody confirmed — behind a store seam with a real compare-and-swap, and with the clock passed in. |
+| [`auth-context`](crates/auth-context) | A signed context a command carries: canonical bytes over the claims, a signer and verifier seam, capability arithmetic over a role table supplied as data, and a coded refusal for every way a context can fail to hold — tampered, expired, replayed, another audience, an empty subject, an unknown algorithm. |
 
 ## Quick start
 

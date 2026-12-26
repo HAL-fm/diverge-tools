@@ -2,3 +2,7 @@
 **/target
 *.rs.bk
 .DS_Store
+
+# Oracle harnesses are Python; their bytecode is not source.
+__pycache__/
+*.pyc
