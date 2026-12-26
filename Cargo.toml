@@ -37,6 +37,7 @@ members = [
     "crates/bridge-health",
     "crates/claim-projection",
     "crates/claim-lineage",
+    "crates/peering-policy",
 ]
 
 [workspace.package]
