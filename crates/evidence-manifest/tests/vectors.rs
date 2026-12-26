@@ -1,7 +1,7 @@
 //! The port against the reference implementation's own answers.
 //!
-//! `scripts/ref-evidence-manifest.py` computes the canonical bytes with `scripts/ref-canonical.py` — which is
-//! the reference validator's `canonical_bytes`, copied verbatim — the digest with `hashlib.sha256`, and the tag
+//! `scripts/ref-evidence-manifest.py` computes the canonical bytes with `scripts/ref-canonical.py` -- which is
+//! the reference validator's `canonical_bytes`, copied verbatim -- the digest with `hashlib.sha256`, and the tag
 //! with `hmac.new(..., hashlib.sha256)`. None of those three is this crate, which is the point: a vector is a
 //! claim two implementations can disagree about.
 //!

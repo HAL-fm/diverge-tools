@@ -24,7 +24,7 @@ use sha2::{Digest, Sha256};
 
 use crate::{Contract, Error, Manifest};
 
-/// The lowercase hex SHA-256 of some bytes — the form a content address carries.
+/// The lowercase hex SHA-256 of some bytes -- the form a content address carries.
 #[must_use]
 pub fn digest_of(payload: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
@@ -45,7 +45,7 @@ pub fn digest_of(payload: &[u8]) -> String {
 ///
 /// Order: the digest first, then the size. A payload that hashes correctly but is a different length is
 /// impossible, so a size mismatch after a matching digest means the manifest records a size it did not take
-/// from the bytes — a finding about the producer rather than about storage.
+/// from the bytes -- a finding about the producer rather than about storage.
 ///
 /// # Errors
 ///

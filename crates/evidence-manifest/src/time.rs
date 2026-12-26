@@ -1,6 +1,6 @@
 //! RFC 3339 timestamps: checked where they arrive, and normalised only where the rule normalises them.
 //!
-//! A timestamp is one of the two places a signature breaks silently — the other is key order — so this
+//! A timestamp is one of the two places a signature breaks silently -- the other is key order -- so this
 //! module is deliberately strict about the *shape* and deliberately literal about the *spelling*:
 //!
 //! - [`check`] refuses anything that is not an RFC 3339 date-time with a real date and a real time of day.
@@ -16,7 +16,7 @@
 //! The canonical rule normalises a value that the *loader typed as a timestamp* (an unquoted scalar in a
 //! YAML document). It never touches a string, quoted or not. So a manifest whose `created_at` was written
 //! `"2026-09-22T12:00:00+02:00"` keeps its offset in the canonical bytes, and a port that helpfully
-//! rewrote it to `Z` would produce bytes no reference verifier reproduces — a signature that fails over
+//! rewrote it to `Z` would produce bytes no reference verifier reproduces -- a signature that fails over
 //! nothing. [`check`] is therefore what manifest validation uses; [`normalise`] is used only when a loader
 //! hands this crate a value it has already typed as a timestamp.
 //!
@@ -125,7 +125,7 @@ fn parse_offset(text: &str) -> Option<(i64, usize)> {
     Some((sign * (i64::from(hours) * 60 + i64::from(minutes)), used))
 }
 
-/// The whole grammar: a civil time, an optional fraction, and an optional offset — with nothing left over.
+/// The whole grammar: a civil time, an optional fraction, and an optional offset -- with nothing left over.
 fn parse(text: &str) -> Result<Parsed, Error> {
     let bad = || Error::InvalidTimestamp(text.to_owned());
     let mut civil = parse_civil(text).ok_or_else(bad)?;

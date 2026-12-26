@@ -498,6 +498,17 @@ fn a_manifest_with_no_digest_cannot_be_checked_for_its_payload() {
 
 // --- the two checks stay apart -------------------------------------------
 
+// The separation runs both ways: the payload check reads no signature, so a manifest edited after signing
+// still has its payload verified, and the fault is reported as a signature failure rather than as a payload
+// problem.
+#[test]
+fn the_payload_check_does_not_read_the_signature() {
+    let mut tampered = manifest();
+    tampered.notes = Some("edited after signing".to_owned());
+    verify_payload(&tampered, &contract(), PAYLOAD)
+        .expect("the bytes are still the bytes the manifest cites");
+}
+
 // The fault decides the code: a rotted payload is not a bad signature, and a forged manifest is not a payload
 // problem. One code for both would send a reader to the wrong system.
 #[test]

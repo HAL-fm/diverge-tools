@@ -1,8 +1,8 @@
-//! Content-addressed evidence manifests, and the two checks — kept apart — that make one evidence.
+//! Content-addressed evidence manifests, and the two checks -- kept apart -- that make one evidence.
 //!
 //! A manifest asserts what a payload **is**: its digest, media type, size, when it was created, who produced
-//! it, how long it is kept, and where it lives. The payload itself lives somewhere else — object storage, a
-//! blob store, a cold vessel — and only the manifest and its digest belong in version control. That split is
+//! it, how long it is kept, and where it lives. The payload itself lives somewhere else -- object storage, a
+//! blob store, a cold vessel -- and only the manifest and its digest belong in version control. That split is
 //! the design: anyone holding the repository can read the claim, and anyone holding the bytes can check it,
 //! without asking the producer for either.
 //!
@@ -15,7 +15,7 @@
 //!   payload.
 //!
 //! A valid signature says a manifest is attributable. It says nothing about whether the bytes still hash to
-//! the digest the manifest claims, because those bytes are not inside the signed document — the signed
+//! the digest the manifest claims, because those bytes are not inside the signed document -- the signed
 //! document is an assertion *about* bytes that live elsewhere. Folding the two into one answer is how a
 //! system reports "signature invalid" for a rotted payload and sends a reader to look at a key when the
 //! fault is in storage. So they are separate functions with separate codes, and [`verify_evidence`] exists
@@ -25,7 +25,7 @@
 //!
 //! Nothing in this crate names a deployment. Four things a producer supplies:
 //!
-//! - the **schema id** the contract accepts ([`Contract::schema`]) — this crate has no default schema id, so
+//! - the **schema id** the contract accepts ([`Contract::schema`]) -- this crate has no default schema id, so
 //!   a document written for one contract is not silently accepted by another;
 //! - the **content-address rule** ([`AddressRule`]): the scheme and digest algorithm an artifact id carries;
 //! - the **participant rule** ([`ParticipantRule`]): the namespace and the kinds a producer id may use;
@@ -35,7 +35,7 @@
 //!
 //! Every refusal is a variant of [`Error`] with a stable [`Error::code`]:
 //!
-//! - a **tampered manifest** — the tag does not cover the canonical bytes ([`Error::BadSignature`]);
+//! - a **tampered manifest** -- the tag does not cover the canonical bytes ([`Error::BadSignature`]);
 //! - a **payload that does not match its digest**, and a payload whose length is not the recorded size
 //!   ([`Error::PayloadDigestMismatch`], [`Error::PayloadSizeMismatch`]);
 //! - an **unknown retention class** ([`Error::UnknownRetention`]), a classed manifest with no window
@@ -50,8 +50,8 @@
 //! The reference's verification is a *recipe a human follows*: `sha256sum <payload>`, compare it with the
 //! artifact id by eye, then POST the canonical bytes and the signature to a transit endpoint and read
 //! `{"valid": true}`. Nothing in the reference turns "is this evidence" into a function with an answer, so
-//! nothing can be graded on it, and the payload half — which the reference's own lifecycle document calls
-//! "a separate check, and the more interesting one" — is the half a reader is most likely to skip.
+//! nothing can be graded on it, and the payload half -- which the reference's own lifecycle document calls
+//! "a separate check, and the more interesting one" -- is the half a reader is most likely to skip.
 //!
 //! The reference's contract also declares `"format": "date-time"` on `created_at` and on every replica's
 //! `verified_at` while its validator does not enforce `format`, so a manifest that says `"created_at":
@@ -379,7 +379,7 @@ impl Replica {
 ///
 /// The signature travels in `signed_manifest` and says what it covers in `signed_what`, because a signature
 /// whose scope a reader must guess is decoration. Both are excluded from the canonical bytes the signature
-/// covers — a signature cannot be inside what it signs — so a manifest is readable whether the signature was
+/// covers -- a signature cannot be inside what it signs -- so a manifest is readable whether the signature was
 /// embedded here or published beside it as a [`sign::SignatureBlock`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Storage {
@@ -720,7 +720,7 @@ impl Manifest {
     ///
     /// The order of the checks is the order a reader would ask the questions: is there a producer, is there a
     /// digest, does the rest of the document hold together, and is the retention still registered. A
-    /// signature is *not* checked here — that is [`sign::verify`]'s job, and the two are separate on purpose.
+    /// signature is *not* checked here -- that is [`sign::verify`]'s job, and the two are separate on purpose.
     ///
     /// # Errors
     ///
@@ -856,8 +856,8 @@ impl Manifest {
 
     /// Read a manifest.
     ///
-    /// Structural only: this decides whether the document is shaped like a manifest. Whether it *is* one —
-    /// the schema id, the producer's shape, the retention class still being registered — is
+    /// Structural only: this decides whether the document is shaped like a manifest. Whether it *is* one --
+    /// the schema id, the producer's shape, the retention class still being registered -- is
     /// [`Manifest::validate`]'s question, and needs a [`Contract`].
     ///
     /// An unrecognised key is refused rather than dropped. It would sit inside the signed bytes, and a
@@ -1016,8 +1016,8 @@ fn size_value(size_bytes: u64) -> Value {
 /// The payload check, the signature check, and the one helper that runs both in order.
 ///
 /// [`verify_evidence`] does not merge the two answers: it runs [`sign::verify`] first and [`payload::verify`]
-/// second, and whichever refuses names itself. A caller that needs to act on the difference — retry the
-/// fetch, or escalate to the signer — calls them separately.
+/// second, and whichever refuses names itself. A caller that needs to act on the difference -- retry the
+/// fetch, or escalate to the signer -- calls them separately.
 ///
 /// # Errors
 ///

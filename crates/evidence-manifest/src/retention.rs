@@ -2,7 +2,7 @@
 //!
 //! The registry says it plainly and this crate takes it at its word: *"one vocabulary, one authority"*. The
 //! class names, the reason each one names, and the default window each supplies live in a document owned
-//! outside this crate — a contract a consumer vendors and validates against. A crate that carried the names
+//! outside this crate -- a contract a consumer vendors and validates against. A crate that carried the names
 //! would be a second authority, and the second authority is the one that drifts.
 //!
 //! So the table is **data** ([`RetentionTable::from_value`] loads a registry document, and
@@ -10,7 +10,7 @@
 //! preserving:
 //!
 //! - A name is either a **registered class** or the **marker** that means "no class assigned". A third
-//!   answer is refused ([`Error::UnknownRetention`]) — an unregistered class is invalid even when it is
+//!   answer is refused ([`Error::UnknownRetention`]) -- an unregistered class is invalid even when it is
 //!   well formed, exactly as an unregistered identifier prefix is.
 //! - The marker is *not a class*. It is a holding area: retained, flagged, countable, and drained by
 //!   assigning a class. Reading it as a synonym for the indefinite class is how an unclassified
@@ -178,7 +178,7 @@ impl RetentionTable {
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownRetention`] for anything else — including the marker's name when the table registers
+    /// [`Error::UnknownRetention`] for anything else -- including the marker's name when the table registers
     /// no marker, because a table with no holding area cannot classify by omission either.
     pub fn resolve(&self, name: &str) -> Result<Assignment<'_>, Error> {
         if let Some(class) = self.classes.get(name) {
@@ -192,7 +192,7 @@ impl RetentionTable {
 
     /// Load a registry document.
     ///
-    /// The registry is a living document with prose in it — notes, invariants, decision records — so keys
+    /// The registry is a living document with prose in it -- notes, invariants, decision records -- so keys
     /// this crate does not act on are ignored here. That is the opposite of [`crate::Manifest::from_value`],
     /// which refuses an unrecognised key, and for a stated reason: a manifest sits inside bytes a signature
     /// covers, so dropping a field on the way through makes it unverifiable; a registry is read for what it
@@ -339,7 +339,7 @@ impl RetentionTable {
 /// The retention a manifest records: a name, whether it is a class, and the concrete window.
 ///
 /// The name and the window are both recorded. The class supplies the default and the instance carries the
-/// result, even when the two are equal — a reader must never have to know which registry version the
+/// result, even when the two are equal -- a reader must never have to know which registry version the
 /// producer was reading.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Retention {
@@ -374,7 +374,7 @@ impl Retention {
 
     /// Assign a registered class and record a window that departs from the class default.
     ///
-    /// A deviation is legitimate — the class supplies a default, the instance records the decision — but it
+    /// A deviation is legitimate -- the class supplies a default, the instance records the decision -- but it
     /// is recorded, never inferred, and it must be stated.
     ///
     /// # Errors

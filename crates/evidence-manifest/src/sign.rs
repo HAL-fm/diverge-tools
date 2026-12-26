@@ -2,7 +2,7 @@
 //!
 //! The signature block is published **beside** the manifest, never inside the bytes it covers: a signature
 //! inside what it signs is a contradiction. The block declares what it covers (`signed_what`), so a verifier
-//! reconstructs the same bytes instead of guessing at them — a signature whose scope a reader must guess is
+//! reconstructs the same bytes instead of guessing at them -- a signature whose scope a reader must guess is
 //! decoration.
 //!
 //! Two seams, and no implementation that reaches outside the process: [`Signer`] and [`Verifier`] are declared
@@ -362,7 +362,7 @@ pub fn sign(
 ///
 /// The manifest is validated before the signature is checked, because a malformed manifest should be refused
 /// for what it is rather than reported as a signature failure that sends a reader looking at a key. The
-/// payload is not read here at all — [`crate::payload::verify`] is the other half.
+/// payload is not read here at all -- [`crate::payload::verify`] is the other half.
 ///
 /// # Errors
 ///
@@ -391,8 +391,8 @@ pub fn verify(
 
 /// Verify the signature the manifest document itself publishes, in `storage.signed_manifest`.
 ///
-/// This is the shape the reference actually ships — the tag inside the document, its scope in
-/// `storage.signed_what` — and it is safe for the reason the canonical rule exists: the signature field is
+/// This is the shape the reference actually ships -- the tag inside the document, its scope in
+/// `storage.signed_what` -- and it is safe for the reason the canonical rule exists: the signature field is
 /// excluded from the canonical bytes, so a document that carries its own tag reproduces the bytes that tag
 /// covers.
 ///
