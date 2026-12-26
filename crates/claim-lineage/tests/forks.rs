@@ -188,3 +188,76 @@ fn a_fork_on_one_subject_says_nothing_about_another() {
         Resolution::Current(_)
     ));
 }
+
+/// The rendered report names every current claim when two of them share a predecessor.
+#[test]
+fn a_sibling_fork_names_every_current_claim_in_the_display() {
+    let claims = Claims::new(MemoryStore::new());
+    claims.record(claim("c1", "s-1", "first")).expect("held");
+    claims
+        .record(successor("c1", "c2", "s-1", "second"))
+        .expect("held");
+    claims
+        .record(successor("c1", "c3", "s-1", "third"))
+        .expect("held");
+
+    let rendered = claims.report("s-1").expect("a report").to_string();
+    assert!(rendered.contains("c2"), "{rendered}");
+    assert!(rendered.contains("c3"), "{rendered}");
+}
+
+/// Two chains that share no predecessor still leave two claims current, and both are named.
+///
+/// This is the case a fork list cannot cover: the current claims name different predecessors, so there
+/// is no fork to list them in, and a report that printed only the first current claim named one of the
+/// two while reading as though the subject had a single current claim.
+#[test]
+fn two_independent_chains_name_every_current_claim_in_the_display() {
+    let claims = Claims::new(MemoryStore::new());
+    claims.record(claim("c1", "s-1", "first")).expect("held");
+    claims
+        .record(successor("c1", "c2", "s-1", "second"))
+        .expect("held");
+    claims.record(claim("c3", "s-1", "third")).expect("held");
+    claims
+        .record(successor("c3", "c4", "s-1", "fourth"))
+        .expect("held");
+
+    let report = claims.report("s-1").expect("a report");
+    assert_eq!(ids(report.current()), ["c2", "c4"]);
+    assert!(
+        !report.is_forked(),
+        "two chains with different predecessors are not a sibling fork"
+    );
+    let rendered = report.to_string();
+    assert!(rendered.contains("c2"), "{rendered}");
+    assert!(rendered.contains("c4"), "{rendered}");
+}
+
+/// A fork and an unrelated current claim are both named, not one at the expense of the other.
+#[test]
+fn a_fork_and_an_independent_claim_are_both_named_in_the_display() {
+    let claims = Claims::new(MemoryStore::new());
+    claims.record(claim("c1", "s-1", "first")).expect("held");
+    claims
+        .record(successor("c1", "c2", "s-1", "second"))
+        .expect("held");
+    claims
+        .record(successor("c1", "c3", "s-1", "third"))
+        .expect("held");
+    claims.record(claim("c4", "s-1", "fourth")).expect("held");
+    claims
+        .record(successor("c4", "c5", "s-1", "fifth"))
+        .expect("held");
+
+    let report = claims.report("s-1").expect("a report");
+    assert_eq!(ids(report.current()), ["c2", "c3", "c5"]);
+    assert!(report.is_forked());
+    let rendered = report.to_string();
+    for id in ["c2", "c3", "c5"] {
+        assert!(
+            rendered.contains(id),
+            "{id} is current and missing from {rendered}"
+        );
+    }
+}

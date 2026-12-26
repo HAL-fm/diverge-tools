@@ -214,19 +214,31 @@ impl ForkReport {
 impl fmt::Display for ForkReport {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "subject {}: ", self.subject)?;
-        let Some(only) = self.current.first() else {
-            return f.write_str("no current claim, every claim is superseded or revoked");
-        };
-        if self.forks.is_empty() {
-            return write!(f, "{only} is the current claim");
-        }
-        for (index, fork) in self.forks.iter().enumerate() {
-            if index > 0 {
-                f.write_str("; ")?;
+        match self.current.len() {
+            0 => f.write_str("no current claim, every claim is superseded or revoked"),
+            // One current claim and no fork is one answer.
+            1 if self.forks.is_empty() => match self.current.first() {
+                Some(only) => write!(f, "{only} is the current claim"),
+                None => f.write_str("no current claim"),
+            },
+            // Two or more current claims are all named. A sibling fork and two independent chains
+            // both leave several claims speaking at once, and printing only the first reported a
+            // resolution the lineage had explicitly refused to make - it was reachable whenever the
+            // current claims shared no predecessor, because then there is no fork to name them in.
+            _ => {
+                write!(f, "{} current claims: ", self.current.len())?;
+                for (index, claim) in self.current.iter().enumerate() {
+                    if index > 0 {
+                        f.write_str(", ")?;
+                    }
+                    f.write_str(claim)?;
+                }
+                for fork in &self.forks {
+                    write!(f, "; {fork}")?;
+                }
+                Ok(())
             }
-            write!(f, "{fork}")?;
         }
-        Ok(())
     }
 }
 
