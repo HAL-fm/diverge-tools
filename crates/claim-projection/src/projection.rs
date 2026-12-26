@@ -393,19 +393,40 @@ impl Projector {
             // answer is. Precedence ranks sources, not a source against itself, so this is the one
             // tie it cannot break and the merge refuses rather than taking the one that arrived
             // first.
+            //
+            // Every self-conflicting source is collected and the lowest-ranked is named, a rank tie
+            // going to the lexicographically smaller identifier. Returning on the first conflicting
+            // pair the loop reached made the refusal depend on arrival order: two runs over the same
+            // claims could name different sources for the same fault.
+            let mut conflicting: Vec<(usize, &str)> = Vec::new();
             for (index, first) in candidates.iter().enumerate() {
                 for second in &candidates[index + 1..] {
-                    if first.source() == second.source() && first.value() != second.value() {
-                        return Err(Refusal::ConflictingValues {
-                            qualifier: qualifier.clone(),
-                            source: first.source().as_str().to_owned(),
-                        });
+                    if first.source() != second.source() || first.value() == second.value() {
+                        continue;
+                    }
+                    let source = first.source().as_str();
+                    if !conflicting.iter().any(|(_, seen)| *seen == source) {
+                        conflicting.push((first.rank(), source));
                     }
                 }
             }
-            // Ranks are distinct per source, so the smallest rank is the winner and a second
-            // candidate can share it only by coming from the same source at the same value.
-            if let Some(winner) = candidates.iter().min_by_key(|candidate| candidate.rank()) {
+            if let Some((_, source)) = conflicting
+                .iter()
+                .min_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.cmp(right.1)))
+            {
+                return Err(Refusal::ConflictingValues {
+                    qualifier: qualifier.clone(),
+                    source: (*source).to_owned(),
+                });
+            }
+            // Ranks are distinct per source, so the smallest rank is the winner. Two candidates can
+            // share a rank only by coming from one source at one value, so what remains is which
+            // basis to report - and that is a fixed order over the bases rather than whichever
+            // candidate the iteration happened to reach first.
+            if let Some(winner) = candidates
+                .iter()
+                .min_by_key(|candidate| (candidate.rank(), basis_order(candidate.basis)))
+            {
                 attributes.push(ProjectedAttribute::from_admitted(winner.clone()));
             }
         }
@@ -414,5 +435,19 @@ impl Projector {
             attributes,
             stripped,
         })
+    }
+}
+
+/// A fixed order over the bases, so a merge choosing between two otherwise equal candidates chooses
+/// the same one whatever order they arrived in.
+///
+/// `Asserted` sorts before `Backed`. Both describe the same value, so the only question is which claim
+/// the projection reports having made, and an asserted value is the source's own statement about the
+/// attribute - it holds whether or not the attestation was consulted or succeeded. Preferring it keeps
+/// the reported basis the one that does not depend on verification having run.
+fn basis_order(basis: Basis) -> u8 {
+    match basis {
+        Basis::Asserted => 0,
+        Basis::Backed => 1,
     }
 }
