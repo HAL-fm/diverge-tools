@@ -1,0 +1,11 @@
+[package]
+name = "event-dedupe"
+version = "0.1.0"
+description = "A bounded redelivery ledger for verified events: the first claim on an identifier wins and later claims are told so, with a documented first-in-first-out eviction rule and a stated window"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
