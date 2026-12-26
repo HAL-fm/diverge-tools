@@ -495,6 +495,25 @@ fn a_negated_verdict_is_not_a_verdict() {
 }
 
 #[test]
+fn a_typographic_apostrophe_negates_as_well() {
+    // Models emit U+2019 as often as the ASCII apostrophe. The pattern spells both, and the source writes the
+    // typographic one as an escape so the two are not indistinguishable on the page.
+    let apostrophe = '\u{2019}';
+    for template in [
+        "I can{a}t approve this change",
+        "don{a}t approve this",
+        "won{a}t approve it",
+        "shouldn{a}t approve this",
+    ] {
+        let text = template.replace("{a}", &apostrophe.to_string());
+        match parse_verdict(&text) {
+            VerdictOutcome::Skip(SkipReason::Negated) => {}
+            other => panic!("'{text}' produced {other:?}"),
+        }
+    }
+}
+
+#[test]
 fn a_negation_in_another_clause_does_not_reach_the_verdict() {
     // "not only is this correct" is an affirmation, and a window that crossed the comma would skip it.
     match parse_verdict("not only is this correct, approve — it matches the story") {

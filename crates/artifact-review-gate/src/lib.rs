@@ -738,7 +738,10 @@ static VERDICT_WORDS: LazyLock<Regex> = LazyLock::new(|| {
 /// approve" produced an approval whose reason was "this".
 static NEGATION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?i)\b(not|cannot|can't|can’t|don't|don’t|won't|won’t|never|shouldn't|shouldn’t|unable\s+to|no)\b",
+        // The typographic apostrophe is written as an escape, not as itself: in source it is
+        // indistinguishable from the ASCII one at a glance, which is exactly the ambiguity a pattern that
+        // decides *whether a merge happens* cannot afford.
+        r"(?i)\b(not|cannot|can't|can\u{2019}t|don't|don\u{2019}t|won't|won\u{2019}t|never|shouldn't|shouldn\u{2019}t|unable\s+to|no)\b",
     )
     .expect("the negation pattern compiles")
 });
