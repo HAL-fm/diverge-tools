@@ -38,6 +38,7 @@ members = [
     "crates/claim-projection",
     "crates/claim-lineage",
     "crates/subnet-ipam",
+    "crates/peering-policy",
 ]
 
 [workspace.package]
