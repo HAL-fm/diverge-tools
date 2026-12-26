@@ -1,0 +1,11 @@
+[package]
+name = "claim-lineage"
+version = "0.1.0"
+description = "Claims that supersede one another over one subject, behind a store seam: an append-only record whose predecessor link must resolve, supersession and revocation kept as two separate facts, and a fork reported rather than resolved"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
