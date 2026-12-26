@@ -12,6 +12,7 @@ members = [
     "crates/artifact-review-gate",
     "crates/cloudevent-sign",
     "crates/quota-enforcer",
+    "crates/event-router",
 ]
 
 [workspace.package]
