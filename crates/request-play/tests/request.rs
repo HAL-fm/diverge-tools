@@ -239,7 +239,7 @@ fn evidence_that_is_a_claim_rather_than_a_citation_is_refused() {
 #[test]
 fn an_expired_request_is_refused_when_it_is_judged() {
     let request = Request::build(draft(), BUILT_AT).expect("the draft is bounded");
-    let answer = Answer::verdict("yes").citing(vec![citation("e-2", 2)]);
+    let answer = Answer::verdict(&request, "yes").citing(vec![citation("e-2", 2)]);
     assert!(request.admits(EXPIRY.plus_secs(-1)).is_ok());
     assert_eq!(refusal_code(request.admits(EXPIRY)), "expired");
     assert_eq!(
@@ -255,7 +255,7 @@ fn expiry_is_decided_by_the_instant_supplied_not_by_a_clock() {
     // One request, judged at three instants: nothing else changes, so the answer is a function of the
     // instant the caller passes and never of the time the test happened to run.
     let request = Request::build(draft(), BUILT_AT).expect("the draft is bounded");
-    let answer = Answer::verdict("yes").citing(vec![citation("e-2", 2)]);
+    let answer = Answer::verdict(&request, "yes").citing(vec![citation("e-2", 2)]);
     assert!(request.judge_answer(&answer, BUILT_AT).is_ok());
     assert!(request.judge_answer(&answer, EXPIRY.plus_secs(-1)).is_ok());
     assert_eq!(
@@ -267,7 +267,7 @@ fn expiry_is_decided_by_the_instant_supplied_not_by_a_clock() {
 #[test]
 fn an_answer_of_the_wrong_shape_is_refused() {
     let request = Request::build(draft(), BUILT_AT).expect("the draft is bounded");
-    let prose = Answer::prose("yes, but").citing(vec![citation("e-2", 2)]);
+    let prose = Answer::prose(&request, "yes, but").citing(vec![citation("e-2", 2)]);
     match request.judge_answer(&prose, BUILT_AT) {
         Err(refusal) => {
             assert_eq!(refusal.code(), "answer_shape_mismatch");
@@ -289,7 +289,7 @@ fn an_answer_shorter_than_the_requirement_is_refused() {
         AnswerRequirement::new(AnswerShape::Verdict, 4, false).expect("test requirement"),
     );
     let request = Request::build(draft, BUILT_AT).expect("the draft is bounded");
-    let terse = Answer::verdict("ok");
+    let terse = Answer::verdict(&request, "ok");
     match request.judge_answer(&terse, BUILT_AT) {
         Err(refusal) => {
             assert_eq!(refusal.code(), "answer_too_short");
@@ -309,7 +309,7 @@ fn an_answer_shorter_than_the_requirement_is_refused() {
 fn an_answer_that_cites_nothing_is_refused_when_the_request_demands_evidence() {
     let request = Request::build(draft(), BUILT_AT).expect("the draft is bounded");
     assert_eq!(
-        refusal_code(request.judge_answer(&Answer::verdict("yes"), BUILT_AT)),
+        refusal_code(request.judge_answer(&Answer::verdict(&request, "yes"), BUILT_AT)),
         "evidence_required"
     );
 }
@@ -317,7 +317,7 @@ fn an_answer_that_cites_nothing_is_refused_when_the_request_demands_evidence() {
 #[test]
 fn an_accepted_answer_carries_the_verdict_and_the_instant() {
     let request = Request::build(draft(), BUILT_AT).expect("the draft is bounded");
-    let answer = Answer::verdict("yes").citing(vec![citation("e-2", 2)]);
+    let answer = Answer::verdict(&request, "yes").citing(vec![citation("e-2", 2)]);
     let accepted = request
         .judge_answer(&answer, BUILT_AT.plus_secs(30))
         .expect("the answer is in time, the right shape, and cites evidence");
@@ -331,7 +331,7 @@ fn an_accepted_answer_carries_the_verdict_and_the_instant() {
 fn a_score_answer_carries_its_score_through_to_the_acceptance() {
     let draft = draft().with_answer(AnswerRequirement::score(true).expect("test requirement"));
     let request = Request::build(draft, BUILT_AT).expect("the draft is bounded");
-    let answer = Answer::scored(7.5, "seven and a half").citing(vec![citation("e-2", 2)]);
+    let answer = Answer::scored(&request, 7.5, "seven and a half").citing(vec![citation("e-2", 2)]);
     let accepted = request
         .judge_answer(&answer, BUILT_AT)
         .expect("7.5 is inside 0..=10");
@@ -343,7 +343,7 @@ fn a_score_answer_carries_its_score_through_to_the_acceptance() {
 fn a_score_below_the_declared_range_is_refused_rather_than_clamped() {
     let draft = draft().with_answer(AnswerRequirement::score(true).expect("test requirement"));
     let request = Request::build(draft, BUILT_AT).expect("the draft is bounded");
-    let answer = Answer::scored(-0.5, "below").citing(vec![citation("e-2", 2)]);
+    let answer = Answer::scored(&request, -0.5, "below").citing(vec![citation("e-2", 2)]);
     match request.judge_answer(&answer, BUILT_AT) {
         Err(refusal) => {
             assert_eq!(refusal.code(), "score_out_of_range");
@@ -365,7 +365,7 @@ fn a_score_below_the_declared_range_is_refused_rather_than_clamped() {
 fn a_score_above_the_declared_range_is_refused_rather_than_clamped() {
     let draft = draft().with_answer(AnswerRequirement::score(true).expect("test requirement"));
     let request = Request::build(draft, BUILT_AT).expect("the draft is bounded");
-    let answer = Answer::scored(10.25, "above").citing(vec![citation("e-2", 2)]);
+    let answer = Answer::scored(&request, 10.25, "above").citing(vec![citation("e-2", 2)]);
     assert_eq!(
         refusal_code(request.judge_answer(&answer, BUILT_AT)),
         "score_out_of_range"
@@ -377,7 +377,7 @@ fn a_score_that_is_not_a_finite_number_is_refused() {
     let draft = draft().with_answer(AnswerRequirement::score(true).expect("test requirement"));
     let request = Request::build(draft, BUILT_AT).expect("the draft is bounded");
     for score in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-        let answer = Answer::scored(score, "x").citing(vec![citation("e-2", 2)]);
+        let answer = Answer::scored(&request, score, "x").citing(vec![citation("e-2", 2)]);
         assert_eq!(
             refusal_code(request.judge_answer(&answer, BUILT_AT)),
             "score_not_finite"
@@ -389,7 +389,7 @@ fn a_score_that_is_not_a_finite_number_is_refused() {
 fn a_score_answer_without_a_score_is_refused() {
     let draft = draft().with_answer(AnswerRequirement::score(true).expect("test requirement"));
     let request = Request::build(draft, BUILT_AT).expect("the draft is bounded");
-    let answer = Answer::new(AnswerShape::Score, "ten").citing(vec![citation("e-2", 2)]);
+    let answer = Answer::new(&request, AnswerShape::Score, "ten").citing(vec![citation("e-2", 2)]);
     assert_eq!(
         refusal_code(request.judge_answer(&answer, BUILT_AT)),
         "missing_score"
@@ -399,7 +399,7 @@ fn a_score_answer_without_a_score_is_refused() {
 #[test]
 fn a_verdict_carrying_a_score_is_refused() {
     let request = Request::build(draft(), BUILT_AT).expect("the draft is bounded");
-    let answer = Answer::verdict("yes")
+    let answer = Answer::verdict(&request, "yes")
         .with_score(9.0)
         .citing(vec![citation("e-2", 2)]);
     assert_eq!(
@@ -619,7 +619,7 @@ fn every_request_refusal_code_is_a_stable_string() {
     let request = Request::build(draft(), BUILT_AT).expect("the draft is bounded");
     codes.push(refusal_code(request.admits(EXPIRY)));
     codes.push(refusal_code(request.judge_answer(
-        &Answer::prose("no").citing(vec![citation("e-2", 2)]),
+        &Answer::prose(&request, "no").citing(vec![citation("e-2", 2)]),
         BUILT_AT,
     )));
     assert_eq!(
@@ -637,4 +637,101 @@ fn every_request_refusal_code_is_a_stable_string() {
         assert!(!code.is_empty());
         assert!(code.chars().all(|c| c.is_ascii_lowercase() || c == '_'));
     }
+}
+
+/// A request that demands no evidence, so the citation checks cannot be explained by the demand.
+fn lenient() -> Request {
+    Request::build(
+        draft().with_answer(AnswerRequirement::verdict(1, false).expect("a requirement")),
+        BUILT_AT,
+    )
+    .expect("the draft is bounded")
+}
+
+/// A cited digest is checked whether or not the request demands evidence.
+///
+/// A request that demands evidence checks that something was cited. That is a different question from
+/// whether what was cited is a content address, and a reply citing nonsense passes the first and fails
+/// the second - so the second is asked in both cases.
+#[test]
+fn a_malformed_citation_is_refused_even_when_evidence_is_not_required() {
+    let request = lenient();
+    let answer = Answer::verdict(&request, "yes").citing(vec![Evidence::new(
+        id("evidence", "e-1"),
+        "not-a-content-address",
+    )]);
+    assert_eq!(
+        refusal_code(request.judge_answer(&answer, BUILT_AT)),
+        "malformed_evidence"
+    );
+}
+
+/// One digest cited twice is one piece of support counted twice.
+#[test]
+fn a_duplicate_citation_is_refused_even_when_evidence_is_not_required() {
+    let request = lenient();
+    let once = citation("e-1", 1);
+    let answer = Answer::verdict(&request, "yes").citing(vec![once.clone(), once]);
+    assert_eq!(
+        refusal_code(request.judge_answer(&answer, BUILT_AT)),
+        "duplicate_evidence"
+    );
+}
+
+/// The same two checks apply to a bid, which is judged by its own path.
+#[test]
+fn a_malformed_citation_on_a_bid_is_refused() {
+    let request = lenient();
+    let bid = Bid::new(request.respondent().clone(), 5.0).citing(vec![Evidence::new(
+        id("evidence", "e-1"),
+        "not-a-content-address",
+    )]);
+    assert_eq!(
+        refusal_code(request.judge_bid(&bid, BUILT_AT)),
+        "malformed_evidence"
+    );
+}
+
+#[test]
+fn a_duplicate_citation_on_a_bid_is_refused() {
+    let request = lenient();
+    let once = citation("e-1", 1);
+    let bid = Bid::new(request.respondent().clone(), 5.0).citing(vec![once.clone(), once]);
+    assert_eq!(
+        refusal_code(request.judge_bid(&bid, BUILT_AT)),
+        "duplicate_evidence"
+    );
+}
+
+/// An answer names the request it answers, so it cannot be judged by another one.
+///
+/// Without the binding, any request whose shape and range the answer happened to satisfy would accept
+/// it, and the same answer could be replayed against every similar request in the story loop.
+#[test]
+fn an_answer_for_another_request_is_refused() {
+    let first = Request::build(draft(), BUILT_AT).expect("the draft is bounded");
+    let second = Request::build(draft().with_id(id("request", "r-2")), BUILT_AT)
+        .expect("the second draft is bounded");
+    let answer = Answer::verdict(&first, "yes").citing(vec![citation("e-2", 2)]);
+
+    assert_eq!(
+        refusal_code(second.judge_answer(&answer, BUILT_AT)),
+        "answer_for_other_request"
+    );
+    // The same answer is still accepted by the request it actually names, so the check discriminates
+    // between the two requests rather than refusing everything.
+    assert!(first.judge_answer(&answer, BUILT_AT).is_ok());
+}
+
+/// An answer names its author, so a reply from a party the request did not address is refused.
+#[test]
+fn an_answer_from_a_party_the_request_did_not_address_is_refused() {
+    let request = Request::build(draft(), BUILT_AT).expect("the draft is bounded");
+    let answer = Answer::verdict(&request, "yes")
+        .authored_by(id("participant", "someone-else"))
+        .citing(vec![citation("e-2", 2)]);
+    assert_eq!(
+        refusal_code(request.judge_answer(&answer, BUILT_AT)),
+        "answer_not_from_respondent"
+    );
 }

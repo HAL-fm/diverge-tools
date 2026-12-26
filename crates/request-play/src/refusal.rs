@@ -146,6 +146,39 @@ pub enum Refusal {
         /// The party that bid.
         found: String,
     },
+    /// The answer names a different request from the one judging it.
+    ///
+    /// An answer that does not name its request can be judged by any request whose shape and range it
+    /// happens to satisfy, so the same answer would be accepted wherever it was replayed.
+    AnswerForOtherRequest {
+        /// The request the answer names.
+        found: String,
+        /// The request doing the judging.
+        expected: String,
+    },
+    /// The answer names an author other than the request's respondent.
+    AnswerNotFromRespondent {
+        /// The respondent the request addressed.
+        expected: String,
+        /// The party the answer names as its author.
+        found: String,
+    },
+    /// A cited digest is not a content address.
+    MalformedEvidence {
+        /// Which part cited it: `"answer"` or `"bid"`.
+        part: &'static str,
+        /// The digest as it was cited.
+        digest: String,
+        /// What is wrong with it.
+        problem: &'static str,
+    },
+    /// One digest is cited twice in the same submission.
+    DuplicateEvidence {
+        /// Which part cited it: `"answer"` or `"bid"`.
+        part: &'static str,
+        /// The digest cited more than once.
+        digest: String,
+    },
 }
 
 impl Refusal {
@@ -162,6 +195,10 @@ impl Refusal {
             Self::ScoreNotFinite { .. } => "score_not_finite",
             Self::ScoreOutOfRange { .. } => "score_out_of_range",
             Self::BidNotFromRespondent { .. } => "bid_not_from_respondent",
+            Self::AnswerForOtherRequest { .. } => "answer_for_other_request",
+            Self::AnswerNotFromRespondent { .. } => "answer_not_from_respondent",
+            Self::MalformedEvidence { .. } => "malformed_evidence",
+            Self::DuplicateEvidence { .. } => "duplicate_evidence",
         }
     }
 }
@@ -207,6 +244,23 @@ impl fmt::Display for Refusal {
             Self::BidNotFromRespondent { expected, found } => write!(
                 f,
                 "the request addressed {expected:?} and the bid came from {found:?}"
+            ),
+            Self::AnswerForOtherRequest { found, expected } => write!(
+                f,
+                "the answer names the request {found:?} and it was judged by {expected:?}"
+            ),
+            Self::AnswerNotFromRespondent { expected, found } => write!(
+                f,
+                "the request addressed {expected:?} and the answer names {found:?} as its author"
+            ),
+            Self::MalformedEvidence {
+                part,
+                digest,
+                problem,
+            } => write!(f, "the {part} cites {digest:?}, and {problem}"),
+            Self::DuplicateEvidence { part, digest } => write!(
+                f,
+                "the {part} cites {digest:?} more than once, so its support is counted twice"
             ),
         }
     }

@@ -125,8 +125,15 @@ impl AnswerRequirement {
 /// The fields are private and set by the constructors, so an answer always carries the shape it
 /// declares. Whether that shape and the payload agree -- a score answer with no score, or a verdict
 /// carrying one -- is the request's to judge, because the requirement lives on the request.
+///
+/// An answer also names the request it answers and the party that authored it. Both are bound from the
+/// request at construction rather than left implicit: an answer that named nothing could be judged by
+/// any request whose shape and range it happened to satisfy, so the same answer would be accepted
+/// wherever it was replayed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Answer {
+    request: crate::RoleId,
+    respondent: crate::RoleId,
     shape: AnswerShape,
     text: String,
     score: Option<f64>,
@@ -134,19 +141,43 @@ pub struct Answer {
 }
 
 impl Answer {
-    /// An answer declaring `shape` and carrying `text`, with no score.
+    /// An answer to `request`, declaring `shape` and carrying `text`, with no score.
     ///
     /// The shape and the payload are separate here because an answer arrives as data: a deployment
     /// reads a shape and an optional score out of a message, and it is exactly that pair that
     /// [`Request::judge_answer`](crate::Request::judge_answer) refuses when they disagree.
     #[must_use]
-    pub fn new(shape: AnswerShape, text: impl Into<String>) -> Self {
+    pub fn new(request: &crate::Request, shape: AnswerShape, text: impl Into<String>) -> Self {
         Self {
+            request: request.id().clone(),
+            respondent: request.respondent().clone(),
             shape,
             text: text.into(),
             score: None,
             evidence: Vec::new(),
         }
+    }
+
+    /// The same answer, naming `respondent` as its author instead of the request's respondent.
+    ///
+    /// An answer is supposed to come from the party the request addressed. Keeping a way to say
+    /// otherwise is what makes that check testable, and it is the shape a misdirected reply arrives in.
+    #[must_use]
+    pub fn authored_by(mut self, respondent: crate::RoleId) -> Self {
+        self.respondent = respondent;
+        self
+    }
+
+    /// The request this answer names.
+    #[must_use]
+    pub fn request(&self) -> &crate::RoleId {
+        &self.request
+    }
+
+    /// The party this answer names as its author.
+    #[must_use]
+    pub fn respondent(&self) -> &crate::RoleId {
+        &self.respondent
     }
 
     /// The same answer, carrying `score`.
@@ -156,22 +187,22 @@ impl Answer {
         self
     }
 
-    /// A prose answer.
+    /// A prose answer to `request`.
     #[must_use]
-    pub fn prose(text: impl Into<String>) -> Self {
-        Self::new(AnswerShape::Text, text)
+    pub fn prose(request: &crate::Request, text: impl Into<String>) -> Self {
+        Self::new(request, AnswerShape::Text, text)
     }
 
-    /// A verdict answer.
+    /// A verdict answer to `request`.
     #[must_use]
-    pub fn verdict(text: impl Into<String>) -> Self {
-        Self::new(AnswerShape::Verdict, text)
+    pub fn verdict(request: &crate::Request, text: impl Into<String>) -> Self {
+        Self::new(request, AnswerShape::Verdict, text)
     }
 
-    /// A score answer, carrying the score it declares.
+    /// A score answer to `request`, carrying the score it declares.
     #[must_use]
-    pub fn scored(score: f64, text: impl Into<String>) -> Self {
-        Self::new(AnswerShape::Score, text).with_score(score)
+    pub fn scored(request: &crate::Request, score: f64, text: impl Into<String>) -> Self {
+        Self::new(request, AnswerShape::Score, text).with_score(score)
     }
 
     /// The same answer, citing `evidence`.

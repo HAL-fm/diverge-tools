@@ -416,6 +416,20 @@ impl Request {
     /// [`Refusal`] with the code for the first check that failed.
     pub fn judge_answer(&self, answer: &Answer, now: Instant) -> Result<Accepted, Refusal> {
         self.admits(now)?;
+        // The answer has to name this request before anything else about it matters: an answer that
+        // names another request satisfies this one only by coincidence of shape and range.
+        if answer.request() != &self.id {
+            return Err(Refusal::AnswerForOtherRequest {
+                found: answer.request().text(),
+                expected: self.id.text(),
+            });
+        }
+        if answer.respondent() != &self.respondent {
+            return Err(Refusal::AnswerNotFromRespondent {
+                expected: self.respondent.text(),
+                found: answer.respondent().text(),
+            });
+        }
         if answer.shape() != self.answer.shape() {
             return Err(Refusal::AnswerShapeMismatch {
                 declared: answer.shape().name(),
@@ -428,6 +442,7 @@ impl Request {
                 got_bytes: answer.text().len(),
             });
         }
+        self.check_evidence(answer.evidence(), "answer")?;
         if self.answer.requires_evidence() && answer.evidence().is_empty() {
             return Err(Refusal::EvidenceRequired { part: "answer" });
         }
@@ -467,6 +482,7 @@ impl Request {
             });
         }
         self.check_score(bid.score, "bid")?;
+        self.check_evidence(&bid.evidence, "bid")?;
         if self.answer.requires_evidence() && bid.evidence.is_empty() {
             return Err(Refusal::EvidenceRequired { part: "bid" });
         }
@@ -476,6 +492,33 @@ impl Request {
             now,
             Some(bid.score),
         ))
+    }
+
+    /// Check the evidence a reply cites: every digest is a content address, and none is cited twice.
+    ///
+    /// This runs whether or not the request demands evidence. A reply that cites nothing chose not to;
+    /// a reply that cites a malformed or repeated digest is a reply whose support does not mean what it
+    /// appears to, and that is refused in either case. Two citations of one digest are one piece of
+    /// support counted twice, so a duplicate is refused rather than silently collapsed.
+    fn check_evidence(&self, evidence: &[Evidence], part: &'static str) -> Result<(), Refusal> {
+        let mut seen: Vec<&str> = Vec::with_capacity(evidence.len());
+        for cited in evidence {
+            if let Some(problem) = cited.problem() {
+                return Err(Refusal::MalformedEvidence {
+                    part,
+                    digest: cited.digest.clone(),
+                    problem,
+                });
+            }
+            if seen.contains(&cited.digest.as_str()) {
+                return Err(Refusal::DuplicateEvidence {
+                    part,
+                    digest: cited.digest.clone(),
+                });
+            }
+            seen.push(&cited.digest);
+        }
+        Ok(())
     }
 
     /// Check one score against the declared rule.
