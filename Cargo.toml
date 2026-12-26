@@ -17,6 +17,7 @@ members = [
     "crates/auth-context",
     "crates/attestation",
     "crates/authority-check",
+    "crates/evidence-manifest",
 ]
 
 [workspace.package]

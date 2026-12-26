@@ -1,0 +1,62 @@
+{
+  "registry": "example.retention/v1",
+  "version": "1.0.0",
+  "status": "active",
+  "authority": "the deployment that vendors this table",
+  "notes": [
+    "Synthetic table with the same shape as the registry this crate was ported against (contracts/retention.registry.json). The shapes are the estate's; the names and prose here are placeholders, because a class name is a deployment's declaration about its own keeping, and a test fixture has no business making one.",
+    "A class name is not an identifier: it is a bare token, unwrapped, because the table is the authority for the vocabulary rather than an identifier registry."
+  ],
+  "vocabulary": [
+    "for-checking",
+    "for-its-origin",
+    "while-risky",
+    "until-superseded"
+  ],
+  "marker": {
+    "name": "review-required",
+    "means": "No class has been assigned. A holding area, not a class, and not a synonym for indefinite retention.",
+    "behaviour": "Retained, flagged, countable, and drained by assigning a class."
+  },
+  "classes": [
+    {
+      "class": "for-checking",
+      "means": "Kept so that a later participant can check a claim that was made.",
+      "why": "Its value does not decay with time, so a duration would be arbitrary.",
+      "default_window": "indefinite",
+      "ends_when": "A named authority records a decision to end it.",
+      "grace": null
+    },
+    {
+      "class": "for-its-origin",
+      "means": "Content kept by the platform for the origin it came from.",
+      "why": "The platform is a custodian and must never read as an owner.",
+      "default_window": "custody",
+      "ends_when": "The origin ends it, then a reversible grace period, then hard purge.",
+      "grace": {
+        "default_days": 30,
+        "applies_to": "the interval between the origin ending it and the hard purge"
+      }
+    },
+    {
+      "class": "while-risky",
+      "means": "Bytes whose retention is a hazard rather than a record.",
+      "why": "Retention extends an opportunity, so the safe direction is opposite to a record's.",
+      "default_window": "shortest-viable",
+      "ends_when": "A substitute holds: the key is recoverable from two cold stores.",
+      "grace": null
+    },
+    {
+      "class": "until-superseded",
+      "means": "State kept only because the system needs it now.",
+      "why": "Its purpose ends when the work does.",
+      "default_window": "at-supersession",
+      "ends_when": "The thing it supports completes or is replaced by its successor.",
+      "grace": null
+    }
+  ],
+  "selection": {
+    "rule": "Choose the class by asking what breaks if it is gone, not by asking how long to keep it.",
+    "multiple_apply_rule": "The more consequential class wins; a record that is also a hazard is a design fault to resolve."
+  }
+}
