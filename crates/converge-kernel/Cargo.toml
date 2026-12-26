@@ -1,0 +1,15 @@
+[package]
+name = "converge-kernel"
+version = "0.1.0"
+description = "A declared procedure manifest and the convergence decision over it: typed findings at declaration, a three-valued observation per declared system where unknown is never converged, chained procedures confirmed from recorded transitions without re-running them, declarations collected deterministically, and step execution left behind caller-supplied provision, teardown and observe seams"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# No runtime dependencies: every side effect this crate needs arrives behind a trait the caller
+# implements, so there is nothing to link against and nothing to audit but this crate.
+[dependencies]
