@@ -1,0 +1,1563 @@
+{
+  "case_count": 22,
+  "cases": [
+    {
+      "case": "observed_fleet_three_hosts",
+      "input": {
+        "context": {
+          "metadata": {
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-finance-prod",
+          "peer_networks": [
+            "mesh-shared-01"
+          ]
+        },
+        "hosts": [
+          {
+            "hostname": "finance-fleet-workstation-01.corp",
+            "id": 101,
+            "labels": [
+              "workstation",
+              "eng-fleet",
+              "compliant"
+            ],
+            "serial": "C02FINA001"
+          },
+          {
+            "hostname": "finance-fleet-srv-prod-01.internal",
+            "id": 102,
+            "labels": [
+              "server",
+              "production",
+              "mesh-enabled"
+            ],
+            "serial": "SRVFINA002"
+          },
+          {
+            "hostname": "finance-fleet-laptop-exec-01.corp",
+            "id": 103,
+            "labels": [
+              "executive",
+              "workstation"
+            ],
+            "serial": "LTFINA003"
+          }
+        ],
+        "nodes": [
+          {
+            "groups": [
+              "lighthouse",
+              "infrastructure"
+            ],
+            "id": "node-mesh-finance-prod-lighthouse-01",
+            "ip": "10.200.0.1",
+            "lighthouse": true,
+            "name": "finance-fleet-lighthouse"
+          },
+          {
+            "fleet_host_id": 102,
+            "groups": [
+              "server",
+              "production"
+            ],
+            "id": "node-mesh-finance-prod-srv-01",
+            "ip": "10.200.0.2",
+            "name": "finance-fleet-srv-prod-01.internal",
+            "serial": "SRVFINA002"
+          }
+        ],
+        "peerings": []
+      },
+      "note": "Three managed hosts, one already in the mesh with stale groups. Two hosts to provision, one node to update, one missing peer route.",
+      "port": "same",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-finance-prod",
+        "peer_cidrs": [
+          "10.200.0.0/16"
+        ],
+        "peer_targets": [
+          "mesh-shared-01"
+        ],
+        "policy": "LOG_ONLY",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 2,
+          "missing_peerings_count": 1,
+          "nodes_to_deprovision_count": 0,
+          "nodes_to_update_count": 1,
+          "total_changes": 4,
+          "unmanaged_nodes_count": 0
+        },
+        "deprovision": [],
+        "peerings": [
+          {
+            "bidirectional": true,
+            "cidrs": [
+              "10.200.0.0/16"
+            ],
+            "peer": "mesh-shared-01",
+            "source": "mesh-finance-prod"
+          }
+        ],
+        "provision": [
+          {
+            "assigned_ip": "10.200.0.11",
+            "groups": [
+              "compliant",
+              "eng-fleet",
+              "env-production",
+              "managed",
+              "workstation"
+            ],
+            "host_id": 101,
+            "hostname": "finance-fleet-workstation-01.corp"
+          },
+          {
+            "assigned_ip": "10.200.0.12",
+            "groups": [
+              "env-production",
+              "executive",
+              "managed",
+              "workstation"
+            ],
+            "host_id": 103,
+            "hostname": "finance-fleet-laptop-exec-01.corp"
+          }
+        ],
+        "unmanaged": [],
+        "update": [
+          {
+            "fleet_host_id": 102,
+            "groups": [
+              "managed",
+              "mesh-enabled",
+              "production",
+              "server"
+            ],
+            "node_id": "node-mesh-finance-prod-srv-01",
+            "target_name": "finance-fleet-srv-prod-01.internal"
+          }
+        ]
+      }
+    },
+    {
+      "case": "orphan_under_quarantine",
+      "input": {
+        "context": {
+          "metadata": {
+            "deprovision_policy": "QUARANTINE",
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-finance-prod",
+          "peer_networks": []
+        },
+        "hosts": [
+          {
+            "hostname": "finance-fleet-workstation-01.corp",
+            "id": 101,
+            "labels": [
+              "workstation"
+            ],
+            "serial": "C02FINA001"
+          }
+        ],
+        "nodes": [
+          {
+            "fleet_host_id": 9999,
+            "groups": [
+              "workstation",
+              "managed"
+            ],
+            "id": "node-orphan-001",
+            "ip": "10.200.0.88",
+            "name": "finance-old-decommissioned-laptop",
+            "serial": "OLD-DECOM-001"
+          }
+        ],
+        "peerings": []
+      },
+      "note": "One node in the mesh with no managed host behind it, quarantined.",
+      "port": "same",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-finance-prod",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "QUARANTINE",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 1,
+          "missing_peerings_count": 0,
+          "nodes_to_deprovision_count": 1,
+          "nodes_to_update_count": 0,
+          "total_changes": 2,
+          "unmanaged_nodes_count": 1
+        },
+        "deprovision": [
+          {
+            "node_id": "node-orphan-001",
+            "policy": "QUARANTINE"
+          }
+        ],
+        "peerings": [],
+        "provision": [
+          {
+            "assigned_ip": "10.200.0.11",
+            "groups": [
+              "env-production",
+              "managed",
+              "workstation"
+            ],
+            "host_id": 101,
+            "hostname": "finance-fleet-workstation-01.corp"
+          }
+        ],
+        "unmanaged": [
+          "node-orphan-001"
+        ],
+        "update": []
+      }
+    },
+    {
+      "case": "orphan_under_revoke_and_delete",
+      "input": {
+        "context": {
+          "metadata": {
+            "deprovision_policy": "REVOKE_AND_DELETE",
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-finance-prod",
+          "peer_networks": []
+        },
+        "hosts": [],
+        "nodes": [
+          {
+            "fleet_host_id": 8888,
+            "groups": [
+              "workstation"
+            ],
+            "id": "node-stolen-001",
+            "ip": "10.200.0.99",
+            "name": "finance-stolen-device",
+            "serial": "STOLEN-SN-777"
+          }
+        ],
+        "peerings": []
+      },
+      "note": "The same orphan under the destructive policy; the plan still only names it.",
+      "port": "same",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-finance-prod",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "REVOKE_AND_DELETE",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 0,
+          "missing_peerings_count": 0,
+          "nodes_to_deprovision_count": 1,
+          "nodes_to_update_count": 0,
+          "total_changes": 1,
+          "unmanaged_nodes_count": 1
+        },
+        "deprovision": [
+          {
+            "node_id": "node-stolen-001",
+            "policy": "REVOKE_AND_DELETE"
+          }
+        ],
+        "peerings": [],
+        "provision": [],
+        "unmanaged": [
+          "node-stolen-001"
+        ],
+        "update": []
+      }
+    },
+    {
+      "case": "lighthouse_and_infrastructure_exempt",
+      "input": {
+        "context": {
+          "metadata": {
+            "deprovision_policy": "REVOKE_AND_DELETE",
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-finance-prod",
+          "peer_networks": []
+        },
+        "hosts": [],
+        "nodes": [
+          {
+            "groups": [
+              "lighthouse",
+              "infrastructure"
+            ],
+            "id": "node-lighthouse-01",
+            "ip": "10.200.0.1",
+            "lighthouse": true,
+            "name": "finance-fleet-lighthouse"
+          },
+          {
+            "groups": [
+              "infrastructure",
+              "gateway"
+            ],
+            "id": "node-gateway-01",
+            "ip": "10.200.0.2",
+            "name": "finance-mesh-gateway-01"
+          }
+        ],
+        "peerings": []
+      },
+      "note": "A lighthouse and an infrastructure gateway nobody manages are neither unmanaged nor deprovisioned.",
+      "port": "same",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-finance-prod",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "REVOKE_AND_DELETE",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 0,
+          "missing_peerings_count": 0,
+          "nodes_to_deprovision_count": 0,
+          "nodes_to_update_count": 0,
+          "total_changes": 0,
+          "unmanaged_nodes_count": 0
+        },
+        "deprovision": [],
+        "peerings": [],
+        "provision": [],
+        "unmanaged": [],
+        "update": []
+      }
+    },
+    {
+      "case": "custom_subnet_pool",
+      "input": {
+        "context": {
+          "metadata": {
+            "environment": "staging",
+            "subnet_cidr": "172.16.10.0/24"
+          },
+          "network_id": "mesh-custom-prod",
+          "peer_networks": []
+        },
+        "hosts": [
+          {
+            "hostname": "custom-a.internal",
+            "id": 1,
+            "labels": [
+              "server"
+            ],
+            "serial": "AA1"
+          },
+          {
+            "hostname": "custom-b.internal",
+            "id": 2,
+            "labels": [
+              "server"
+            ],
+            "serial": "AA2"
+          }
+        ],
+        "nodes": [],
+        "peerings": []
+      },
+      "note": "The pool is whatever the caller declared; addresses come from it.",
+      "port": "same",
+      "port_config": {
+        "environment_label": "env-staging",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-custom-prod",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "LOG_ONLY",
+        "reserved_hosts": 10,
+        "subnet_cidr": "172.16.10.0/24"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 2,
+          "missing_peerings_count": 0,
+          "nodes_to_deprovision_count": 0,
+          "nodes_to_update_count": 0,
+          "total_changes": 2,
+          "unmanaged_nodes_count": 0
+        },
+        "deprovision": [],
+        "peerings": [],
+        "provision": [
+          {
+            "assigned_ip": "172.16.10.11",
+            "groups": [
+              "env-staging",
+              "managed",
+              "server"
+            ],
+            "host_id": 1,
+            "hostname": "custom-a.internal"
+          },
+          {
+            "assigned_ip": "172.16.10.12",
+            "groups": [
+              "env-staging",
+              "managed",
+              "server"
+            ],
+            "host_id": 2,
+            "hostname": "custom-b.internal"
+          }
+        ],
+        "unmanaged": [],
+        "update": []
+      }
+    },
+    {
+      "case": "declared_address_precedence",
+      "input": {
+        "context": {
+          "metadata": {
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": []
+        },
+        "hosts": [
+          {
+            "hostname": "a.internal",
+            "id": 10,
+            "labels": [],
+            "preferred": [
+              "10.200.0.77"
+            ],
+            "serial": "P1"
+          },
+          {
+            "hostname": "b.internal",
+            "id": 11,
+            "labels": [],
+            "preferred": [
+              "",
+              "10.200.0.79"
+            ],
+            "serial": "P2"
+          },
+          {
+            "hostname": "c.internal",
+            "id": 12,
+            "labels": [],
+            "serial": "P3"
+          }
+        ],
+        "nodes": [],
+        "peerings": []
+      },
+      "note": "The first non-empty declared address is the requested one; an empty first candidate falls through to the second; a host that declares nothing takes the next free one.",
+      "port": "same",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "LOG_ONLY",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 3,
+          "missing_peerings_count": 0,
+          "nodes_to_deprovision_count": 0,
+          "nodes_to_update_count": 0,
+          "total_changes": 3,
+          "unmanaged_nodes_count": 0
+        },
+        "deprovision": [],
+        "peerings": [],
+        "provision": [
+          {
+            "assigned_ip": "10.200.0.77",
+            "groups": [
+              "env-production",
+              "managed"
+            ],
+            "host_id": 10,
+            "hostname": "a.internal"
+          },
+          {
+            "assigned_ip": "10.200.0.79",
+            "groups": [
+              "env-production",
+              "managed"
+            ],
+            "host_id": 11,
+            "hostname": "b.internal"
+          },
+          {
+            "assigned_ip": "10.200.0.11",
+            "groups": [
+              "env-production",
+              "managed"
+            ],
+            "host_id": 12,
+            "hostname": "c.internal"
+          }
+        ],
+        "unmanaged": [],
+        "update": []
+      }
+    },
+    {
+      "case": "declared_address_conflict",
+      "input": {
+        "context": {
+          "metadata": {
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": []
+        },
+        "hosts": [
+          {
+            "hostname": "a.internal",
+            "id": 20,
+            "labels": [],
+            "preferred": [
+              "10.200.0.60"
+            ],
+            "serial": "C1"
+          },
+          {
+            "hostname": "b.internal",
+            "id": 21,
+            "labels": [],
+            "preferred": [
+              "10.200.0.60"
+            ],
+            "serial": "C2"
+          }
+        ],
+        "nodes": [],
+        "peerings": []
+      },
+      "note": "Two hosts declare the same address; the reference raises and the port refuses.",
+      "port": "refusal:preferred_address_in_use",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "LOG_ONLY",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "raised": "IPAllocationConflictError"
+      }
+    },
+    {
+      "case": "declared_address_outside_pool",
+      "input": {
+        "context": {
+          "metadata": {
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": []
+        },
+        "hosts": [
+          {
+            "hostname": "a.internal",
+            "id": 30,
+            "labels": [],
+            "preferred": [
+              "192.168.1.50"
+            ],
+            "serial": "O1"
+          }
+        ],
+        "nodes": [],
+        "peerings": []
+      },
+      "note": "A declared address outside the declared pool is refused, not clamped.",
+      "port": "refusal:preferred_address_outside_pool",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "LOG_ONLY",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "raised": "IPAllocationConflictError"
+      }
+    },
+    {
+      "case": "declared_address_in_reserved_head",
+      "input": {
+        "context": {
+          "metadata": {
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/24"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": []
+        },
+        "hosts": [
+          {
+            "hostname": "a.internal",
+            "id": 40,
+            "labels": [],
+            "preferred": [
+              "10.200.0.5"
+            ],
+            "serial": "R1"
+          }
+        ],
+        "nodes": [],
+        "peerings": []
+      },
+      "note": "A declared address in the reserved head of the pool is refused.",
+      "port": "refusal:preferred_address_reserved",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "LOG_ONLY",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/24"
+      },
+      "reference": {
+        "raised": "IPAllocationConflictError"
+      }
+    },
+    {
+      "case": "reserved_head_never_allocated",
+      "input": {
+        "context": {
+          "metadata": {
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/24"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": []
+        },
+        "hosts": [
+          {
+            "hostname": "a.internal",
+            "id": 50,
+            "labels": [],
+            "serial": "H1"
+          },
+          {
+            "hostname": "b.internal",
+            "id": 51,
+            "labels": [],
+            "serial": "H2"
+          }
+        ],
+        "nodes": [
+          {
+            "groups": [
+              "infrastructure"
+            ],
+            "id": "node-11",
+            "ip": "10.200.0.11",
+            "name": "observed-11"
+          },
+          {
+            "groups": [
+              "infrastructure"
+            ],
+            "id": "node-blank",
+            "ip": "",
+            "name": "observed-blank"
+          }
+        ],
+        "peerings": []
+      },
+      "note": "Sequential allocation starts after the reserved head and skips what is observed.",
+      "port": "same",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "LOG_ONLY",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/24"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 2,
+          "missing_peerings_count": 0,
+          "nodes_to_deprovision_count": 0,
+          "nodes_to_update_count": 0,
+          "total_changes": 2,
+          "unmanaged_nodes_count": 0
+        },
+        "deprovision": [],
+        "peerings": [],
+        "provision": [
+          {
+            "assigned_ip": "10.200.0.12",
+            "groups": [
+              "env-production",
+              "managed"
+            ],
+            "host_id": 50,
+            "hostname": "a.internal"
+          },
+          {
+            "assigned_ip": "10.200.0.13",
+            "groups": [
+              "env-production",
+              "managed"
+            ],
+            "host_id": 51,
+            "hostname": "b.internal"
+          }
+        ],
+        "unmanaged": [],
+        "update": []
+      }
+    },
+    {
+      "case": "pool_exhausted",
+      "input": {
+        "context": {
+          "metadata": {
+            "environment": "production",
+            "subnet_cidr": "192.168.1.0/29"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": []
+        },
+        "hosts": [
+          {
+            "hostname": "a.internal",
+            "id": 60,
+            "labels": [],
+            "serial": "E1"
+          }
+        ],
+        "nodes": [],
+        "peerings": []
+      },
+      "note": "A /29 leaves no address once the reserved head is held back.",
+      "port": "refusal:subnet_exhausted",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "LOG_ONLY",
+        "reserved_hosts": 10,
+        "subnet_cidr": "192.168.1.0/29"
+      },
+      "reference": {
+        "raised": "SubnetExhaustionError"
+      }
+    },
+    {
+      "case": "existing_route_satisfied",
+      "input": {
+        "context": {
+          "metadata": {
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": [
+            "mesh-b",
+            "mesh-c"
+          ]
+        },
+        "hosts": [],
+        "nodes": [],
+        "peerings": [
+          "mesh-b"
+        ]
+      },
+      "note": "Only the peer route that is not attached is planned.",
+      "port": "same",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [
+          "10.200.0.0/16"
+        ],
+        "peer_targets": [
+          "mesh-b",
+          "mesh-c"
+        ],
+        "policy": "LOG_ONLY",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 0,
+          "missing_peerings_count": 1,
+          "nodes_to_deprovision_count": 0,
+          "nodes_to_update_count": 0,
+          "total_changes": 1,
+          "unmanaged_nodes_count": 0
+        },
+        "deprovision": [],
+        "peerings": [
+          {
+            "bidirectional": true,
+            "cidrs": [
+              "10.200.0.0/16"
+            ],
+            "peer": "mesh-c",
+            "source": "mesh-a"
+          }
+        ],
+        "provision": [],
+        "unmanaged": [],
+        "update": []
+      }
+    },
+    {
+      "case": "no_declared_peer_targets",
+      "input": {
+        "context": {
+          "metadata": {
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": []
+        },
+        "hosts": [],
+        "nodes": [],
+        "peerings": []
+      },
+      "note": "No authorized peer means no route is planned, and that is not a refusal.",
+      "port": "same",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "LOG_ONLY",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 0,
+          "missing_peerings_count": 0,
+          "nodes_to_deprovision_count": 0,
+          "nodes_to_update_count": 0,
+          "total_changes": 0,
+          "unmanaged_nodes_count": 0
+        },
+        "deprovision": [],
+        "peerings": [],
+        "provision": [],
+        "unmanaged": [],
+        "update": []
+      }
+    },
+    {
+      "case": "empty_observation",
+      "input": {
+        "context": {
+          "metadata": {
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": []
+        },
+        "hosts": [],
+        "nodes": [],
+        "peerings": []
+      },
+      "note": "Nothing observed, nothing to do.",
+      "port": "same",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "LOG_ONLY",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 0,
+          "missing_peerings_count": 0,
+          "nodes_to_deprovision_count": 0,
+          "nodes_to_update_count": 0,
+          "total_changes": 0,
+          "unmanaged_nodes_count": 0
+        },
+        "deprovision": [],
+        "peerings": [],
+        "provision": [],
+        "unmanaged": [],
+        "update": []
+      }
+    },
+    {
+      "case": "serial_takes_precedence_over_host_id",
+      "input": {
+        "context": {
+          "metadata": {
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": []
+        },
+        "hosts": [
+          {
+            "hostname": "a-new.internal",
+            "id": 200,
+            "labels": [],
+            "serial": "SN-A"
+          },
+          {
+            "hostname": "b-other.internal",
+            "id": 500,
+            "labels": [],
+            "serial": "SN-B"
+          }
+        ],
+        "nodes": [
+          {
+            "fleet_host_id": 500,
+            "groups": [
+              "managed"
+            ],
+            "id": "node-shared",
+            "ip": "10.200.0.5",
+            "name": "a-old.internal",
+            "serial": "SN-A"
+          }
+        ],
+        "peerings": []
+      },
+      "note": "A serial match is tried first, so one observed node can be the target of two hosts.",
+      "port": "same",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "LOG_ONLY",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 0,
+          "missing_peerings_count": 0,
+          "nodes_to_deprovision_count": 0,
+          "nodes_to_update_count": 2,
+          "total_changes": 2,
+          "unmanaged_nodes_count": 0
+        },
+        "deprovision": [],
+        "peerings": [],
+        "provision": [],
+        "unmanaged": [],
+        "update": [
+          {
+            "fleet_host_id": 200,
+            "groups": [
+              "managed"
+            ],
+            "node_id": "node-shared",
+            "target_name": "a-new.internal"
+          },
+          {
+            "fleet_host_id": 500,
+            "groups": [
+              "managed"
+            ],
+            "node_id": "node-shared",
+            "target_name": "b-other.internal"
+          }
+        ]
+      }
+    },
+    {
+      "case": "empty_serial_falls_back_to_host_id",
+      "input": {
+        "context": {
+          "metadata": {
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": []
+        },
+        "hosts": [
+          {
+            "hostname": "agreed.internal",
+            "id": 7,
+            "labels": [
+              "server"
+            ],
+            "serial": ""
+          },
+          {
+            "hostname": "new.internal",
+            "id": 9,
+            "labels": [],
+            "serial": "NEW9"
+          }
+        ],
+        "nodes": [
+          {
+            "fleet_host_id": 7,
+            "groups": [
+              "managed",
+              "server"
+            ],
+            "id": "node-7",
+            "ip": "",
+            "name": "agreed.internal"
+          }
+        ],
+        "peerings": []
+      },
+      "note": "A host with no serial matches on identity alone and is not drifted when it agrees; a node that reports no address holds no address in the pool.",
+      "port": "same",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "LOG_ONLY",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 1,
+          "missing_peerings_count": 0,
+          "nodes_to_deprovision_count": 0,
+          "nodes_to_update_count": 0,
+          "total_changes": 1,
+          "unmanaged_nodes_count": 0
+        },
+        "deprovision": [],
+        "peerings": [],
+        "provision": [
+          {
+            "assigned_ip": "10.200.0.11",
+            "groups": [
+              "env-production",
+              "managed"
+            ],
+            "host_id": 9,
+            "hostname": "new.internal"
+          }
+        ],
+        "unmanaged": [],
+        "update": []
+      }
+    },
+    {
+      "case": "reprovisioned_node_would_drift",
+      "input": {
+        "context": {
+          "metadata": {
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": []
+        },
+        "hosts": [
+          {
+            "hostname": "agreed.internal",
+            "id": 8,
+            "labels": [
+              "server"
+            ],
+            "serial": "D1"
+          }
+        ],
+        "nodes": [
+          {
+            "fleet_host_id": 8,
+            "groups": [
+              "managed",
+              "server",
+              "env-production"
+            ],
+            "id": "node-8",
+            "ip": "10.200.0.11",
+            "name": "agreed.internal",
+            "serial": "D1"
+          }
+        ],
+        "peerings": []
+      },
+      "note": "Kept quirk: a provisioned node carries the environment label, and the drift rule does not expect it, so the next pass plans an update.",
+      "port": "same",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "LOG_ONLY",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 0,
+          "missing_peerings_count": 0,
+          "nodes_to_deprovision_count": 0,
+          "nodes_to_update_count": 1,
+          "total_changes": 1,
+          "unmanaged_nodes_count": 0
+        },
+        "deprovision": [],
+        "peerings": [],
+        "provision": [],
+        "unmanaged": [],
+        "update": [
+          {
+            "fleet_host_id": 8,
+            "groups": [
+              "managed",
+              "server"
+            ],
+            "node_id": "node-8",
+            "target_name": "agreed.internal"
+          }
+        ]
+      }
+    },
+    {
+      "case": "absent_deprovision_policy",
+      "input": {
+        "context": {
+          "metadata": {
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": []
+        },
+        "hosts": [],
+        "nodes": [
+          {
+            "groups": [],
+            "id": "node-orphan",
+            "ip": "10.200.0.30",
+            "name": "orphan.internal"
+          }
+        ],
+        "peerings": []
+      },
+      "note": "The reference reads an absent policy as LOG_ONLY; the port refuses.",
+      "port": "refusal:missing_deprovision_policy",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 0,
+          "missing_peerings_count": 0,
+          "nodes_to_deprovision_count": 1,
+          "nodes_to_update_count": 0,
+          "total_changes": 1,
+          "unmanaged_nodes_count": 1
+        },
+        "deprovision": [
+          {
+            "node_id": "node-orphan",
+            "policy": "LOG_ONLY"
+          }
+        ],
+        "peerings": [],
+        "provision": [],
+        "unmanaged": [
+          "node-orphan"
+        ],
+        "update": []
+      }
+    },
+    {
+      "case": "unrecognised_deprovision_policy",
+      "input": {
+        "context": {
+          "metadata": {
+            "deprovision_policy": "DESTROY",
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": []
+        },
+        "hosts": [],
+        "nodes": [
+          {
+            "groups": [],
+            "id": "node-orphan",
+            "ip": "10.200.0.30",
+            "name": "orphan.internal"
+          }
+        ],
+        "peerings": []
+      },
+      "note": "The reference turns an unreadable policy into LOG_ONLY; the port refuses.",
+      "port": "refusal:unknown_deprovision_policy",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "DESTROY",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 0,
+          "missing_peerings_count": 0,
+          "nodes_to_deprovision_count": 1,
+          "nodes_to_update_count": 0,
+          "total_changes": 1,
+          "unmanaged_nodes_count": 1
+        },
+        "deprovision": [
+          {
+            "node_id": "node-orphan",
+            "policy": "LOG_ONLY"
+          }
+        ],
+        "peerings": [],
+        "provision": [],
+        "unmanaged": [
+          "node-orphan"
+        ],
+        "update": []
+      }
+    },
+    {
+      "case": "absent_environment",
+      "input": {
+        "context": {
+          "metadata": {
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": []
+        },
+        "hosts": [
+          {
+            "hostname": "a.internal",
+            "id": 70,
+            "labels": [],
+            "serial": "N1"
+          }
+        ],
+        "nodes": [],
+        "peerings": []
+      },
+      "note": "The reference labels new nodes for an assumed environment; the port refuses.",
+      "port": "refusal:missing_environment_label",
+      "port_config": {
+        "environment_label": "",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "LOG_ONLY",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 1,
+          "missing_peerings_count": 0,
+          "nodes_to_deprovision_count": 0,
+          "nodes_to_update_count": 0,
+          "total_changes": 1,
+          "unmanaged_nodes_count": 0
+        },
+        "deprovision": [],
+        "peerings": [],
+        "provision": [
+          {
+            "assigned_ip": "10.200.0.11",
+            "groups": [
+              "env-prod",
+              "managed"
+            ],
+            "host_id": 70,
+            "hostname": "a.internal"
+          }
+        ],
+        "unmanaged": [],
+        "update": []
+      }
+    },
+    {
+      "case": "absent_subnet_pool",
+      "input": {
+        "context": {
+          "metadata": {
+            "environment": "production"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": []
+        },
+        "hosts": [
+          {
+            "hostname": "a.internal",
+            "id": 71,
+            "labels": [],
+            "serial": "N2"
+          }
+        ],
+        "nodes": [],
+        "peerings": []
+      },
+      "note": "The reference allocates from a built-in pool; the port refuses.",
+      "port": "refusal:invalid_subnet",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "LOG_ONLY",
+        "reserved_hosts": 10,
+        "subnet_cidr": ""
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 1,
+          "missing_peerings_count": 0,
+          "nodes_to_deprovision_count": 0,
+          "nodes_to_update_count": 0,
+          "total_changes": 1,
+          "unmanaged_nodes_count": 0
+        },
+        "deprovision": [],
+        "peerings": [],
+        "provision": [
+          {
+            "assigned_ip": "10.200.0.11",
+            "groups": [
+              "env-production",
+              "managed"
+            ],
+            "host_id": 71,
+            "hostname": "a.internal"
+          }
+        ],
+        "unmanaged": [],
+        "update": []
+      }
+    },
+    {
+      "case": "ambiguous_serial",
+      "input": {
+        "context": {
+          "metadata": {
+            "deprovision_policy": "QUARANTINE",
+            "environment": "production",
+            "subnet_cidr": "10.200.0.0/20"
+          },
+          "network_id": "mesh-a",
+          "peer_networks": []
+        },
+        "hosts": [
+          {
+            "hostname": "a.internal",
+            "id": 80,
+            "labels": [],
+            "serial": "SAME"
+          }
+        ],
+        "nodes": [
+          {
+            "groups": [
+              "managed"
+            ],
+            "id": "node-first",
+            "ip": "10.200.0.11",
+            "name": "first.internal",
+            "serial": "SAME"
+          },
+          {
+            "groups": [
+              "managed"
+            ],
+            "id": "node-second",
+            "ip": "10.200.0.12",
+            "name": "a.internal",
+            "serial": "SAME"
+          }
+        ],
+        "peerings": []
+      },
+      "note": "Two observed nodes claim one serial; the reference keeps the last, the port refuses.",
+      "port": "refusal:ambiguous_observation",
+      "port_config": {
+        "environment_label": "env-production",
+        "exempt_groups": [
+          "infrastructure"
+        ],
+        "managed_group": "managed",
+        "network_id": "mesh-a",
+        "peer_cidrs": [],
+        "peer_targets": [],
+        "policy": "QUARANTINE",
+        "reserved_hosts": 10,
+        "subnet_cidr": "10.200.0.0/20"
+      },
+      "reference": {
+        "counts": {
+          "hosts_to_provision_count": 0,
+          "missing_peerings_count": 0,
+          "nodes_to_deprovision_count": 1,
+          "nodes_to_update_count": 0,
+          "total_changes": 1,
+          "unmanaged_nodes_count": 1
+        },
+        "deprovision": [
+          {
+            "node_id": "node-first",
+            "policy": "QUARANTINE"
+          }
+        ],
+        "peerings": [],
+        "provision": [],
+        "unmanaged": [
+          "node-first"
+        ],
+        "update": []
+      }
+    }
+  ],
+  "produced_by": "a fixture script run against the private reference implementation at a pinned revision; the reference's answers are recorded here verbatim with action lists and group lists sorted for stability"
+}
