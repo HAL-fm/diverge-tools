@@ -1,0 +1,15 @@
+[package]
+name = "criterion-eval"
+version = "0.1.0"
+description = "Version-bearing evaluation standards: a criterion whose identifier carries its version, named checks with a declared failure action, a deterministic evaluation, and a receipt that cites the exact revision judged against"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+naming-profile = { path = "../naming-profile" }
+canonical-json = { path = "../canonical-json" }
