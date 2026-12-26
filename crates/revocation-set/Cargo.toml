@@ -1,0 +1,11 @@
+[package]
+name = "revocation-set"
+version = "0.1.0"
+description = "A revocation lookup with cache-then-source fallback: a fast view may only ever refuse, the durable authority behind it is the only thing whose clearance is an answer, and a cache that failed never becomes not revoked"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
