@@ -1,32 +1,74 @@
 # diverge-tools
 
-The Diverge toolkit: reusable logic extracted from HAL-fm as Apache-2.0 Rust crates.
+**Deterministic agent-governance primitives in Rust.**
 
-Each crate carries **pure logic only** — no OpenBao built-ins, no estate wiring, no HAL-fm organ
-names. HAL-fm is one deployment of these tools, behind the adapter seams; an independent operator
-plugs in local files, Keyman, or their own custody layer and gets the same behaviour.
+`diverge-tools` is a Cargo workspace of small, dependency-light Apache-2.0 crates for building
+agent systems whose decisions can be checked after the fact: canonical bytes that a signature can
+cover, identifiers that carry no hardcoded vocabulary, redaction before anything leaves a boundary,
+authority computed from grants, budgets decided at admission, and leases that give one worker one
+story at a time.
 
-## Branches and gates
+Every crate carries **pure logic only**. Side effects (storage, clocks, signing, delivery) sit
+behind traits declared in the crate that needs them, so an operator wires in their own
+implementation and gets the same behaviour.
 
-| Branch | Meaning |
+## Crates
+
+| Crate | What it does |
 |---|---|
-| `story/<n>-<slug>` | one story in progress. Pushed by the lane that holds it. |
-| `working` | graded work. G1: a reviewer verdict, then a merge by the gate identity. |
-| `main` | promoted. G2: sprint batch, promotion reviewer **and** the owner's second key. |
+| [`canonical-json`](crates/canonical-json) | Deterministic canonical JSON bytes and SHA-256 content addresses for documents a signature covers: sorted keys, compact separators, UTF-8, signature fields stripped, timestamps normalised. Floats and non-ASCII keys are refused rather than approximated. |
+| [`naming-profile`](crates/naming-profile) | Identifier classification against a registry supplied as data, plus a bring-your-own naming profile that maps generic roles to prefixes (default `diverge:<role>:<id>`). |
+| [`redact`](crates/redact) | Sensitive-data redaction for text and nested payloads, driven by three independent signals: value shape, sensitive key names, and operator-registered literals. |
+| [`rar-authority`](crates/rar-authority) | RFC 9396-style authority bundles: scope ceilings, grants that cannot escalate beyond what the grantor holds, path ACL decisions on segment boundaries, and per-platform entitlement scaling. |
+| [`segment-budget`](crates/segment-budget) | Budget decisions at admission and at checkpoints, and a story-shaped context packet built within that budget. |
+| [`story-session-lease`](crates/story-session-lease) | The story loop's execution state machine: one active session per story, atomic claims with exactly one winner, fenced lease tokens, heartbeats, expiry sweeps, redirects and reopens with turn limits, an append-only transition log, and a transactional outbox. Backed by SQLite or an in-memory store. |
 
-A reviewer is never the author, and an approval stops counting the moment newer commits land.
+## Quick start
 
-## The track contract
+```bash
+git clone https://github.com/HAL-fm/diverge-tools
+cd diverge-tools
+cargo test --workspace
+```
 
-Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening a crate. The short version:
+The crates live under `crates/` in this workspace and are not on crates.io yet. To use one from
+another project, depend on it by path from a local checkout:
 
-- one crate per tool; traits declared in-crate so composition happens at the edges;
-- ported tests keep the same behaviour as the source, and say which source test they are;
-- golden vectors are required for anything that produces bytes a signature covers;
-- identifiers go through the naming profile, never as literals;
-- the leak scan and the naming check are part of the gate, not a follow-up.
+```toml
+[dependencies]
+canonical-json = { path = "../diverge-tools/crates/canonical-json" }
+```
 
-## Standing rule
+Each crate's rustdoc (`cargo doc --workspace --open`) describes its API, refusals and invariants.
 
-Nothing is published, pushed to a public remote, or filed as an issue between 09:00 and 17:00 ET.
-Queue it and release outside those hours.
+## Design principles
+
+- **Fail closed.** Missing, malformed, unknown or expired input is refused, never treated as
+  permission. Unknown stored states, stale lease tokens and ambiguous registries are errors.
+- **Zero-trust boundaries.** Authority is computed from grants and checked against scope and path
+  boundaries; nothing is trusted because of who asserts it. Payloads are redacted before egress.
+- **Deterministic canonical serialization.** Anything that is signed, hashed or fingerprinted goes
+  through one canonical form, with golden vectors produced by an independent reference
+  implementation in [`scripts/`](scripts).
+- **Pluggable seams.** Traits are declared in the crate that needs them; clocks, stores and queues
+  are injected, which keeps tests deterministic and portable.
+- **No ambient authority.** No crate reads the environment for a secret, opens a socket at
+  start-up, or shells out to get a decision.
+- **`unsafe` is forbidden** workspace-wide.
+
+## Development
+
+```bash
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+bash scripts/naming-check.sh
+```
+
+`scripts/ci.sh` runs the full gate, including the test suite on aarch64 under qemu and a secret
+scan. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the track contract: ported tests cite their
+source, crates use generic role names, and signed bytes ship golden vectors.
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
