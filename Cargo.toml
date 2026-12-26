@@ -36,6 +36,7 @@ members = [
     "crates/request-play",
     "crates/bridge-health",
     "crates/claim-projection",
+    "crates/claim-lineage",
 ]
 
 [workspace.package]
