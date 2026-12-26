@@ -40,6 +40,7 @@ implementation and gets the same behaviour.
 | [`crosspost-normalize`](crates/crosspost-normalize) | One submission turned into per-target payloads by a data-only capability table: character limit, required fields and destinations, truncation rule, and a read-only target refused outright, with a target that cannot be made valid failing alone while the rest still receive valid payloads. |
 | [`event-dedupe`](crates/event-dedupe) | A bounded redelivery ledger for verified events: the first claim on an identifier wins and later claims are told so with a different type, a first-in-first-out eviction rule stated as a contract so a duplicate's remaining window is a number the caller can compute, and a coded refusal for every claim that cannot be answered. |
 | [`decision-cache-hysteresis`](crates/decision-cache-hysteresis) | A bounded LRU decision cache and a per-`(subject, fault)` hysteresis cooldown: eviction ordered by a logical sequence number rather than a clock, a half-open suppression window, a cooldown recorded for one fault class that never suppresses another on the same subject, and a bound of zero that is defined everywhere, with all time injected behind a trait. |
+| [`closed-vocabulary-plan`](crates/closed-vocabulary-plan) | Each tool's argument names as a closed vocabulary supplied as data: exact membership rather than pattern matching, declared shapes for values, and a deterministic `argv` plan whose prerequisites follow a stable establishment order, or a coded no-plan refusal instead of an empty command line. |
 
 ## Quick start
 

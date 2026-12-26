@@ -1,0 +1,49 @@
+{
+  "tools": [
+    {
+      "name": "compose-dossier",
+      "arguments": [
+        {"name": "profile", "shape": "token", "required": true},
+        {"name": "source", "shape": "token", "required": true, "after": ["profile"]},
+        {"name": "count", "shape": "integer", "required": false},
+        {"name": "dry-run", "shape": "flag", "word": "--dry-run", "required": false}
+      ],
+      "template": [
+        {"word": "dossier"},
+        {"word": "compose"},
+        {"word": "--profile"},
+        {"argument": "profile"},
+        {"word": "--source"},
+        {"argument": "source"},
+        {"segment": {"when": ["count"], "emit": [{"word": "--count"}, {"argument": "count"}]}},
+        {"segment": {"when": ["dry-run"], "emit": [{"argument": "dry-run"}]}}
+      ]
+    },
+    {
+      "name": "render-ledger",
+      "arguments": [
+        {"name": "zeta", "shape": "token", "required": true, "after": ["alpha"]},
+        {"name": "alpha", "shape": "token", "required": true},
+        {"name": "echo", "shape": "token", "required": true, "after": ["alpha"]}
+      ],
+      "template": [
+        {"word": "ledger"},
+        {"word": "render"},
+        {"word": "--alpha"},
+        {"argument": "alpha"},
+        {"word": "--echo"},
+        {"argument": "echo"},
+        {"word": "--zeta"},
+        {"argument": "zeta"}
+      ]
+    },
+    {
+      "name": "probe-index",
+      "arguments": [],
+      "template": [
+        {"word": "index"},
+        {"word": "probe"}
+      ]
+    }
+  ]
+}
