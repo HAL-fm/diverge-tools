@@ -7,6 +7,8 @@ members = [
     "crates/rar-authority",
     "crates/segment-budget",
     "crates/story-session-lease",
+    "crates/payload-boundary",
+    "crates/judgement-gate",
 ]
 
 [workspace.package]
