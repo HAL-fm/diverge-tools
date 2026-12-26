@@ -11,9 +11,26 @@
 //! | was already in the ledger, unresolved | [`State::Recurring`] | previous count + 1 |
 //! | was not in the ledger | [`State::New`] | 1 |
 //! | is not among today's findings | [`State::Resolved`] | unchanged |
+//! | is absent, but today's findings are not evidence | carried forward, unchanged | unchanged |
 //!
 //! A repeat therefore updates one entry instead of creating a second, and a condition that ended is
 //! kept as resolved rather than deleted: the record of an outage that ended is evidence too.
+//!
+//! # Resolution needs evidence
+//!
+//! "Not among today's findings" is only a resolution when today's findings could have said otherwise.
+//! Two cases are not evidence:
+//!
+//! - the run reports a [`Kind::NotFresh`] finding, so its measurement is undated, unreadable, out of
+//!   the window or dated in the future;
+//! - a prior entry's unit is reported [`Kind::Unmeasured`] in today's findings, so that unit was
+//!   never looked at.
+//!
+//! In both cases the entry is carried forward with its state, count and `resolved_at` exactly as they
+//! were, and `Merge::held` counts it. A condition that was not measured is not a condition that
+//! ended: without this rule a stale or partial run resolved every open entry it failed to observe,
+//! which is the absence-of-evidence-is-not-health rule arriving through the ledger instead of
+//! through the report.
 //!
 //! `first_observed` is carried forward from the previous entry, and falls back to that entry's
 //! `observed` when it has none, so the first time a condition was seen survives every later merge.
@@ -36,7 +53,7 @@
 //! [`Merge::rows`] itself. This is the crate's largest deviation from the reference, which read and
 //! rewrote a JSONL file and was therefore unable to run under a test harness with no filesystem.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::Refusal;
@@ -387,6 +404,7 @@ pub struct Merge {
     merged: Vec<LedgerRecord>,
     resolved: Vec<LedgerRecord>,
     rows: Vec<LedgerRecord>,
+    held: usize,
 }
 
 impl Merge {
@@ -419,10 +437,20 @@ impl Merge {
         self.merged.len()
     }
 
+    /// How many prior entries were carried forward unresolved because this run could not speak to
+    /// them: the findings were not fresh, or the entry's unit was reported unmeasured.
+    ///
+    /// They are outstanding, so they are counted alongside [`Self::merged`] rather than as resolved,
+    /// but they are not among today's findings, so they are not in that list.
+    #[must_use]
+    pub const fn held(&self) -> usize {
+        self.held
+    }
+
     /// Whether nothing is outstanding.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.merged.is_empty()
+        self.merged.is_empty() && self.held == 0
     }
 }
 
@@ -431,7 +459,7 @@ impl fmt::Display for Merge {
         write!(
             f,
             "{} outstanding, {} resolved by this merge, {} stored",
-            self.merged.len(),
+            self.merged.len() + self.held,
             self.resolved.len(),
             self.rows.len()
         )
@@ -449,6 +477,19 @@ pub fn merge(ledger: &Ledger, findings: &Findings, at: Timestamp) -> Merge {
         previous.insert(row.fingerprint(), row);
     }
 
+    // Whether this run is evidence at all, and which units it never looked at. Neither is a
+    // statement about a condition, so neither may resolve one.
+    let evidence_is_stale = findings
+        .rows()
+        .iter()
+        .any(|finding| finding.kind() == Kind::NotFresh);
+    let unmeasured: BTreeSet<(&str, &str)> = findings
+        .rows()
+        .iter()
+        .filter(|finding| finding.kind() == Kind::Unmeasured)
+        .filter_map(|finding| unit_of(finding.subject()).map(|unit| (finding.source(), unit)))
+        .collect();
+
     let mut merged = Vec::with_capacity(findings.len());
     for finding in findings.rows() {
         let record = match previous.remove(finding.fingerprint()) {
@@ -459,12 +500,22 @@ pub fn merge(ledger: &Ledger, findings: &Findings, at: Timestamp) -> Merge {
     }
 
     // Whatever is left was in the ledger and is not in today's findings. A condition that ended is
-    // resolved, not deleted; one that was already resolved keeps the instant it ended.
+    // resolved, not deleted; one that was already resolved keeps the instant it ended. One this run
+    // could not speak to is neither: a stale run resolved nothing, and an unmeasured unit says the
+    // unit was never looked at.
     let mut resolved = Vec::new();
     let mut carried = Vec::new();
+    let mut held = 0_usize;
     for (_, record) in previous {
         if record.state == State::Resolved {
             carried.push(record.clone());
+            continue;
+        }
+        let never_looked_at = unit_of(record.subject())
+            .is_some_and(|unit| unmeasured.contains(&(record.source(), unit)));
+        if evidence_is_stale || never_looked_at {
+            carried.push(record.clone());
+            held += 1;
         } else {
             resolved.push(record.resolved(at));
         }
@@ -478,5 +529,20 @@ pub fn merge(ledger: &Ledger, findings: &Findings, at: Timestamp) -> Merge {
         merged,
         resolved,
         rows,
+        held,
     }
+}
+
+/// The unit a subject names, when it names one.
+///
+/// Two kinds name a unit and they phrase it differently: an unmeasured unit is
+/// `unmeasured unit: NAME`, an absent one is `declared unit not active: NAME (STATE)`. The ledger
+/// compares them on the unit, so an entry about a unit this run never measured is not mistaken for a
+/// unit this run cleared. A listener subject names a port rather than a unit and answers nothing.
+fn unit_of(subject: &str) -> Option<&str> {
+    if let Some(rest) = subject.strip_prefix("unmeasured unit: ") {
+        return Some(rest);
+    }
+    let rest = subject.strip_prefix("declared unit not active: ")?;
+    rest.rsplit_once(" (").map(|(unit, _)| unit)
 }

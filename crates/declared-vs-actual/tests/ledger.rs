@@ -25,6 +25,39 @@ fn declared() -> Declarations {
     .expect("a declaration set")
 }
 
+/// An observation at a chosen instant, so a run can be stale without moving the clock.
+fn observed_at(stamp: Option<&str>, a_active: bool, measure_a: bool) -> Observation {
+    let mut units =
+        vec![UnitMeasurement::new("opt.service", Some("active"), true).expect("a measurement")];
+    if measure_a {
+        units.push(
+            UnitMeasurement::new(
+                "a.service",
+                Some(if a_active { "active" } else { "inactive" }),
+                a_active,
+            )
+            .expect("a measurement"),
+        );
+    }
+    Observation::new("h1", stamp, Some("collector run"), units, vec![8080]).expect("an observation")
+}
+
+/// An observation in the window, with the required unit running.
+fn fresh_active() -> Observation {
+    observed_at(Some(OBSERVED), true, true)
+}
+
+/// An observation whose timestamp is far outside the window, with the required unit running.
+fn stale_active() -> Observation {
+    observed_at(Some("2025-01-01T00:00:00Z"), true, true)
+}
+
+/// A ledger holding one run's entries.
+fn ledger_of(findings: &declared_vs_actual::Findings) -> Ledger {
+    Ledger::new(merge(&Ledger::empty(), findings, NOW).rows().to_vec())
+        .expect("no duplicate fingerprints")
+}
+
 fn measured(a_active: bool) -> Observation {
     Observation::new(
         "h1",
@@ -314,5 +347,107 @@ fn resolution_is_stamped_with_the_callers_instant() {
     assert_eq!(
         resolved.to_string(),
         "0 outstanding, 1 resolved by this merge, 1 stored"
+    );
+}
+
+// Not ported: the reference resolved every entry it did not see, because it never asked whether the
+// run could see it. These three are the rule the crate adds.
+
+/// A stale run cannot resolve an entry it never had evidence about.
+///
+/// The run measured the unit running, but its evidence is outside the window, so it reports that it
+/// is not evidence - and a condition nobody measured is not a condition that ended.
+#[test]
+fn a_stale_run_does_not_resolve_an_open_entry() {
+    let ledger = ledger_of(&broken());
+    assert_eq!(ledger.len(), 1, "one entry from the failing run");
+
+    let stale = compare(&declared(), &stale_active(), WINDOW, NOW).expect("a declared subject");
+    assert!(
+        stale.rows().iter().any(|row| row.kind() == Kind::NotFresh),
+        "the stale run reports itself as not evidence"
+    );
+
+    let outcome = merge(&ledger, &stale, NOW);
+    assert!(
+        outcome.resolved().is_empty(),
+        "nothing is resolved without evidence"
+    );
+    assert_eq!(outcome.held(), 1, "the open entry is carried forward");
+    let carried = outcome
+        .rows()
+        .iter()
+        .find(|row| row.kind() == Kind::RequiredAbsent)
+        .expect("the entry is still stored");
+    assert_ne!(
+        carried.state(),
+        State::Resolved,
+        "a stale run leaves an open entry open"
+    );
+    assert_eq!(carried.count(), 1, "the count is unchanged");
+    assert_eq!(carried.resolved_at(), None, "it has not ended");
+    assert_eq!(
+        outcome.to_string(),
+        "2 outstanding, 0 resolved by this merge, 2 stored",
+        "the stale run's own finding is outstanding too, beside the entry it could not clear"
+    );
+}
+
+/// A fresh run that does not measure the unit cannot resolve it either.
+///
+/// The declaration still names the unit and the run is evidence, but the collector never covered it,
+/// which is a fault in the measurement rather than a statement that the unit came back.
+#[test]
+fn a_run_that_does_not_measure_the_unit_cannot_resolve_it() {
+    let ledger = ledger_of(&broken());
+    let partial = compare(
+        &declared(),
+        &observed_at(Some(OBSERVED), true, false),
+        WINDOW,
+        NOW,
+    )
+    .expect("a declared subject");
+    assert!(
+        partial
+            .rows()
+            .iter()
+            .any(|row| row.kind() == Kind::Unmeasured),
+        "the run reports the unit as never measured"
+    );
+
+    let outcome = merge(&ledger, &partial, NOW);
+    assert!(
+        outcome.resolved().is_empty(),
+        "an unmeasured unit is not a resolved one"
+    );
+    assert_eq!(outcome.held(), 1);
+    let carried = outcome
+        .rows()
+        .iter()
+        .find(|row| row.kind() == Kind::RequiredAbsent)
+        .expect("the entry is still stored");
+    assert_ne!(carried.state(), State::Resolved);
+    assert_eq!(carried.resolved_at(), None);
+}
+
+/// The control: a fresh run that measures the unit running does resolve it.
+///
+/// Without this the rule above would be satisfied by a ledger that never resolves anything.
+#[test]
+fn a_fresh_run_that_measures_the_unit_active_resolves_it() {
+    let ledger = ledger_of(&broken());
+    let healthy = compare(&declared(), &fresh_active(), WINDOW, NOW).expect("a declared subject");
+    assert!(
+        healthy.rows().is_empty(),
+        "a fresh run with the unit running reports nothing"
+    );
+
+    let outcome = merge(&ledger, &healthy, NOW);
+    assert_eq!(outcome.held(), 0, "there is nothing to hold back");
+    assert_eq!(outcome.resolved().len(), 1, "the entry is resolved");
+    assert_eq!(outcome.resolved()[0].state(), State::Resolved);
+    assert!(
+        outcome.resolved()[0].resolved_at().is_some(),
+        "resolved at the instant supplied"
     );
 }
