@@ -25,6 +25,7 @@ members = [
     "crates/crosspost-normalize",
     "crates/event-dedupe",
     "crates/decision-cache-hysteresis",
+    "crates/execution-gate",
 ]
 
 [workspace.package]
