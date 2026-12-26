@@ -138,6 +138,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "evidence-manifest"
+version = "0.1.0"
+dependencies = [
+ "canonical-json",
+ "hmac",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "fallible-iterator"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
