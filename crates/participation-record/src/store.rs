@@ -211,7 +211,8 @@ impl Ledger {
     /// # Errors
     ///
     /// Whatever [`Participant::validate`] refuses, [`Error::DuplicateParticipant`] when the identifier
-    /// is already held, or [`Error::ConflictingClaim`] when a claim is already held by somebody else.
+    /// is already held, or [`Error::ConflictingClaim`] when a claim is already held by somebody else or
+    /// the participant's identifier is already held as somebody else's claim.
     pub fn insert_participant(
         &mut self,
         rules: &Rules,
@@ -224,6 +225,7 @@ impl Ledger {
         for claim in &participant.claims {
             self.refuse_foreign_claim(&participant.id, claim)?;
         }
+        self.refuse_claimed_identifier(&participant)?;
         self.participants
             .insert(participant.id.clone(), participant);
         Ok(())
@@ -254,6 +256,10 @@ impl Ledger {
         for claim in &participant.claims {
             self.refuse_foreign_claim(&participant.id, claim)?;
         }
+        // An update cannot move the identifier, so this cannot introduce a new collision through this
+        // API. It is checked anyway because a ledger is loaded from a store: state written before this
+        // rule existed, or by another writer, has to be caught when it is next written, not trusted.
+        self.refuse_claimed_identifier(&participant)?;
         self.participants
             .insert(participant.id.clone(), participant);
         Ok(())
@@ -279,6 +285,37 @@ impl Ledger {
         }
         if self.participants.contains_key(&claim.identifier) && claim.identifier != claiming {
             return Err(conflict(&claim.identifier));
+        }
+        Ok(())
+    }
+
+    /// Refuse a canonical identifier that another participant already claims on a platform.
+    ///
+    /// The mirror of [`Self::refuse_foreign_claim`], and the reason it is needed is **order**. A
+    /// platform claim naming a token was refused when the participant that owns that token already
+    /// existed, while the same pair arriving the other way round was accepted: which of the two rows
+    /// was written first decided the answer. A record whose purpose is checkable attribution cannot
+    /// have an answer that depends on write order, and two rows written months apart on two machines
+    /// is exactly how the two orders occur in practice.
+    ///
+    /// The collision is reported the same way from either direction - the claim's platform and
+    /// identifier, the participant holding it, and the participant that wanted the token - so a
+    /// consumer reading a refusal does not have to know which row arrived first.
+    fn refuse_claimed_identifier(&self, participant: &Participant) -> Result<(), Error> {
+        for other in self.participants.values() {
+            if other.id == participant.id {
+                continue;
+            }
+            for claim in &other.claims {
+                if claim.identifier == participant.id {
+                    return Err(Error::ConflictingClaim {
+                        platform: claim.platform.clone(),
+                        identifier: claim.identifier.clone(),
+                        held_by: other.id.clone(),
+                        claimed_by: participant.id.clone(),
+                    });
+                }
+            }
         }
         Ok(())
     }

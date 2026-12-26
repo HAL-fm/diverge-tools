@@ -322,6 +322,100 @@ fn a_claim_must_not_be_another_participants_identifier() {
     );
 }
 
+/// The other insertion order, and the one that was missing.
+///
+/// The case above covers a claim that arrives after the participant it names. This covers a
+/// participant that arrives after a claim on the identifier it wants. Both are the same collision,
+/// and before the fix only one of them was refused, so the ledger's answer depended on which row was
+/// written first.
+#[test]
+fn a_participant_must_not_arrive_on_another_participants_claim() {
+    let rules = rules();
+    let mut ledger = Ledger::new();
+    ledger
+        .insert_participant(
+            &rules,
+            ada(&rules).with_claim(claim("chat", "diverge:participant:grace")),
+        )
+        .expect("a claim on a token no participant holds is recorded");
+    let error = ledger
+        .insert_participant(
+            &rules,
+            Participant::new(&rules, "grace", Kind::Human, "Grace Hopper").expect("a participant"),
+        )
+        .expect_err("a refusal");
+    assert_eq!(error.code(), "conflicting_claim");
+    assert_eq!(
+        error,
+        Error::ConflictingClaim {
+            platform: "chat".to_owned(),
+            identifier: "diverge:participant:grace".to_owned(),
+            held_by: "diverge:participant:ada-lovelace".to_owned(),
+            claimed_by: "diverge:participant:grace".to_owned(),
+        }
+    );
+    assert_eq!(
+        ledger.participant_count(),
+        1,
+        "the refused write is not applied"
+    );
+}
+
+/// The property, rather than either case: the order must not decide the answer.
+#[test]
+fn the_order_the_two_rows_arrive_in_does_not_change_the_refusal() {
+    let rules = rules();
+    let token = "diverge:participant:grace";
+
+    let mut claim_first = Ledger::new();
+    claim_first
+        .insert_participant(&rules, ada(&rules).with_claim(claim("chat", token)))
+        .expect("a claim on a token no participant holds is recorded");
+    let refused_participant = claim_first
+        .insert_participant(
+            &rules,
+            Participant::new(&rules, "grace", Kind::Human, "Grace Hopper").expect("a participant"),
+        )
+        .expect_err("the participant whose identifier that is must be refused");
+
+    let mut participant_first = Ledger::new();
+    participant_first
+        .insert_participant(
+            &rules,
+            Participant::new(&rules, "grace", Kind::Human, "Grace Hopper").expect("a participant"),
+        )
+        .expect("it records");
+    let refused_claim = participant_first
+        .insert_participant(&rules, ada(&rules).with_claim(claim("chat", token)))
+        .expect_err("the claim on another participant's identifier must be refused");
+
+    // The refusal names different roles depending on who was writing - whoever is writing is
+    // `claimed_by`, whoever is already there is `held_by` - so the pair is compared as a set.
+    fn collision(error: &Error) -> (String, String, String) {
+        match error {
+            Error::ConflictingClaim {
+                platform,
+                identifier,
+                held_by,
+                claimed_by,
+            } => {
+                let mut pair = [held_by.clone(), claimed_by.clone()];
+                pair.sort();
+                (platform.clone(), identifier.clone(), pair.join(" "))
+            }
+            other => panic!("expected a conflicting claim, got {other:?}"),
+        }
+    }
+
+    assert_eq!(refused_participant.code(), "conflicting_claim");
+    assert_eq!(refused_claim.code(), "conflicting_claim");
+    assert_eq!(
+        collision(&refused_participant),
+        collision(&refused_claim),
+        "the same collision must be reported the same way whichever row arrived first"
+    );
+}
+
 #[test]
 fn a_participant_cannot_be_recorded_twice() {
     let rules = rules();
