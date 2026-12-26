@@ -114,13 +114,17 @@ pub enum ReasonCode {
     GateError,
     /// An answer the gate needs was not in the response.
     MissingAnswer,
+    /// The policy pinned a question-set version the loaded set is not.
+    QuestionsVersionMismatch,
+    /// The service answered with a model other than the pinned one, or with an alias.
+    ModelVersionMismatch,
     /// The state could not be derived, or the mode is not one the boundary knows.
     StateError,
 }
 
 impl ReasonCode {
     /// Every code, in the reference's order.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 19] = [
         Self::GateDisabled,
         Self::RemediationNotEnabledByPolicy,
         Self::NoThresholdsDeclared,
@@ -137,6 +141,8 @@ impl ReasonCode {
         Self::GateBadRequest,
         Self::GateError,
         Self::MissingAnswer,
+        Self::QuestionsVersionMismatch,
+        Self::ModelVersionMismatch,
         Self::StateError,
     ];
 
@@ -162,6 +168,8 @@ impl ReasonCode {
             Self::GateBadRequest => "gate_bad_request",
             Self::GateError => "gate_error",
             Self::MissingAnswer => "missing_answer",
+            Self::QuestionsVersionMismatch => "questions_version_mismatch",
+            Self::ModelVersionMismatch => "model_version_mismatch",
             Self::StateError => "state_error",
         }
     }
@@ -463,6 +471,15 @@ impl<'a> Gate<'a> {
         let thresholds =
             remediation.map_or_else(Thresholds::default, |action| policy.thresholds_for(action));
 
+        // A threshold that is not a probability is a policy the caller must fix, not a judgement to
+        // withhold: refusing here is the same class of failure as an unpinned model.
+        if let Some(name) = thresholds.invalid() {
+            return Err(Error::new(format!(
+                "threshold '{name}' for action '{}' is not a probability in [0, 1]",
+                policy.target_action
+            )));
+        }
+
         let config_block = if remediation.is_none() {
             Some(ReasonCode::RemediationNotEnabledByPolicy)
         } else if thresholds.is_empty() {
@@ -514,6 +531,24 @@ impl<'a> Gate<'a> {
         };
 
         let model = pin_model(gate.model.as_deref())?;
+
+        // A policy that pinned a version is asking for *that* set. Answering with another one is a
+        // judgement about different questions, whatever the scores say.
+        if let Some(declared) = gate.questions_version.as_deref()
+            && declared != self.questions.version
+        {
+            decline(
+                &mut decision,
+                ReasonCode::QuestionsVersionMismatch,
+                true,
+                None,
+                &format!(
+                    "questions_version_mismatch: policy pinned '{declared}', loaded set is '{}'",
+                    self.questions.version
+                ),
+            );
+            return Ok(apply_shadow(decision, shadow));
+        }
 
         let missing = self.questions.misses(&REQUIRED_QUESTIONS);
         if !missing.is_empty() {
@@ -599,7 +634,22 @@ impl<'a> Gate<'a> {
         };
 
         // ---- read the answers -------------------------------------------
-        decision.model_version = Some(response.model.clone().unwrap_or_else(|| model.clone()));
+        // The service says which model answered. If it says something other than what was pinned — or
+        // names an alias — the thresholds being applied were calibrated against a different model, and
+        // the judgement is refused rather than recorded.
+        if let Some(reported) = response.model.as_deref()
+            && (reported != model || reported.ends_with("-latest"))
+        {
+            decline(
+                &mut decision,
+                ReasonCode::ModelVersionMismatch,
+                true,
+                None,
+                &format!("model_version_mismatch: pinned '{model}', answered '{reported}'"),
+            );
+            return Ok(apply_shadow(decision, shadow));
+        }
+        decision.model_version = Some(model.clone());
         decision.usage = response.usage.clone();
         for (id, answer) in &response.answers {
             decision.raw_answers.insert(id.clone(), answer.to_json());
@@ -649,56 +699,78 @@ impl<'a> Gate<'a> {
         }
 
         // ---- every threshold can only withhold --------------------------
+        //
+        // Each check asks the same question of its score: is it a probability? A value that is not one
+        // fails the check rather than sliding past the comparison.
         let mut failed: Vec<Check> = Vec::new();
         if let Some(minimum) = thresholds.min_severity_confidence {
-            let got = decision.severity_confidence.unwrap_or(0.0);
-            if got < minimum {
-                failed.push(check(
+            match probability(decision.severity_confidence) {
+                Some(got) if got >= minimum => {}
+                Some(got) => failed.push(check(
                     "min_severity_confidence",
                     json!(round4(got)),
                     json!(minimum),
                     "lt",
-                ));
+                )),
+                None => failed.push(check(
+                    "min_severity_confidence",
+                    actual(decision.severity_confidence),
+                    json!(minimum),
+                    "invalid",
+                )),
             }
         }
         if let Some(minimum) = thresholds.min_restart_would_help {
-            let failed_check = match help {
-                Some(value) => value < minimum,
-                None => true,
-            };
-            if failed_check {
-                failed.push(check(
+            match probability(help) {
+                Some(value) if value >= minimum => {}
+                Some(value) => failed.push(check(
                     "min_restart_would_help",
-                    help.map_or(Json::Null, |value| json!(value)),
+                    json!(value),
                     json!(minimum),
                     "lt",
-                ));
+                )),
+                None => failed.push(check(
+                    "min_restart_would_help",
+                    actual(help),
+                    json!(minimum),
+                    "invalid",
+                )),
             }
         }
         if let Some(maximum) = thresholds.max_restart_discards_state {
-            let failed_check = match discards {
-                Some(value) => value > maximum,
-                None => true,
-            };
-            if failed_check {
-                failed.push(check(
+            match probability(discards) {
+                Some(value) if value <= maximum => {}
+                Some(value) => failed.push(check(
                     "max_restart_discards_state",
-                    discards.map_or(Json::Null, |value| json!(value)),
+                    json!(value),
                     json!(maximum),
                     "gt",
-                ));
+                )),
+                None => failed.push(check(
+                    "max_restart_discards_state",
+                    actual(discards),
+                    json!(maximum),
+                    "invalid",
+                )),
             }
         }
-        if let Some(minimum) = thresholds.min_is_transient
-            && let Some(transient) = answer("is_transient").and_then(Answer::noul)
-            && transient < minimum
-        {
-            failed.push(check(
-                "min_is_transient",
-                json!(transient),
-                json!(minimum),
-                "lt",
-            ));
+        if let Some(minimum) = thresholds.min_is_transient {
+            // A declared threshold whose question went unanswered withholds: silence is not a pass.
+            match probability(answer("is_transient").and_then(Answer::noul)) {
+                Some(value) if value >= minimum => {}
+                Some(value) => failed.push(check(
+                    "min_is_transient",
+                    json!(value),
+                    json!(minimum),
+                    "lt",
+                )),
+                None => failed.push(check(
+                    "min_is_transient",
+                    actual(answer("is_transient").and_then(Answer::noul)),
+                    json!(minimum),
+                    "invalid",
+                )),
+            }
         }
 
         let permitted: Vec<String> = gate.allowed_severities.clone().unwrap_or_else(|| {
@@ -844,6 +916,24 @@ fn check(name: &str, actual: Json, threshold: Json, comparison: &'static str) ->
         actual,
         threshold,
         comparison,
+    }
+}
+
+/// A judgement score is a probability in `[0, 1]`, and anything else is not a score.
+///
+/// This is the difference between a threshold that withholds and one that cannot: `NaN < minimum` is
+/// false in every language that gets this wrong, and `7.0` clears any minimum you like. A value that is
+/// not a probability fails the check it is compared against, whatever the comparison is.
+fn probability(value: Option<f64>) -> Option<f64> {
+    value.filter(|value| value.is_finite() && (0.0..=1.0).contains(value))
+}
+
+/// The evidence, rendered honestly: a non-finite value cannot be a JSON number, so it travels as text.
+fn actual(value: Option<f64>) -> Json {
+    match value {
+        Some(value) if value.is_finite() => json!(value),
+        Some(value) => json!(value.to_string()),
+        None => Json::Null,
     }
 }
 

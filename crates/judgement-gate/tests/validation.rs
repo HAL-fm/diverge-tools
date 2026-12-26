@@ -264,6 +264,24 @@ fn a_threshold_that_is_not_a_number_is_refused() {
 }
 
 #[test]
+fn a_threshold_outside_the_unit_interval_is_refused_at_parse() {
+    for bad in [7.0, -5.0, 1.5] {
+        let mut raw = valid_policy();
+        raw["decision_gate"]["thresholds"]["restart_container"]["min_severity_confidence"] =
+            json!(bad);
+        let error = Policy::from_json(&raw).expect_err("a threshold that is not a probability");
+        assert!(error.to_string().contains("[0, 1]"), "{bad}: {error}");
+    }
+    // The upper and lower edges are probabilities.
+    for good in [0.0, 1.0] {
+        let mut raw = valid_policy();
+        raw["decision_gate"]["thresholds"]["restart_container"]["min_severity_confidence"] =
+            json!(good);
+        assert!(Policy::from_json(&raw).is_ok(), "{good} was refused");
+    }
+}
+
+#[test]
 fn a_negative_or_fractional_cap_is_refused() {
     let mut raw = valid_policy();
     raw["auto_remediation"]["max_restarts_per_hour"] = json!(-1);

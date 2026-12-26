@@ -35,6 +35,27 @@ impl Thresholds {
             && self.min_is_transient.is_none()
     }
 
+    /// The name of the first threshold that is not a probability in `[0, 1]`, if any.
+    ///
+    /// A threshold of `NaN` compares false against everything, so it would withhold nothing; a threshold of
+    /// `7.0` would withhold everything. Neither is a policy, and both are refused.
+    #[must_use]
+    pub fn invalid(&self) -> Option<&'static str> {
+        let values = [
+            ("min_severity_confidence", self.min_severity_confidence),
+            ("min_restart_would_help", self.min_restart_would_help),
+            (
+                "max_restart_discards_state",
+                self.max_restart_discards_state,
+            ),
+            ("min_is_transient", self.min_is_transient),
+        ];
+        values.into_iter().find_map(|(name, value)| match value {
+            Some(value) if !(value.is_finite() && (0.0..=1.0).contains(&value)) => Some(name),
+            _ => None,
+        })
+    }
+
     /// The thresholds as the ledger records them.
     #[must_use]
     pub fn to_json(&self) -> BTreeMap<String, f64> {
@@ -308,6 +329,11 @@ fn thresholds_for(action: &str, raw: &Json) -> Result<Thresholds, PolicyError> {
                 )));
             }
         };
+        if !(number.is_finite() && (0.0..=1.0).contains(&number)) {
+            return Err(PolicyError::new(format!(
+                "thresholds.{action}.{name} is {number}, which is not a probability in [0, 1]"
+            )));
+        }
         match name.as_str() {
             "min_severity_confidence" => thresholds.min_severity_confidence = Some(number),
             "min_restart_would_help" => thresholds.min_restart_would_help = Some(number),

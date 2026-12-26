@@ -41,7 +41,12 @@
 //!   they do not name — addresses in IPv6, card numbers, private keys, JSON log lines carrying a secret
 //!   under a key. This is stricter than the reference and it changes the token for an address from
 //!   `[internal-ip]` only if the address is not already gone, which it is: the reference's rule runs
-//!   first, so its token survives.
+//!   first, so its token survives. If the catalogue cannot be built the preview is dropped entirely
+//!   rather than falling back to the three rules: text the catalogue never saw is not a preview.
+//! * **Three gaps in the reference's rules are closed here**, each with a regression test: the
+//!   credential value class spans a base64 body (`/`, `+`, `=`) instead of stopping at the first slash;
+//!   a private-key body is masked from its header to its footer, or to the end of a truncated line; and
+//!   `key is <value>` masks the value rather than the word `is` that follows the key.
 //! * **A malformed envelope is an error.** The reference reads missing fields as `None` and wrong types
 //!   through Python's truthiness (`bool("false")` is `True`). Here a nested object of the wrong type, or
 //!   a non-boolean error flag, refuses the whole state rather than producing a plausible one: a gate
@@ -213,18 +218,39 @@ pub fn sanitize_message(raw: &str) -> String {
     if raw.is_empty() {
         return String::new();
     }
-    let cleaned = IPV4.replace_all(raw, "[internal-ip]");
+    let cleaned = PRIVATE_KEY.replace_all(raw, "[REDACTED:private-key]");
+    let cleaned = IPV4.replace_all(&cleaned, "[internal-ip]");
+    let cleaned = KEY_IS.replace_all(&cleaned, "${1}=[REDACTED]");
     let cleaned = CREDENTIAL.replace_all(&cleaned, "${1}=[REDACTED]");
     let cleaned = PATH.replace_all(&cleaned, "${2}");
     cleaned.trim().to_owned()
 }
+
+/// A private-key body, header to footer, or to the end of the text when the preview is truncated.
+///
+/// Before the other rules, because a key body is base64: the credential rule has no keyword to find in
+/// it, and the path rule would happily cut it in half at a `/`.
+static PRIVATE_KEY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\z)",
+    )
+    .expect("the private-key pattern compiles")
+});
+
+/// `key is <value>` as well as `key=<value>`: prose puts a word between the key and its value.
+static KEY_IS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(Bearer|token|secret|password|key)\s+is\s+[a-zA-Z0-9_\-./+=]+")
+        .expect("the key-is pattern compiles")
+});
 
 static IPV4: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b").expect("the address pattern compiles")
 });
 
 static CREDENTIAL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)(Bearer|token|secret|password|key)[=:\s]+[a-zA-Z0-9_\-\.]+")
+    // `/`, `+` and `=` are added to the reference's value class: a base64 secret is a secret, and the
+    // reference's class stopped at the first `/`, leaving most of one in the clear.
+    Regex::new(r"(?i)(Bearer|token|secret|password|key)[=:\s]+[a-zA-Z0-9_\-./+=]+")
         .expect("the credential pattern compiles")
 });
 
@@ -293,7 +319,7 @@ pub fn derive_state(envelope: &Json, mode: Mode) -> Result<GateState, Error> {
 
     if mode == Mode::SanitizedContent {
         let raw = text(&event_meta, "raw_message")?.unwrap_or_default();
-        state.sanitized_preview = Some(preview(&raw));
+        state.sanitized_preview = preview(&raw);
     }
     Ok(state)
 }
@@ -320,22 +346,16 @@ fn text(object: &Map<String, Json>, key: &str) -> Result<Option<String>, Error> 
 
 /// The preview: the reference's rules, then the catalogue, then the cap.
 ///
-/// # Errors
-/// Only a catalogue that cannot be built. It is embedded and constant, so this returns `None` in
-/// practice rather than failing a decision; the caller treats that as "no preview" rather than as
-/// permission to send the raw line.
+/// `None` when the redaction catalogue cannot be built. The alternative — sending the text the
+/// reference's three rules produced — is text the catalogue never saw, and a preview that is only
+/// partly checked is worse than no preview: it looks sanitised.
 #[must_use]
-pub fn preview(raw: &str) -> String {
+pub fn preview(raw: &str) -> Option<String> {
     let sanitized = sanitize_message(raw);
-    let redacted = match redact::Redactor::defaults() {
-        Ok(redactor) => redactor
-            .redact_text(&sanitized)
-            .text()
-            .map(str::to_owned)
-            .unwrap_or(sanitized),
-        Err(_) => sanitized,
-    };
-    cut(&redacted, MAX_PREVIEW_CHARS)
+    let redactor = redact::Redactor::defaults().ok()?;
+    let redaction = redactor.redact_text(&sanitized);
+    let redacted = redaction.text().unwrap_or(&sanitized).to_owned();
+    Some(cut(&redacted, MAX_PREVIEW_CHARS))
 }
 
 /// Truncate to `limit` characters without cutting a mask in half.

@@ -186,6 +186,13 @@ impl StubClient {
         }
     }
 
+    fn with_model(mut self, model: Option<&str>) -> Self {
+        if let Some(response) = self.response.as_mut() {
+            response.model = model.map(str::to_owned);
+        }
+        self
+    }
+
     fn call_count(&self) -> usize {
         self.calls.lock().expect("calls").len()
     }
@@ -745,6 +752,209 @@ fn a_decision_id_is_stable_and_takes_the_window() {
     assert_eq!(one.len(), 16);
     assert_ne!(one, decision_id("fp", &thresholds, MODEL, "v2", None));
     assert_ne!(one, decision_id("fp", &thresholds, MODEL, "v1", Some(7)));
+}
+
+// --- a score that is not a probability ---------------------------------------
+
+fn with_score(field: &str, value: Option<f64>) -> BTreeMap<String, Answer> {
+    let mut answers = answers_with(0.95, 0.91, 0.08, "critical");
+    match field {
+        "min_severity_confidence" => {
+            answers.insert(
+                "severity".to_owned(),
+                Answer::Choice {
+                    choice: "critical".to_owned(),
+                    confidence: value,
+                    probabilities: BTreeMap::new(),
+                },
+            );
+        }
+        "min_restart_would_help" => {
+            answers.insert(
+                "restart_would_help".to_owned(),
+                Answer::Noul { noul: value },
+            );
+        }
+        "max_restart_discards_state" => {
+            answers.insert(
+                "restart_discards_state".to_owned(),
+                Answer::Noul { noul: value },
+            );
+        }
+        _ => {
+            answers.insert("is_transient".to_owned(), Answer::Noul { noul: value });
+        }
+    }
+    answers
+}
+
+fn every_threshold() -> Json {
+    json!({"thresholds": {"restart_container": {
+        "min_severity_confidence": 0.9,
+        "min_restart_would_help": 0.85,
+        "max_restart_discards_state": 0.15,
+        "min_is_transient": 0.5
+    }}})
+}
+
+#[test]
+fn a_score_that_is_not_a_probability_cannot_pass_a_threshold() {
+    // `NaN < minimum` is false, and 7.0 clears any minimum: both would have passed the comparison and
+    // granted the action. A value outside [0, 1] is not a score, so it fails the check it is put to.
+    for field in [
+        "min_severity_confidence",
+        "min_restart_would_help",
+        "max_restart_discards_state",
+        "min_is_transient",
+    ] {
+        for value in [
+            f64::NAN,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            7.0,
+            -5.0,
+            1.0001,
+        ] {
+            let (_, decision) = run(with_score(field, Some(value)), every_threshold());
+            assert_eq!(decision.action(), "none", "{field} accepted {value}");
+            assert_eq!(
+                decision.reason_code,
+                Some(ReasonCode::ThresholdFailed),
+                "{field} = {value}"
+            );
+            let named = decision
+                .failed_checks
+                .iter()
+                .find(|check| check.check == field)
+                .unwrap_or_else(|| {
+                    panic!(
+                        "{field} = {value} was not named: {:?}",
+                        decision.failed_checks
+                    )
+                });
+            assert_eq!(named.comparison, "invalid", "{field} = {value}");
+        }
+    }
+}
+
+#[test]
+fn a_declared_threshold_with_no_answer_withholds() {
+    // Silence is not a pass: a policy that asks about transience and gets no answer cannot conclude that
+    // the condition clears on its own.
+    let (_, decision) = run(with_score("min_is_transient", None), every_threshold());
+    assert_eq!(decision.action(), "none");
+    let named = decision
+        .failed_checks
+        .iter()
+        .find(|check| check.check == "min_is_transient")
+        .expect("the missing answer is named");
+    assert_eq!(named.actual, Json::Null);
+    assert_eq!(named.comparison, "invalid");
+}
+
+#[test]
+fn a_threshold_that_is_not_a_probability_is_a_configuration_error() {
+    // Straight at the struct, bypassing the parser: an invalid threshold cannot be applied, so the gate
+    // refuses rather than deciding on a comparison it cannot evaluate.
+    let client = StubClient::answering(answers());
+    for bad in [f64::NAN, f64::INFINITY, 7.0, -0.5] {
+        let mut broken = policy(json!({}));
+        broken.gate.thresholds.insert(
+            "restart_container".to_owned(),
+            judgement_gate::Thresholds {
+                min_severity_confidence: Some(bad),
+                ..judgement_gate::Thresholds::default()
+            },
+        );
+        match Gate::new(&questions(), &client).evaluate(&envelope("x"), &broken, false) {
+            Err(Error { detail }) => {
+                assert!(detail.contains("[0, 1]"), "{bad}: {detail}");
+            }
+            Ok(decision) => panic!("{bad} was applied: {decision:?}"),
+        }
+    }
+    assert_eq!(client.call_count(), 0);
+}
+
+// --- the pins are enforced, not just recorded --------------------------------
+
+#[test]
+fn a_policy_pinned_to_another_question_version_does_not_act() {
+    let client = StubClient::answering(answers());
+    let mut raw = json!({
+        "version": "v9",
+        "model": MODEL,
+        "questions": {
+            "fault_class": {"type": "choice", "instructions": "What kind of fault is this?",
+                "criteria": {"memory_ceiling": "memory", "unclassified": "none of these"},
+                "no_match_option": "unclassified"},
+            "severity": {"type": "choice", "instructions": "How bad is this?",
+                "criteria": {"critical": "cannot use", "not_an_incident": "routine"},
+                "no_match_option": "not_an_incident"},
+            "restart_would_help": {"type": "noul", "instructions": "Would a fresh start help?"},
+            "restart_discards_state": {"type": "noul", "instructions": "Would it lose work?"}
+        }
+    })
+    .clone();
+    let other = QuestionSet::from_json(&raw).expect("a valid set at another version");
+    assert_eq!(other.version, "v9");
+
+    let decision = Gate::new(&other, &client)
+        .evaluate(
+            &envelope("x"),
+            &policy(json!({"questions_version": "v1"})),
+            false,
+        )
+        .expect("a decision");
+    assert_eq!(decision.action(), "none");
+    assert_eq!(
+        decision.reason_code,
+        Some(ReasonCode::QuestionsVersionMismatch)
+    );
+    assert!(
+        decision.reason_summary.contains("v9"),
+        "{}",
+        decision.reason_summary
+    );
+    assert_eq!(client.call_count(), 0, "a mismatched set is not sent");
+
+    // With the version matching, the same set judges normally.
+    raw["version"] = json!("v1");
+    let same = QuestionSet::from_json(&raw).expect("the same set at v1");
+    let decision = Gate::new(&same, &client)
+        .evaluate(&envelope("x"), &policy(json!({})), false)
+        .expect("a decision");
+    assert_eq!(client.call_count(), 1);
+    assert_eq!(decision.action(), "restart_container");
+}
+
+#[test]
+fn a_service_that_answers_with_another_model_is_refused() {
+    for reported in ["other-model-9.9.9", "gate-model-latest", ""] {
+        let client = StubClient::answering(answers()).with_model(Some(reported));
+        let decision = run_with(&client, &policy(json!({})), false);
+        assert_eq!(decision.action(), "none", "'{reported}' acted");
+        assert_eq!(
+            decision.reason_code,
+            Some(ReasonCode::ModelVersionMismatch),
+            "'{reported}'"
+        );
+        assert!(decision.decision_unavailable, "'{reported}'");
+        assert!(
+            decision.reason_summary.contains(MODEL),
+            "the refusal names the pinned model: {}",
+            decision.reason_summary
+        );
+    }
+}
+
+#[test]
+fn a_service_that_names_no_model_is_recorded_as_the_pinned_one() {
+    // Absence is not a mismatch: the pin stands, and the record says what was asked for.
+    let client = StubClient::answering(answers()).with_model(None);
+    let decision = run_with(&client, &policy(json!({})), false);
+    assert_eq!(decision.action(), "restart_container");
+    assert_eq!(decision.model_version.as_deref(), Some(MODEL));
 }
 
 #[test]

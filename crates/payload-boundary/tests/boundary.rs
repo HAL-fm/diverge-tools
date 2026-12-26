@@ -101,8 +101,9 @@ fn a_benign_preview_is_the_sanitised_message() {
     let state = derive_state(&envelope(raw), Mode::SanitizedContent).expect("a state");
     assert_eq!(state.sanitized_preview.as_deref(), Some(raw));
     assert_eq!(
-        state.sanitized_preview.as_deref(),
-        Some(preview(raw).as_str())
+        state.sanitized_preview,
+        preview(raw),
+        "the state carries exactly what the preview function returns"
     );
 }
 
@@ -227,6 +228,69 @@ fn the_rules_run_in_the_reference_order() {
     assert_eq!(
         sanitize_message(line),
         "GET api/[internal-ip]/key.pem token=[REDACTED]"
+    );
+}
+
+#[test]
+fn a_base64_secret_is_masked_whole() {
+    // The reference's value class stopped at the first `/`, so a long base64 secret was masked only as far
+    // as its first slash and the rest rode along. Fixture is a made-up key shaped like a real one.
+    let line = "AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
+    let preview = preview(line).expect("a preview");
+    for fragment in ["wJalrXUtnFEMI", "K7MDENG", "bPxRfiCYEXAMPLEKEY"] {
+        assert!(!preview.contains(fragment), "{fragment} leaked: {preview}");
+    }
+    assert!(
+        preview.contains("ACCESS_"),
+        "the key name survives: {preview}"
+    );
+
+    // And the reference's own rule, without the catalogue behind it: the class has to reach the end of a
+    // base64 value, or the sanitiser leaves most of the secret in the string it hands on.
+    assert_eq!(
+        sanitize_message(line),
+        "AWS_SECRET_ACCESS_KEY=[REDACTED]",
+        "the value class must span a base64 body"
+    );
+}
+
+#[test]
+fn a_private_key_body_is_masked_header_to_footer() {
+    let body = "MIIEowIBAAKCAQEAx7Vv9Qk2mNpQ0rS3tU4vW5xY6zA7bC8dE9fF0gH1iJ2kL3mN4oP5qR6sT";
+    let line = format!(
+        "starting -----BEGIN RSA PRIVATE KEY-----\n{body}\n-----END RSA PRIVATE KEY----- done"
+    );
+    let preview = preview(&line).expect("a preview");
+    assert!(!preview.contains(body), "{preview}");
+    assert!(!preview.contains("BEGIN RSA"), "{preview}");
+    assert!(preview.starts_with("starting "), "{preview}");
+    assert!(preview.ends_with(" done"), "{preview}");
+    assert!(preview.contains("[REDACTED:private-key]"), "{preview}");
+}
+
+#[test]
+fn an_unterminated_private_key_is_masked_to_the_end() {
+    // A truncated log line has no footer; the mask still runs to the end of what is there.
+    let body = "MIIEowIBAAKCAQEAx7Vv9Qk2mNpQ0rS3tU4vW5xY6zA7bC8dE9fF0gH1iJ2kL3mN4oP5q";
+    let preview = preview(&format!("oops -----BEGIN PRIVATE KEY-----\n{body}")).expect("a preview");
+    assert!(!preview.contains("MIIEow"), "{preview}");
+}
+
+#[test]
+fn a_key_written_as_prose_masks_its_value_rather_than_the_word_after_it() {
+    // `key is <secret>`: the reference matched `key` + whitespace + the next word, so it masked `is` and left
+    // the secret in the clear.
+    let preview = preview("the api key is skZ9yX8wV7uT6sR5qP4oN3").expect("a preview");
+    assert!(!preview.contains("skZ9yX8wV7uT6sR5qP4oN3"), "{preview}");
+    assert!(preview.contains("key=[REDACTED]"), "{preview}");
+    assert!(
+        !preview.contains("is=[REDACTED]"),
+        "the word was masked, not the value: {preview}"
+    );
+    assert_eq!(
+        sanitize_message("the api key is skZ9yX8wV7uT6sR5qP4oN3"),
+        "the api key=[REDACTED]",
+        "the prose form masks the value, not the word between"
     );
 }
 
