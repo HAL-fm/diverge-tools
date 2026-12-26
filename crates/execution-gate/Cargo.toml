@@ -1,0 +1,11 @@
+[package]
+name = "execution-gate"
+version = "0.1.0"
+description = "A two-condition execution gate: an execute mode and an allowlist that must both hold, config refused at construction, extra conditions that can only withhold, and a capped execution outcome"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
