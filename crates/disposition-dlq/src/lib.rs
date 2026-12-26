@@ -189,6 +189,13 @@ pub enum Refusal {
     OutcomeAbandoned(String),
     /// The attempt number is exhausted, so no further retry can be numbered.
     AttemptExhausted,
+    /// A record that is a retry was offered as an original, so it was refused.
+    ///
+    /// A retry links to the record it retries and is created by [`Queue::requeue`]. A record that
+    /// carries a link, or is numbered past the first attempt, is not an original and must not enter the
+    /// queue as one: landing it would put a retry in the chain with no original beneath it, which is the
+    /// one shape the linking rule exists to make impossible.
+    RetryAsRoot(String),
     /// An allow list named no fields, so no notice could ever be built from it.
     EmptyAllowance,
     /// An allow list named the same field twice.
@@ -221,6 +228,7 @@ impl Refusal {
             Self::UnknownOutcome(_) => "unknown_outcome",
             Self::OutcomeAbandoned(_) => "outcome_abandoned",
             Self::AttemptExhausted => "attempt_exhausted",
+            Self::RetryAsRoot(_) => "retry_as_root",
             Self::EmptyAllowance => "empty_allowance",
             Self::DuplicateAllowance(_) => "duplicate_allowance",
             Self::EmptyNotice => "empty_notice",
@@ -290,6 +298,11 @@ impl fmt::Display for Refusal {
             Self::AttemptExhausted => {
                 f.write_str("the attempt number is exhausted; no further retry can be numbered")
             }
+            Self::RetryAsRoot(id) => write!(
+                f,
+                "the record {id:?} is a retry, and a retry is created by requeue rather than landed as an \
+                 original"
+            ),
             Self::EmptyAllowance => f.write_str(
                 "an allow list that names no field can never produce a notice, so it is refused",
             ),

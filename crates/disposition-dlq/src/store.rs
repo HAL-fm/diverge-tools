@@ -234,10 +234,18 @@ impl Queue {
     ///
     /// # Errors
     ///
-    /// [`Refusal::DuplicateRecord`] when the identifier is already held - a record is append-only and
-    /// is never rewritten - or [`Refusal::OutcomeAlreadyLanded`] when the outcome already has a
-    /// record, because a second attempt on an outcome is a requeue and not a second original.
+    /// [`Refusal::RetryAsRoot`] when the record is a retry - it carries a `linked_id`, or is numbered
+    /// past the first attempt - because a retry is created by [`Self::requeue`] and never landed
+    /// directly, [`Refusal::DuplicateRecord`] when the identifier is already held - a record is
+    /// append-only and is never rewritten - or [`Refusal::OutcomeAlreadyLanded`] when the outcome
+    /// already has a record, because a second attempt on an outcome is a requeue and not a second
+    /// original.
     pub fn land(&mut self, record: DeadLetter) -> Result<(), Refusal> {
+        // The root check runs first: a retry offered as an original is the specific fault, and
+        // reporting it as a duplicate or a second original would name the wrong thing.
+        if record.linked_id().is_some() || record.attempt() != 1 {
+            return Err(Refusal::RetryAsRoot(record.id().to_owned()));
+        }
         if self.records.contains_key(record.id()) {
             return Err(Refusal::DuplicateRecord(record.id().to_owned()));
         }

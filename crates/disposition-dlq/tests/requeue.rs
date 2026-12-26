@@ -9,7 +9,7 @@
 //! every field it holds, so a difference in any one of them fails the test.
 
 use disposition_dlq::{
-    DeadLetter, DeadLetters, Decision, Disposition, MemoryStore, Reason, Refusal, State,
+    DeadLetter, DeadLetters, Decision, Disposition, MemoryStore, Queue, Reason, Refusal, State,
 };
 
 fn letters() -> DeadLetters<MemoryStore> {
@@ -44,6 +44,44 @@ fn code<T>(result: Result<T, Refusal>) -> &'static str {
         Ok(_) => panic!("expected a refusal"),
         Err(refusal) => refusal.code(),
     }
+}
+
+/// A retry is created by `requeue`, and never landed as an original.
+///
+/// The refusal matters twice over. First, a retry entering the queue as a root would put a record in a
+/// chain with no original beneath it, which is the one shape the linking rule exists to prevent.
+/// Second, the refusal has to leave the queue untouched: a refusal that consumed the outcome would make
+/// the genuine original unlandable afterwards, so the check would have caused the corruption it is
+/// there to stop.
+#[test]
+fn a_retry_cannot_be_landed_as_a_root() {
+    let mut source = Queue::new();
+    source.land(original()).expect("the original lands");
+    let retry = source
+        .requeue("out-1", "2026-12-26T10:05:00Z")
+        .expect("a retry exists");
+
+    // A fresh queue, so being a retry is the only thing wrong with this record: it cannot be refused
+    // as a duplicate identifier or as a second original for an outcome that is already here.
+    let mut fresh = Queue::new();
+    let refusal = fresh
+        .land(retry.clone())
+        .expect_err("a retry is not an original");
+    assert_eq!(refusal.code(), "retry_as_root");
+    assert_eq!(refusal, Refusal::RetryAsRoot(retry.id().to_owned()));
+
+    // Nothing was written, so the outcome is not poisoned and its real original still lands.
+    assert_eq!(fresh.record_count(), 0, "a refused land writes nothing");
+    assert_eq!(fresh.disposition_count(), 0);
+    fresh
+        .land(original())
+        .expect("the original still lands after the refused retry");
+    assert_eq!(fresh.record_count(), 1);
+    assert_eq!(
+        fresh.chain("out-1").len(),
+        1,
+        "the chain is the original alone"
+    );
 }
 
 #[test]
