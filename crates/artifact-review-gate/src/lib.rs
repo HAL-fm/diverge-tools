@@ -207,6 +207,16 @@ impl ChangedFile {
     pub fn changed(&self) -> bool {
         self.additions > 0 || self.deletions > 0
     }
+
+    /// Whether this file was deleted.
+    ///
+    /// A deletion has no blob at head to read, and asking a source for one is how a deletion became a
+    /// "could not read the file" refusal. There is no content to review, which is not the same as content
+    /// nobody can see.
+    #[must_use]
+    pub fn deleted(&self) -> bool {
+        self.patch.is_none() && self.additions == 0 && self.deletions > 0
+    }
 }
 
 /// Why a source could not answer.
@@ -429,12 +439,15 @@ impl Default for Limits {
                     .expect("the default runtime pattern compiles"),
                 Regex::new(r"(^|/)(\.forgejo)$").expect("the default runtime pattern compiles"),
             ],
+            // Case-insensitive, as the reference's `re.I` was: `LOGO.PNG` is a PNG.
             binary_extensions: Regex::new(
-                r"\.(pyc|pyo|so|dylib|dll|o|a|bin|zip|gz|tgz|xz|bz2|7z|png|jpe?g|gif|webp|ico|pdf|woff2?|ttf|otf|mp4|mov|wav|mp3|pt|pth|safetensors|onnx|gguf|npz?|pkl|db|sqlite3?)$",
+                r"(?i)\.(pyc|pyo|so|dylib|dll|o|a|bin|zip|gz|tgz|xz|bz2|7z|png|jpe?g|gif|webp|ico|pdf|woff2?|ttf|otf|mp4|mov|wav|mp3|pt|pth|safetensors|onnx|gguf|npz?|pkl|db|sqlite3?)$",
             )
             .expect("the default binary pattern compiles"),
+            // `(?i)` and `\.env(\..*)?` as well: `.env.local` is the file people actually commit, and
+            // `.ENV` / `SERVER.PEM` / `server.KEY` are the same file on a case-insensitive filesystem.
             credential_shaped: Regex::new(
-                r"(^|/)(\.env|id_rsa|id_ed25519|.*\.pem|.*\.key|secrets?\.ya?ml)$",
+                r"(?i)(^|/)(\.env(\..*)?|id_rsa|id_ed25519|.*\.pem|.*\.key|secrets?\.ya?ml)$",
             )
             .expect("the default credential pattern compiles"),
         }
@@ -521,7 +534,11 @@ impl<'a> Gate<'a> {
         // An absent patch is not a binary signal: the forge omits it for a large text file too, and a
         // fifty-line document would be refused as one. Sniff the blob at head instead.
         for file in &files {
-            if file.patch.is_some() || !file.changed() || binary.contains(&file.filename) {
+            if file.patch.is_some()
+                || !file.changed()
+                || file.deleted()
+                || binary.contains(&file.filename)
+            {
                 continue;
             }
             match self.source.blob_head(reference, &file.filename)? {
@@ -572,6 +589,7 @@ impl<'a> Gate<'a> {
             }
             let body = match &file.patch {
                 Some(patch) => patch.clone(),
+                None if file.deleted() => "(deleted)".to_owned(),
                 None => match self.source.blob_head(reference, &file.filename)? {
                     Some(head) => String::from_utf8_lossy(&head).into_owned(),
                     None => {
@@ -644,6 +662,8 @@ pub struct Judgement {
 pub enum SkipReason {
     /// The text held neither keyword.
     Missing,
+    /// A verdict keyword that the clause in front of it negates: "do not approve" is not an approval.
+    Negated,
     /// The text held both keywords: ambiguity is not an approval, and taking the first one would make it
     /// one.
     Ambiguous,
@@ -672,6 +692,7 @@ impl SkipReason {
     pub fn code(&self) -> &'static str {
         match self {
             Self::Missing => "no_verdict",
+            Self::Negated => "negated_verdict",
             Self::Ambiguous => "ambiguous_verdict",
             Self::Unrecognised { .. } => "unrecognised_verdict",
             Self::NoReason => "no_reason",
@@ -685,6 +706,7 @@ impl fmt::Display for SkipReason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Missing => f.write_str("no verdict in the review text"),
+            Self::Negated => f.write_str("the verdict is negated by the clause before it"),
             Self::Ambiguous => f.write_str("both verdicts appear in the review text"),
             Self::Unrecognised { value } => {
                 write!(f, "unrecognised verdict '{value}'")
@@ -709,6 +731,30 @@ static VERDICT_WORDS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\b(APPROVE|REDIRECT)\b").expect("the verdict pattern compiles")
 });
 
+/// Words in front of a verdict that turn it into its own opposite.
+///
+/// A keyword match is a word, not a sentence: `"do not approve this"` contains `approve` and means the
+/// reverse. The reference read the keyword and took the rest as the reason, so a reviewer writing "cannot
+/// approve" produced an approval whose reason was "this".
+static NEGATION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)\b(not|cannot|can't|can’t|don't|don’t|won't|won’t|never|shouldn't|shouldn’t|unable\s+to|no)\b",
+    )
+    .expect("the negation pattern compiles")
+});
+
+/// Whether the clause in front of a keyword negates it.
+///
+/// The clause, not the sentence: `"not only is this correct, approve"` means approve, and a window that
+/// crossed the comma would skip it. The price of the narrower window is a miss on `"it is not the case that
+/// you should approve"`, which is convoluted enough that a reviewer can be asked to say it plainly.
+fn negated(text: &str, keyword_start: usize) -> bool {
+    let start = text[..keyword_start]
+        .rfind([',', ';', ':', '.', '!', '?', '\n'])
+        .map_or(0, |index| index + 1);
+    NEGATION.is_match(&text[start..keyword_start])
+}
+
 /// Read a verdict out of free text: exactly one keyword, and something after it.
 ///
 /// This is the reference's [`parse_verdict`](self) contract with one change: two keywords make the text
@@ -732,10 +778,18 @@ pub fn parse_verdict(text: &str) -> VerdictOutcome {
     match kinds.len() {
         0 => VerdictOutcome::Skip(SkipReason::Missing),
         1 => {
-            let (verdict, _, end) = found[0];
-            match reason_after(text, end) {
-                Some(reason) => VerdictOutcome::Apply(Judgement { verdict, reason }),
-                None => VerdictOutcome::Skip(SkipReason::NoReason),
+            // The first occurrence the clause does not negate, or nothing: a text that only ever says
+            // "cannot approve" has not approved anything.
+            let chosen = found
+                .iter()
+                .find(|(_, start, _)| !negated(text, *start))
+                .map(|(verdict, _, end)| (*verdict, *end));
+            match chosen {
+                Some((verdict, end)) => match reason_after(text, end) {
+                    Some(reason) => VerdictOutcome::Apply(Judgement { verdict, reason }),
+                    None => VerdictOutcome::Skip(SkipReason::NoReason),
+                },
+                None => VerdictOutcome::Skip(SkipReason::Negated),
             }
         }
         _ => VerdictOutcome::Skip(SkipReason::Ambiguous),

@@ -214,6 +214,26 @@ fn binary_extensions_are_refused() {
 
 // ported: review.py::review_story — "sniff the blob at head instead"
 #[test]
+fn binary_extensions_ignore_case() {
+    // The reference compiled its list with `re.I`; a port that dropped it reviews `LOGO.PNG` as text.
+    for path in [
+        "assets/LOGO.PNG",
+        "bundle/a.ZIP",
+        "docs/m.Pdf",
+        "build/module.SO",
+    ] {
+        let source = StubSource::open(vec![ChangedFile::with_patch(
+            path,
+            "no patch worth reading",
+        )]);
+        match refusal(&source) {
+            Refusal::Binary { files } => assert_eq!(files, vec![path.to_owned()], "{path}"),
+            other => panic!("{path} was not refused as binary: {other:?}"),
+        }
+    }
+}
+
+#[test]
 fn a_blob_with_a_nul_byte_is_refused_as_binary() {
     // No patch, a real change, and a NUL in the head: this is the case the extension list cannot see.
     let mut bytes = b"\x7fELF".to_vec();
@@ -254,6 +274,34 @@ fn a_large_text_file_with_no_patch_is_still_reviewable() {
 }
 
 #[test]
+fn a_deleted_file_is_reviewed_rather_than_refused() {
+    // A deletion has no blob at head. Asking a source for one made a deletion look like unreadable content,
+    // and refused the whole change set over a file that is not there any more.
+    let source = StubSource::open(vec![
+        ChangedFile::without_patch("src/removed.rs", 0, 40),
+        ChangedFile::with_patch("src/kept.rs", "+ one"),
+    ]);
+    match screen(&source) {
+        ScreenOutcome::Review(packet) => {
+            assert_eq!(packet.files, 2);
+            assert!(packet.text.contains("(deleted)"), "{}", packet.text);
+            assert!(packet.text.contains("src/kept.rs"), "{}", packet.text);
+        }
+        other => panic!("expected a reviewable packet, got {other:?}"),
+    }
+}
+
+#[test]
+fn an_addition_with_no_patch_is_still_sniffed() {
+    // The deleted-file exemption must not cover a file that was *added*: that one does have a head.
+    let mut bytes = b"text".to_vec();
+    bytes.push(0);
+    let source = StubSource::open(vec![ChangedFile::without_patch("src/new.rs", 10, 0)])
+        .with_blob("src/new.rs", &bytes);
+    assert!(matches!(refusal(&source), Refusal::Binary { .. }));
+}
+
+#[test]
 fn a_blob_that_cannot_be_read_is_refused_rather_than_guessed_at() {
     let source = StubSource::open(vec![ChangedFile::without_patch("src/generated.rs", 40, 2)])
         .with_unreadable_blob("src/generated.rs");
@@ -275,6 +323,11 @@ fn credential_shaped_filenames_are_refused() {
         "certs/server.key",
         "config/secrets.yaml",
         "config/secret.yml",
+        ".env.local",
+        ".env.production",
+        ".ENV",
+        "certs/SERVER.PEM",
+        "certs/server.KEY",
     ] {
         let source = StubSource::open(vec![ChangedFile::with_patch(path, "+ nothing useful")]);
         match refusal(&source) {
@@ -412,6 +465,50 @@ fn two_verdicts_in_one_text_are_ambiguous() {
             VerdictOutcome::Skip(SkipReason::Ambiguous) => {}
             other => panic!("'{text}' produced {other:?}"),
         }
+    }
+}
+
+#[test]
+fn a_negated_verdict_is_not_a_verdict() {
+    // The keyword is a word, not a sentence. `"do not approve this"` contains `approve` and means the
+    // reverse, and the reference read it as an approval whose reason was the word after it.
+    for text in [
+        "do not approve this",
+        "I cannot approve this change; the tests fail",
+        "can't approve — the diff is empty",
+        "don't approve this yet",
+        "won't approve until the tests run",
+        "never approve a change with no commits",
+        "shouldn't approve this",
+        "unable to approve: the diff did not load",
+    ] {
+        match parse_verdict(text) {
+            VerdictOutcome::Skip(SkipReason::Negated) => {}
+            other => panic!("'{text}' produced {other:?}"),
+        }
+    }
+    // The same rule on the other side: "do not redirect" is not a redirect.
+    match parse_verdict("do not redirect this, it is fine") {
+        VerdictOutcome::Skip(SkipReason::Negated) => {}
+        other => panic!("a negated redirect produced {other:?}"),
+    }
+}
+
+#[test]
+fn a_negation_in_another_clause_does_not_reach_the_verdict() {
+    // "not only is this correct" is an affirmation, and a window that crossed the comma would skip it.
+    match parse_verdict("not only is this correct, approve — it matches the story") {
+        VerdictOutcome::Apply(judgement) => assert_eq!(judgement.verdict, Verdict::Approve),
+        other => panic!("expected an approval, got {other:?}"),
+    }
+    match parse_verdict("the tests pass. APPROVE: fine to merge") {
+        VerdictOutcome::Apply(judgement) => assert_eq!(judgement.verdict, Verdict::Approve),
+        other => panic!("expected an approval, got {other:?}"),
+    }
+    // A negation further back in the same sentence still counts.
+    match parse_verdict("this is not ready and I approve nothing about it") {
+        VerdictOutcome::Skip(SkipReason::Negated) => {}
+        other => panic!("expected a negated verdict, got {other:?}"),
     }
 }
 
