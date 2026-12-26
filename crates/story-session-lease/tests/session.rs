@@ -470,6 +470,111 @@ fn the_sweep_returns_an_abandoned_story_to_the_queue() {
     );
 }
 
+/// A story record that accepts a write and ignores it — a workflow rule, a read-only deployment, a
+/// field this process may not set.
+struct StubbornQueue;
+
+impl StoryQueue for StubbornQueue {
+    fn workflow_state(
+        &self,
+        _story_id: &str,
+    ) -> Result<Option<String>, story_session_lease::StoreError> {
+        Ok(Some("Running".to_owned()))
+    }
+
+    fn set_workflow_state(
+        &self,
+        _story_id: &str,
+        _state: &str,
+        _assignee: Option<&str>,
+    ) -> Result<(), story_session_lease::StoreError> {
+        Ok(())
+    }
+
+    fn dead_letter(
+        &self,
+        _story_id: &str,
+        _guidance: &str,
+        _turns: u32,
+    ) -> Result<(), story_session_lease::StoreError> {
+        Ok(())
+    }
+}
+
+#[test]
+fn the_sweep_records_the_story_moving_not_the_session() {
+    // The reaper returns the *story* to the queue; the session was already pending when it ran. A log
+    // that recorded `running -> pending` would say a session changed state when the thing that moved
+    // was the story record — and `Ready` is not a session state at all, which is the tell.
+    let fixture = Fixture::new();
+    fixture.queue.seed(A, "Running");
+    let engine = fixture.enqueued(A);
+    engine.claim(A, "sparky", 0).expect("claims");
+    fixture.clock.advance(1);
+
+    let tick = engine.tick().expect("ticks");
+    assert_eq!(tick.requeued.len(), 1, "one story, one report");
+
+    let history = engine.history(A, 100).expect("history");
+    let last = history.last().expect("a transition");
+    assert_eq!(last.from_state, "Running");
+    assert_eq!(last.to_state, "Ready");
+    assert_eq!(last.actor, "tick");
+    assert_eq!(last.reason, story_session_lease::REQUEUED_AFTER_EXPIRY);
+    assert_eq!(
+        SessionState::parse(&last.to_state),
+        None,
+        "`Ready` is the story record's state, not this machine's"
+    );
+
+    // And the session's own move is recorded separately, before it.
+    assert_eq!(
+        history
+            .iter()
+            .map(|t| (t.from_state.as_str(), t.to_state.as_str()))
+            .collect::<Vec<_>>(),
+        vec![
+            ("", "pending"),
+            ("pending", "claimed"),
+            ("claimed", "pending"),
+            ("Running", "Ready"),
+        ]
+    );
+}
+
+#[test]
+fn a_sweep_does_not_report_a_story_the_record_refused_to_move() {
+    // The queue accepts the write and keeps reporting Running. The session is still returned to
+    // pending — that part is this crate's row — but the sweep must not claim it requeued a story that
+    // did not move, in its result or in the log.
+    let fixture = Fixture::new();
+    let engine = LeaseEngine::new(
+        &fixture.store,
+        &fixture.clock,
+        &fixture.profile,
+        &StubbornQueue,
+        "alice",
+    );
+    engine
+        .enqueue(A, "worker/loop@abc123", "", "")
+        .expect("enqueues");
+    engine.claim(A, "sparky", 0).expect("claims");
+    fixture.clock.advance(1);
+
+    let tick = engine.tick().expect("ticks");
+    assert_eq!(tick.expired(), 1, "the lease did lapse");
+    assert!(tick.requeued.is_empty(), "{:?}", tick.requeued);
+    assert_eq!(
+        engine.session(A).expect("session").state,
+        SessionState::Pending
+    );
+    let history = engine.history(A, 100).expect("history");
+    assert!(
+        !history.iter().any(|t| t.to_state == "Ready"),
+        "no story move was recorded: {history:?}"
+    );
+}
+
 #[test]
 fn the_sweep_reconciles_a_session_against_the_story_record() {
     let fixture = Fixture::new();
@@ -1061,6 +1166,355 @@ fn the_sqlite_store_yields_exactly_one_winner() {
         .expect("a session");
     assert_eq!(session.state, SessionState::Claimed);
     assert_eq!(session.attempt, 1, "one claim, not sixteen");
+    let _ = std::fs::remove_file(&path);
+}
+
+// --- the compare-and-swap, on the store where it is SQL -------------------
+
+#[test]
+fn the_sqlite_store_refuses_a_stale_write() {
+    // Two handles on one file: the first reads a row, the second moves it on, and the first must not be
+    // able to write its snapshot back. This is the predicate in the `UPDATE`, not a lock above it.
+    let path = temp_path("cas-stale");
+    let writer = SqliteStore::open(&path).expect("opens");
+    let other = SqliteStore::open(&path).expect("opens");
+    let clock = ManualClock::at(T0);
+    let profile = Profile::default_profile();
+    let queue = NullQueue;
+    {
+        let engine = LeaseEngine::new(&writer, &clock, &profile, &queue, "alice");
+        engine
+            .enqueue(A, "worker/loop@abc123", "", "")
+            .expect("enqueues");
+        engine.claim(A, "sparky", 0).expect("A claims");
+    }
+    let snapshot = writer.session_by_story(A).expect("reads").expect("a row");
+    assert_eq!(snapshot.attempt, 1);
+
+    clock.advance(60);
+    {
+        let engine = LeaseEngine::new(&other, &clock, &profile, &queue, "alice");
+        engine.tick().expect("expires A's lease");
+        engine.claim(A, "tars", 30).expect("B claims");
+    }
+
+    let mut stale = snapshot.clone();
+    stale.heartbeat_at = Some(T0);
+    stale.updated_at = T0;
+    assert!(
+        !writer
+            .save_if(&stale, SessionState::Claimed, snapshot.attempt)
+            .expect("the store answers"),
+        "a stale snapshot must affect no row"
+    );
+    let row = writer.session_by_story(A).expect("reads").expect("a row");
+    assert_eq!(row.claimed_by.as_deref(), Some("tars"));
+    assert_eq!(row.attempt, 2);
+    assert_eq!(row.heartbeat_at, Some(T0.plus_seconds(60)));
+
+    // The same write with the values the row actually carries does apply, so the refusal above is the
+    // predicate and not a broken statement.
+    let mut current = row.clone();
+    current.last_error = Some("written through the current values".to_owned());
+    assert!(
+        writer
+            .save_if(&current, SessionState::Claimed, current.attempt)
+            .expect("the store answers")
+    );
+    assert_eq!(
+        writer
+            .session_by_story(A)
+            .expect("reads")
+            .expect("a row")
+            .last_error
+            .as_deref(),
+        Some("written through the current values")
+    );
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn the_sqlite_store_only_expires_a_lease_that_has_lapsed() {
+    let path = temp_path("cas-expire");
+    let store = SqliteStore::open(&path).expect("opens");
+    let clock = ManualClock::at(T0);
+    let profile = Profile::default_profile();
+    let queue = NullQueue;
+    let engine = LeaseEngine::new(&store, &clock, &profile, &queue, "alice");
+    engine
+        .enqueue(A, "worker/loop@abc123", "", "")
+        .expect("enqueues");
+    engine.claim(A, "sparky", 30).expect("claims");
+    let snapshot = store.session_by_story(A).expect("reads").expect("a row");
+    let mut expired = snapshot.clone();
+    expired.state = SessionState::Pending;
+    expired.claimed_by = None;
+    expired.lease_expires_at = None;
+
+    assert!(
+        !store
+            .expire_if(&expired, SessionState::Claimed, snapshot.attempt, T0)
+            .expect("the store answers"),
+        "the lease has not lapsed"
+    );
+    clock.advance(30 * 60 + 1);
+    assert!(
+        store
+            .expire_if(
+                &expired,
+                SessionState::Claimed,
+                snapshot.attempt,
+                clock.now()
+            )
+            .expect("the store answers"),
+        "the first sweep takes the row"
+    );
+    assert!(
+        !store
+            .expire_if(
+                &expired,
+                SessionState::Claimed,
+                snapshot.attempt,
+                clock.now()
+            )
+            .expect("the store answers"),
+        "a second sweep holding the same snapshot writes nothing"
+    );
+    assert_eq!(
+        engine.session(A).expect("session").state,
+        SessionState::Pending
+    );
+    // Two entries — the enqueue and the claim. The store moves rows; the engine writes the log, and
+    // this test drives the store directly, which is why the expiry adds no entry of its own.
+    assert_eq!(store.transitions(A, 100).expect("history").len(), 2);
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn a_stale_sweep_cannot_expire_a_session_that_started_after_it_read() {
+    // The state predicate, on its own: the attempt is unchanged and the lease has lapsed, so nothing but
+    // the state the write expects separates the sweep's snapshot from the live row. Without it, a sweep
+    // would drag a running session back to pending.
+    let path = temp_path("cas-state");
+    let store = SqliteStore::open(&path).expect("opens");
+    let clock = ManualClock::at(T0);
+    let profile = Profile::default_profile();
+    let engine = LeaseEngine::new(&store, &clock, &profile, &NullQueue, "alice");
+    engine
+        .enqueue(A, "worker/loop@abc123", "", "")
+        .expect("enqueues");
+    let claimed = engine.claim(A, "sparky", 30).expect("claims");
+    let snapshot = store.session_by_story(A).expect("reads").expect("a row");
+    assert_eq!(snapshot.state, SessionState::Claimed);
+
+    clock.advance(60);
+    engine.start(A, &claimed.token, "working").expect("starts");
+    clock.advance(30 * 60);
+
+    let live = store.session_by_story(A).expect("reads").expect("a row");
+    assert_eq!(live.state, SessionState::Running);
+    assert_eq!(live.attempt, snapshot.attempt, "the attempt is unchanged");
+    assert!(
+        live.lease_expires_at
+            .is_some_and(|expires| expires < clock.now()),
+        "and the lease has lapsed, so the lease predicate alone would allow the write"
+    );
+
+    let mut expired = snapshot.clone();
+    expired.state = SessionState::Pending;
+    expired.claimed_by = None;
+    expired.lease_expires_at = None;
+    assert!(
+        !store
+            .expire_if(
+                &expired,
+                SessionState::Claimed,
+                snapshot.attempt,
+                clock.now()
+            )
+            .expect("the store answers"),
+        "a sweep holding the claimed snapshot cannot expire the running row"
+    );
+    assert_eq!(
+        store
+            .session_by_story(A)
+            .expect("reads")
+            .expect("a row")
+            .state,
+        SessionState::Running
+    );
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn a_stale_sweep_cannot_expire_a_later_claim() {
+    // The attempt is load-bearing on its own. Here the lease predicate cannot save the new owner: its
+    // zero-minute lease has already lapsed by the time the stale sweep writes, so the only thing that
+    // separates the sweep's snapshot from the live row is the attempt it carries.
+    let path = temp_path("cas-attempt");
+    let store = SqliteStore::open(&path).expect("opens");
+    let clock = ManualClock::at(T0);
+    let profile = Profile::default_profile();
+    let engine = LeaseEngine::new(&store, &clock, &profile, &NullQueue, "alice");
+    engine
+        .enqueue(A, "worker/loop@abc123", "", "")
+        .expect("enqueues");
+    engine.claim(A, "sparky", 0).expect("A claims");
+    let stale = store.session_by_story(A).expect("reads").expect("a row");
+    assert_eq!(stale.attempt, 1);
+
+    clock.advance(1);
+    engine.tick().expect("expires A");
+    engine
+        .claim(A, "tars", 0)
+        .expect("B claims, with a lease that lapses at once");
+    clock.advance(1);
+
+    let live = store.session_by_story(A).expect("reads").expect("a row");
+    assert_eq!(live.attempt, 2);
+    assert_eq!(live.claimed_by.as_deref(), Some("tars"));
+    assert!(
+        live.lease_expires_at
+            .is_some_and(|expires| expires < clock.now()),
+        "B's lease has lapsed too, so the lease predicate alone would allow the write"
+    );
+
+    let mut expired = stale.clone();
+    expired.state = SessionState::Pending;
+    expired.claimed_by = None;
+    expired.lease_expires_at = None;
+    assert!(
+        !store
+            .expire_if(&expired, SessionState::Claimed, stale.attempt, clock.now())
+            .expect("the store answers"),
+        "a sweep holding attempt 1 cannot expire attempt 2"
+    );
+    assert_eq!(
+        store
+            .session_by_story(A)
+            .expect("reads")
+            .expect("a row")
+            .claimed_by
+            .as_deref(),
+        Some("tars")
+    );
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn two_sweeps_that_read_before_either_writes_expire_the_lease_once() {
+    // The race, deterministic: both handles read the same expired row, then both try to write it. This is
+    // the only shape in which the predicate is actually exercised — a thread that reads after the other
+    // has written is not racing, it is just late — and it is what the engine-level test below cannot
+    // guarantee on its own.
+    let path = temp_path("cas-read-then-write");
+    let clock = ManualClock::at(T0);
+    {
+        let store = SqliteStore::open(&path).expect("opens");
+        let profile = Profile::default_profile();
+        let engine = LeaseEngine::new(&store, &clock, &profile, &NullQueue, "alice");
+        engine
+            .enqueue(A, "worker/loop@abc123", "", "")
+            .expect("enqueues");
+        engine.claim(A, "sparky", 0).expect("claims");
+    }
+    clock.advance(1);
+    let now = clock.now();
+
+    let barrier = Arc::new(Barrier::new(2));
+    let mut handles = Vec::new();
+    for _ in 0..2 {
+        let path = path.clone();
+        let barrier = Arc::clone(&barrier);
+        handles.push(std::thread::spawn(move || {
+            let store = SqliteStore::open(&path).expect("opens");
+            let stale = store.working_with_expired_lease(now).expect("reads");
+            assert_eq!(stale.len(), 1, "both sweeps see the expired row");
+            let session = stale.into_iter().next().expect("a row");
+            let mut expired = session.clone();
+            expired.state = SessionState::Pending;
+            expired.claimed_by = None;
+            expired.lease_expires_at = None;
+            barrier.wait();
+            store
+                .expire_if(&expired, session.state, session.attempt, now)
+                .expect("the store answers")
+        }));
+    }
+    let applied: Vec<bool> = handles
+        .into_iter()
+        .map(|handle| handle.join().expect("the thread did not panic"))
+        .collect();
+    assert_eq!(
+        applied.iter().filter(|won| **won).count(),
+        1,
+        "exactly one of two holders of the same snapshot writes: {applied:?}"
+    );
+
+    let store = SqliteStore::open(&path).expect("reopens");
+    assert_eq!(
+        store
+            .session_by_story(A)
+            .expect("reads")
+            .expect("a row")
+            .state,
+        SessionState::Pending
+    );
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn two_sweeps_racing_on_sqlite_expire_a_lease_once() {
+    // Two processes sweeping at the same instant: one expiry, one transition. The loser reads the same
+    // stale row and must not write it, because the write carries state, attempt and the lease condition.
+    let path = temp_path("cas-sweep");
+    let clock = Arc::new(ManualClock::at(T0));
+    {
+        let store = SqliteStore::open(&path).expect("opens");
+        let profile = Profile::default_profile();
+        let queue = NullQueue;
+        let engine = LeaseEngine::new(&store, clock.as_ref(), &profile, &queue, "alice");
+        engine
+            .enqueue(A, "worker/loop@abc123", "", "")
+            .expect("enqueues");
+        engine.claim(A, "sparky", 0).expect("claims");
+    }
+    clock.advance(1);
+
+    let barrier = Arc::new(Barrier::new(2));
+    let mut handles = Vec::new();
+    for _ in 0..2 {
+        let path = path.clone();
+        let clock = Arc::clone(&clock);
+        let barrier = Arc::clone(&barrier);
+        handles.push(std::thread::spawn(move || {
+            let store = SqliteStore::open(&path).expect("opens");
+            let profile = Profile::default_profile();
+            let queue = NullQueue;
+            let engine = LeaseEngine::new(&store, clock.as_ref(), &profile, &queue, "sweeper");
+            barrier.wait();
+            engine.tick().expect("ticks")
+        }));
+    }
+    let mut expired = 0;
+    for handle in handles {
+        let tick = handle.join().expect("the thread did not panic");
+        expired += tick.expired();
+        assert!(
+            tick.requeued.is_empty(),
+            "no story record, nothing to requeue"
+        );
+    }
+    assert_eq!(expired, 1, "exactly one sweep reports the expiry");
+
+    let store = SqliteStore::open(&path).expect("reopens");
+    let expiries = store
+        .transitions(A, 100)
+        .expect("history")
+        .into_iter()
+        .filter(|t| t.from_state == "claimed" && t.to_state == "pending")
+        .count();
+    assert_eq!(expiries, 1, "and exactly one transition was appended");
     let _ = std::fs::remove_file(&path);
 }
 

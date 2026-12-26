@@ -58,7 +58,7 @@
 //! ones and belong with [`StoryQueue`]; `set_checkpoint` needs a column this port carries but no
 //! command writes yet (`Session::checkpoint_sha` exists so the row shape does not change later).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use naming_profile::Profile;
@@ -967,6 +967,12 @@ pub const ESCALATION_TARGET: &str = "research";
 /// Where a story goes when its turns were spent on infrastructure rather than on the work.
 pub const DEAD_LETTER_TARGET: &str = "dead-letter";
 
+/// Why a sweep returned a story to the queue: its lease had lapsed.
+pub const REQUEUED_AFTER_EXPIRY: &str = "reaper: lease expired, story requeued";
+
+/// Why a sweep returned a story to the queue: it was pending, and the story record had not noticed.
+pub const REQUEUED_WHILE_PENDING: &str = "reaper: pending session, story requeued";
+
 /// What `claim` did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Claimed {
@@ -1495,7 +1501,9 @@ impl<'a> LeaseEngine<'a> {
     pub fn tick(&self) -> Result<Tick, Error> {
         let now = self.clock.now();
         let stale = self.store.working_with_expired_lease(now)?;
-        let mut requeued = Vec::new();
+        // What this sweep actually expired, not what it read. A row somebody else got to first is not
+        // this sweep's work, and a sweep that reports it is reporting work it did not do.
+        let mut expired_rows: Vec<Session> = Vec::new();
         for session in &stale {
             let before = session.state;
             let mut expired = session.clone();
@@ -1523,29 +1531,38 @@ impl<'a> LeaseEngine<'a> {
                 "lease expired",
                 now,
             )?;
+            expired_rows.push(expired);
         }
+
+        // One report per story. The two passes below overlap by construction — a session the first pass
+        // requeued is pending, so the second pass sees it again — and without this a single expiry would
+        // appear twice in the result and twice in the log.
+        let mut requeued = Vec::new();
+        let mut reported: BTreeSet<String> = BTreeSet::new();
 
         // An expired lease is not only a dead session; it is a story nobody is working. Returning the
         // session to pending without returning the story to the queue leaves it Running forever, and
         // the conductor only ever reads Ready stories.
-        for session in &stale {
-            self.requeue_if_abandoned(
+        for session in &expired_rows {
+            self.requeue_story(
                 &session.story_id,
                 Some(&session.session_id),
-                "reaper: lease expired, story requeued",
+                REQUEUED_AFTER_EXPIRY,
                 now,
                 &mut requeued,
+                &mut reported,
             )?;
         }
         // A pending session is a story waiting to be claimed, so a pending session whose story still
         // says Running is invisible work: requeue those too.
         for session in self.store.pending()? {
-            self.requeue_if_abandoned(
+            self.requeue_story(
                 &session.story_id,
                 None,
-                "reaper: pending session, story requeued",
+                REQUEUED_WHILE_PENDING,
                 now,
                 &mut requeued,
+                &mut reported,
             )?;
         }
 
@@ -1590,7 +1607,7 @@ impl<'a> LeaseEngine<'a> {
         }
 
         Ok(Tick {
-            stories: stale.into_iter().map(|s| s.story_id).collect(),
+            stories: expired_rows.into_iter().map(|s| s.story_id).collect(),
             requeued,
             reconciled,
         })
@@ -1795,14 +1812,35 @@ impl<'a> LeaseEngine<'a> {
     /// story is only requeued if no *other* session for it is live. `None` is the second rule: a
     /// pending session whose story still says Running is invisible work, because the conductor only
     /// ever reads Ready stories.
-    fn requeue_if_abandoned(
+    /// Return a story to the queue when nobody holds it.
+    ///
+    /// `holder` is the session this sweep just returned to pending, and the reference's rule is that a
+    /// story is only requeued if no *other* session for it is live. `None` is the second rule: a
+    /// pending session whose story still says Running is invisible work, because the conductor only
+    /// ever reads Ready stories.
+    ///
+    /// The transition this appends records the **story's** move (`Running` -> `Ready`), not the
+    /// session's: the session was already pending when this ran. The reference wrote the same thing, and
+    /// a log that called it a session transition would say a session changed state when the thing that
+    /// moved was the story record.
+    ///
+    /// One report per story per sweep is enforced by the caller. Across two processes it is not: both
+    /// can read `Running` before either writes `Ready`, and then both record a requeue. The story
+    /// record is the deployment's, not this crate's, and making that write conditional needs a
+    /// compare-and-swap on `StoryQueue` that this trait does not have — so the duplicate is stated here
+    /// rather than papered over.
+    fn requeue_story(
         &self,
         story_id: &str,
         holder: Option<&str>,
         reason: &'static str,
         now: Timestamp,
         requeued: &mut Vec<Requeued>,
+        reported: &mut BTreeSet<String>,
     ) -> Result<(), Error> {
+        if reported.contains(story_id) {
+            return Ok(());
+        }
         let Some(story_state) = self.queue.workflow_state(story_id)? else {
             return Ok(());
         };
@@ -1820,18 +1858,18 @@ impl<'a> LeaseEngine<'a> {
             }
         }
         self.queue.set_workflow_state(story_id, "Ready", None)?;
+        // Read the story back before reporting it. A queue that refuses the write — a workflow rule, a
+        // permission, a deployment that does not own the field — must not be reported as a requeue,
+        // because the reaper would then be claiming work it did not do.
+        if self.queue.workflow_state(story_id)?.as_deref() != Some("Ready") {
+            return Ok(());
+        }
         let session = self
             .store
             .session_by_story(story_id)?
             .ok_or(Refusal::MissingSession)?;
-        self.append(
-            &session,
-            &story_state,
-            SessionState::Pending,
-            "tick",
-            reason,
-            now,
-        )?;
+        self.append_move(&session, &story_state, "Ready", "tick", reason, now)?;
+        reported.insert(story_id.to_owned());
         requeued.push(Requeued {
             story: story_id.to_owned(),
             from: story_state,
@@ -1895,12 +1933,28 @@ impl<'a> LeaseEngine<'a> {
         reason: &str,
         at: Timestamp,
     ) -> Result<u64, Error> {
+        self.append_move(session, from_state, to_state.as_str(), actor, reason, at)
+    }
+
+    /// Append a transition whose target state is named as text.
+    ///
+    /// Needed for the one entry in this log that is not a session state: the reaper records the story
+    /// record's own move (`Running` -> `Ready`) against the session, exactly as the reference did.
+    fn append_move(
+        &self,
+        session: &Session,
+        from_state: &str,
+        to_state: &str,
+        actor: &str,
+        reason: &str,
+        at: Timestamp,
+    ) -> Result<u64, Error> {
         let transition = Transition {
             seq: 0,
             session: session.session_id.clone(),
             story_id: session.story_id.clone(),
             from_state: from_state.to_owned(),
-            to_state: to_state.as_str().to_owned(),
+            to_state: to_state.to_owned(),
             actor: if actor.trim().is_empty() {
                 self.actor_or_unknown().to_owned()
             } else {
