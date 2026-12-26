@@ -33,6 +33,7 @@ members = [
     "crates/knowledge-gate",
     "crates/procedure-manifest",
     "crates/revocation-set",
+    "crates/request-play",
 ]
 
 [workspace.package]
