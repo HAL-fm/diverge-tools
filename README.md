@@ -45,6 +45,7 @@ implementation and gets the same behaviour.
 | [`closed-vocabulary-plan`](crates/closed-vocabulary-plan) | Each tool's argument names as a closed vocabulary supplied as data: exact membership rather than pattern matching, declared shapes for values, and a deterministic `argv` plan whose prerequisites follow a stable establishment order, or a coded no-plan refusal instead of an empty command line. |
 | [`context-compile`](crates/context-compile) | Bounded dependency-graph expansion under a declared token budget: a stated pre-order traversal that ignores the order a source returns children in, a pointer table naming what was deferred for lazy loading, and a coded refusal for a cycle, a missing node or a required node that does not fit. |
 | [`write-gate`](crates/write-gate) | Write-path authority as data: a grant binds one principal to identifier families, path scopes and branch rules; a branch rule declares the names it covers and the families writable through it; the branch a policy designates for review is permitted only when the request carries the review token, and an unknown family, branch or grant is refused rather than defaulted. |
+| [`knowledge-gate`](crates/knowledge-gate) | A gate over knowledge documents: a required frontmatter block extracted from the text and validated against a schema supplied as data, every reference confined to a declared namespace, a relative link that walks out of the document's own repository refused, and a coded refusal for every missing, ambiguous or wrongly shaped value. |
 
 ## Quick start
 

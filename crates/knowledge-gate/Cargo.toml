@@ -1,0 +1,11 @@
+[package]
+name = "knowledge-gate"
+version = "0.1.0"
+description = "A gate over knowledge documents: required frontmatter from a declared schema, references confined to a declared namespace, relative links confined to the document's own repository, and a coded refusal for every failure"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
