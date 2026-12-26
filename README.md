@@ -35,6 +35,7 @@ implementation and gets the same behaviour.
 | [`evidence-manifest`](crates/evidence-manifest) | Content-addressed evidence manifests: a required producer and retention class supplied as data, a signature over the canonical bytes, and a payload digest checked **separately** from that signature — with a coded refusal for every way a manifest stops being evidence. |
 | [`participation-record`](crates/participation-record) | One participant, one canonical identifier minted through the naming profile, many platform identity claims: participation events that attribute circumstance, evidence and criteria to a participant, and coded refusals for a duplicate or conflicting claim, an unknown reference, a bad timestamp and a lost write. |
 | [`criterion-eval`](crates/criterion-eval) | Version-bearing evaluation standards: a criterion whose identifier carries its own `@v<n>` version and whose optional `version` field must agree with it, named checks judged against readings supplied behind a seam, a declared failure action the crate records but never takes, a deterministic evaluation, and a receipt that cites the exact revision judged against. |
+| [`record-join`](crates/record-join) | A deterministic, read-only subject projection that joins three record dialects (`subject.placement`, `subject.readiness`, `subject.purpose`) by subject identifier, normalises their vocabularies, and reports every absent, ambiguous or unreadable section with its reason instead of inventing a default. |
 
 ## Quick start
 

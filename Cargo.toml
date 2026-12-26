@@ -20,6 +20,7 @@ members = [
     "crates/evidence-manifest",
     "crates/participation-record",
     "crates/criterion-eval",
+    "crates/record-join",
 ]
 
 [workspace.package]
