@@ -1,0 +1,11 @@
+# gitleaks baseline: findings that are recorded as benign, one line each, by fingerprint.
+#
+# Format: <commit>:<file>:<rule>:<line>
+#
+# 0c82603 — a private-key *fixture* in a redaction test, not a key. The test asserted that a key body is
+# masked from header to footer, and it wrote the block as one string literal to do it. The source was
+# changed to assemble that block at run time (a scanner cannot tell a made-up body from a real one, and
+# teaching it to try is worse than joining three strings), so nothing new matches. This entry is only for
+# the commit that is already merged: it cannot be rewritten without a non-fast-forward push to a
+# protected branch.
+0c82603d6eff84378fdbedc7cd90b9fd9fbe70a9:crates/payload-boundary/tests/boundary.rs:private-key:261
