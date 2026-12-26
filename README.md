@@ -22,6 +22,10 @@ implementation and gets the same behaviour.
 | [`rar-authority`](crates/rar-authority) | RFC 9396-style authority bundles: scope ceilings, grants that cannot escalate beyond what the grantor holds, path ACL decisions on segment boundaries, and per-platform entitlement scaling. |
 | [`segment-budget`](crates/segment-budget) | Budget decisions at admission and at checkpoints, and a story-shaped context packet built within that budget. |
 | [`story-session-lease`](crates/story-session-lease) | The story loop's execution state machine: one active session per story, atomic claims with exactly one winner, fenced lease tokens, heartbeats, expiry sweeps, redirects and reopens with turn limits, an append-only transition log, and a transactional outbox. Backed by SQLite or an in-memory store. |
+| [`payload-boundary`](crates/payload-boundary) | Derived state that is safe to leave a boundary: allow-listed fields, an explicitly declared mode with no default, a capped and redacted preview, and a canonical fingerprint of what was published. |
+| [`judgement-gate`](crates/judgement-gate) | Typed judgement in, typed decision out: thresholds that can only withhold, pinned model and question-set versions, a shadow mode that structurally cannot act, and a decline on every missing or malformed input. |
+| [`artifact-review-gate`](crates/artifact-review-gate) | Deterministic pre-review refusals that run before any model is paid — no artifact, no commits ahead, runtime state, binaries, credential-shaped filenames, too many files — and a verdict contract that skips rather than approves on anything missing, ambiguous or negated. |
+| [`cloudevent-sign`](crates/cloudevent-sign) | CloudEvents 1.0 envelopes signed over their canonical bytes with HMAC-SHA256: fail-closed verification, a signer and a sink seam with no ambient key or clock, and a fan-out where one failing sink never stops the others. |
 
 ## Quick start
 

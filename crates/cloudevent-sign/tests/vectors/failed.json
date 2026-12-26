@@ -1,0 +1,18 @@
+{
+  "canonical": "{\"data\":{\"detail\":\"backend refused\",\"outcome\":\"failed\",\"procedure\":\"network.provision\",\"system\":\"system-b\",\"tenant\":\"tenant-1\"},\"datacontenttype\":\"application/json\",\"id\":\"fixed-id-0001\",\"source\":\"/events/tenant-1/system-b\",\"specversion\":\"1.0\",\"subject\":\"network.provision\",\"time\":\"2026-01-01T00:00:00Z\",\"type\":\"system.provision.failed\"}",
+  "epoch_seconds": 1767225600,
+  "event_id": "fixed-id-0001",
+  "fixture": {
+    "data": {},
+    "detail": "backend refused",
+    "name": "system.provision.failed",
+    "outcome": "failed",
+    "procedure": "network.provision",
+    "system": "system-b",
+    "tenant": "tenant-1"
+  },
+  "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+  "line": "tenant-1\tsystem-b\tnetwork.provision\tfailed\tsystem.provision.failed\tbackend refused",
+  "signature": "c32dad354cb9880f985745608b506292a80820c5f3342408ab1703ef8312e3bb",
+  "source": "/events/tenant-1/system-b"
+}

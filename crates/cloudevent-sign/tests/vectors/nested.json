@@ -1,0 +1,29 @@
+{
+  "canonical": "{\"data\":{\"count\":2,\"detail\":\"group updated\",\"groups\":[\"readers\",\"writers\"],\"nested\":{\"a\":true,\"b\":null},\"outcome\":\"ok\",\"procedure\":\"membership.sync\",\"system\":\"system-c\",\"tenant\":\"tenant-2\",\"userId\":\"user@example.test\"},\"datacontenttype\":\"application/json\",\"id\":\"fixed-id-0001\",\"source\":\"/events/tenant-2/system-c\",\"specversion\":\"1.0\",\"subject\":\"membership.sync\",\"time\":\"2026-01-01T00:00:00Z\",\"type\":\"membership.changed\"}",
+  "epoch_seconds": 1767225600,
+  "event_id": "fixed-id-0001",
+  "fixture": {
+    "data": {
+      "count": 2,
+      "groups": [
+        "readers",
+        "writers"
+      ],
+      "nested": {
+        "a": true,
+        "b": null
+      },
+      "userId": "user@example.test"
+    },
+    "detail": "group updated",
+    "name": "membership.changed",
+    "outcome": "ok",
+    "procedure": "membership.sync",
+    "system": "system-c",
+    "tenant": "tenant-2"
+  },
+  "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+  "line": "tenant-2\tsystem-c\tmembership.sync\tok\tmembership.changed\tgroup updated",
+  "signature": "dcc63e77b22d2c456cf6b4ae5c23e06e6f99d473311131a0a4466d0f4645489c",
+  "source": "/events/tenant-2/system-c"
+}
