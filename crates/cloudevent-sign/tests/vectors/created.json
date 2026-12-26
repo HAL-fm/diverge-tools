@@ -1,0 +1,21 @@
+{
+  "canonical": "{\"data\":{\"actor\":\"user@example.test\",\"detail\":null,\"outcome\":\"ok\",\"procedure\":\"namespace.provision\",\"system\":\"system-a\",\"tenant\":\"tenant-1\"},\"datacontenttype\":\"application/json\",\"id\":\"fixed-id-0001\",\"source\":\"/events/tenant-1/system-a\",\"specversion\":\"1.0\",\"subject\":\"namespace.provision\",\"time\":\"2026-01-01T00:00:00Z\",\"type\":\"tenant.namespace.created\"}",
+  "epoch_seconds": 1767225600,
+  "event_id": "fixed-id-0001",
+  "fixture": {
+    "data": {
+      "actor": "user@example.test",
+      "tenant": "forged-tenant"
+    },
+    "detail": null,
+    "name": "tenant.namespace.created",
+    "outcome": "ok",
+    "procedure": "namespace.provision",
+    "system": "system-a",
+    "tenant": "tenant-1"
+  },
+  "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+  "line": "tenant-1\tsystem-a\tnamespace.provision\tok\ttenant.namespace.created",
+  "signature": "72b235c15be190e8f6d283e50eba7252290fefb29bad569a24fffaa0d570dcf5",
+  "source": "/events/tenant-1/system-a"
+}
