@@ -27,6 +27,7 @@ members = [
     "crates/decision-cache-hysteresis",
     "crates/execution-gate",
     "crates/disposition-dlq",
+    "crates/closed-vocabulary-plan",
 ]
 
 [workspace.package]
