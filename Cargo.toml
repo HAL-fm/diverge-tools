@@ -16,6 +16,8 @@ members = [
     "crates/state-overlay-reconcile",
     "crates/auth-context",
     "crates/attestation",
+    "crates/authority-check",
+    "crates/evidence-manifest",
     "crates/participation-record",
 ]
 

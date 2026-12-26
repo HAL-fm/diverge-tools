@@ -1,0 +1,66 @@
+{
+  "case_count": 6,
+  "cases": [
+    {
+      "canonical": "{\"artifact_id\":\"artifact://sha256/85bde8e7031a7f7db1af5cf1e1936f0ea6484a215cc5abcaacd323fc5ac04c4a\",\"created_at\":\"2026-09-22T12:00:00+02:00\",\"media_type\":\"application/json\",\"notes\":\"One record of one decision: the payload is the evidence, this document is the citation of it. Written as a producer would write it, before any signature was taken.\",\"producer\":{\"participant_id\":\"diverge:participant:evidence-gate-03\",\"runtime_locale\":\"diverge:locale:box-07\"},\"requester\":\"diverge:participant:operator-01\",\"retention\":\"for-checking\",\"retention_window\":\"indefinite\",\"reviewers\":[\"diverge:review:reviewer-01\"],\"schema\":\"example.evidence-manifest/v1\",\"size_bytes\":52,\"source_event\":\"diverge:event:decision-0001\",\"storage\":{\"kind\":\"controlled-object-store\",\"locator\":\"s3://evidence/decisions/0001.json\",\"replicas\":[{\"kind\":\"workstation-filesystem\",\"locator\":\"/srv/evidence/decisions/0001.json\",\"note\":\"checked with the payload digest, not with its name\",\"verified_at\":\"2026-09-22T10:05:00Z\"}]}}",
+      "canonical_bytes": 987,
+      "canonical_sha256": "2ccb32d7e7a092f38edf5c9ba9176dd3f8435b1ef06466d9c28fa297d8755b61",
+      "case": "the_canonical_bytes",
+      "rule": "reliquary.canonical/v1"
+    },
+    {
+      "case": "the_signature_tag",
+      "covers": "the canonical bytes of the manifest, with the signature field excluded",
+      "key_id": "evidence-gateway",
+      "signed_what": "canonical/v1",
+      "tag": "68acf7d07203ecbb22262bdd37d9a6e72ef0ca6b8637fae864e407ff59b1846c"
+    },
+    {
+      "case": "the_payload_digest",
+      "digest": "85bde8e7031a7f7db1af5cf1e1936f0ea6484a215cc5abcaacd323fc5ac04c4a",
+      "payload": "{\"case\":\"0001\",\"note\":\"one decision, one artifact\"}\n",
+      "size_bytes": 52
+    },
+    {
+      "authored": "{\"created_at\":\"2026-09-22T12:00:00+02:00\"}",
+      "case": "a_string_timestamp_keeps_its_spelling",
+      "equal": false,
+      "means": "the rule normalises a value a loader typed as a timestamp; a string is never touched, so a port that rewrote the offset to Z would produce bytes no reference verifier reproduces",
+      "utc": "{\"created_at\":\"2026-09-22T10:00:00Z\"}"
+    },
+    {
+      "canonical": "{\"artifact_id\":\"artifact://sha256/85bde8e7031a7f7db1af5cf1e1936f0ea6484a215cc5abcaacd323fc5ac04c4a\",\"created_at\":\"2026-09-22T12:00:00+02:00\",\"media_type\":\"application/json\",\"notes\":\"One record of one decision: the payload is the evidence, this document is the citation of it. Written as a producer would write it, before any signature was taken.\",\"producer\":{\"participant_id\":\"diverge:participant:evidence-gate-03\",\"runtime_locale\":\"diverge:locale:box-07\"},\"requester\":\"diverge:participant:operator-01\",\"retention\":\"for-checking\",\"retention_window\":\"indefinite\",\"reviewers\":[\"diverge:review:reviewer-01\"],\"schema\":\"example.evidence-manifest/v1\",\"size_bytes\":52,\"source_event\":\"diverge:event:decision-0001\",\"storage\":{\"kind\":\"controlled-object-store\",\"locator\":\"s3://evidence/decisions/0001.json\",\"replicas\":[{\"kind\":\"workstation-filesystem\",\"locator\":\"/srv/evidence/decisions/0001.json\",\"note\":\"checked with the payload digest, not with its name\",\"verified_at\":\"2026-09-22T10:05:00Z\"}],\"signed_what\":\"canonical/v1\"}}",
+      "case": "the_signature_field_is_excluded",
+      "equal": true,
+      "means": "storage.signed_manifest is excluded from the bytes; storage.signed_what is inside them",
+      "scoped_canonical": "{\"artifact_id\":\"artifact://sha256/85bde8e7031a7f7db1af5cf1e1936f0ea6484a215cc5abcaacd323fc5ac04c4a\",\"created_at\":\"2026-09-22T12:00:00+02:00\",\"media_type\":\"application/json\",\"notes\":\"One record of one decision: the payload is the evidence, this document is the citation of it. Written as a producer would write it, before any signature was taken.\",\"producer\":{\"participant_id\":\"diverge:participant:evidence-gate-03\",\"runtime_locale\":\"diverge:locale:box-07\"},\"requester\":\"diverge:participant:operator-01\",\"retention\":\"for-checking\",\"retention_window\":\"indefinite\",\"reviewers\":[\"diverge:review:reviewer-01\"],\"schema\":\"example.evidence-manifest/v1\",\"size_bytes\":52,\"source_event\":\"diverge:event:decision-0001\",\"storage\":{\"kind\":\"controlled-object-store\",\"locator\":\"s3://evidence/decisions/0001.json\",\"replicas\":[{\"kind\":\"workstation-filesystem\",\"locator\":\"/srv/evidence/decisions/0001.json\",\"note\":\"checked with the payload digest, not with its name\",\"verified_at\":\"2026-09-22T10:05:00Z\"}],\"signed_what\":\"canonical/v1\"}}"
+    },
+    {
+      "case": "the_retention_table",
+      "classes": [
+        "for-checking",
+        "for-its-origin",
+        "until-superseded",
+        "while-risky"
+      ],
+      "marker": "review-required",
+      "names": {
+        "for-checking": "class",
+        "for-its-origin": "class",
+        "kept-forever": "unregistered",
+        "review-required": "marker",
+        "until-superseded": "class",
+        "while-risky": "class"
+      },
+      "registry": "example.retention/v1",
+      "version": "1.0.0",
+      "windows": {
+        "for-checking": "indefinite",
+        "for-its-origin": "custody",
+        "until-superseded": "at-supersession",
+        "while-risky": "shortest-viable"
+      }
+    }
+  ],
+  "generator": "scripts/ref-evidence-manifest.py"
+}

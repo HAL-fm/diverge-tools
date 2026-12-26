@@ -40,6 +40,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "authority-check"
+version = "0.1.0"
+
+[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -135,6 +139,16 @@ version = "0.1.0"
 dependencies = [
  "canonical-json",
  "serde_json",
+]
+
+[[package]]
+name = "evidence-manifest"
+version = "0.1.0"
+dependencies = [
+ "canonical-json",
+ "hmac",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
