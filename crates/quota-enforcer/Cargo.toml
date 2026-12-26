@@ -1,0 +1,14 @@
+[package]
+name = "quota-enforcer"
+version = "0.1.0"
+description = "Unit-bound, time-stamped resource readings enforced against injectable tier caps: fail-closed staleness, outage, unknown-tier and invalid-value refusals with stable codes"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde_json = "1"

@@ -1,0 +1,178 @@
+{
+  "case_count": 31,
+  "cases": [
+    {
+      "case": "valid_metric",
+      "outcome": "ok"
+    },
+    {
+      "case": "missing_unit",
+      "outcome": "missing_unit"
+    },
+    {
+      "case": "missing_as_of",
+      "outcome": "missing_as_of"
+    },
+    {
+      "case": "invalid_as_of",
+      "outcome": "invalid_as_of"
+    },
+    {
+      "case": "unit_mismatch",
+      "outcome": "ok",
+      "note": "the reference accepts any non-empty unit"
+    },
+    {
+      "case": "stale_metric",
+      "outcome": "stale_context"
+    },
+    {
+      "case": "stale_at_exact_bound",
+      "outcome": "ok",
+      "note": "age == max_staleness is not stale: the comparison is strictly greater"
+    },
+    {
+      "case": "stale_one_nanosecond_past",
+      "outcome": "stale_context",
+      "note": "one nanosecond past the bound is stale"
+    },
+    {
+      "case": "future_timestamp",
+      "outcome": "ok",
+      "note": "a timestamp in the future is never stale"
+    },
+    {
+      "case": "outage_unknown",
+      "outcome": "unknown_context"
+    },
+    {
+      "case": "nil_context",
+      "outcome": "ok"
+    },
+    {
+      "case": "nil_metrics",
+      "outcome": "ok"
+    },
+    {
+      "case": "missing_reading_channels",
+      "outcome": "ok",
+      "note": "a missing reading reads as zero"
+    },
+    {
+      "case": "missing_reading_storage",
+      "outcome": "ok",
+      "note": "the reference reads a missing storage metric as zero, so any upload passes"
+    },
+    {
+      "case": "channels_at_cap",
+      "outcome": "ok",
+      "note": "1 channel against a cap of 1 passes"
+    },
+    {
+      "case": "channels_above_cap",
+      "outcome": "tier_limit_exceeded",
+      "detail": {
+        "limit": 1,
+        "metric": "channels",
+        "tenant": "tenant-1",
+        "tier": "free"
+      }
+    },
+    {
+      "case": "reading_truncated",
+      "outcome": "ok",
+      "note": "a reading of 1.9 truncates to 1 and passes a cap of 1"
+    },
+    {
+      "case": "channels_fractional_1_9",
+      "outcome": "ok",
+      "note": "the caller hands an int64, so 1.9 arrives as 1 and passes"
+    },
+    {
+      "case": "channels_from_reading",
+      "outcome": "tier_limit_exceeded",
+      "detail": {
+        "limit": 1,
+        "metric": "channels",
+        "tenant": "tenant-1",
+        "tier": "free"
+      },
+      "note": "next \u003c= 0 falls back to the stored reading, which is over the cap"
+    },
+    {
+      "case": "storage_under_cap",
+      "outcome": "ok"
+    },
+    {
+      "case": "storage_over_cap",
+      "outcome": "tier_limit_exceeded",
+      "detail": {
+        "limit": 5368709120,
+        "metric": "storage",
+        "tenant": "tenant-1",
+        "tier": "starter"
+      }
+    },
+    {
+      "case": "storage_exactly_at_cap",
+      "outcome": "ok",
+      "note": "a total equal to the cap passes"
+    },
+    {
+      "case": "unknown_tier",
+      "outcome": "no_limits_for_tier"
+    },
+    {
+      "case": "empty_tier_is_free",
+      "outcome": "tier_limit_exceeded",
+      "detail": {
+        "limit": 1,
+        "metric": "channels",
+        "tenant": "tenant-1",
+        "tier": "free"
+      },
+      "note": "an empty tier falls back to free"
+    },
+    {
+      "case": "negative_reading",
+      "outcome": "ok",
+      "note": "a negative reading is compared as a number and passes"
+    },
+    {
+      "case": "negative_request",
+      "outcome": "ok",
+      "note": "a negative request passes: it is below the cap"
+    },
+    {
+      "case": "nan_reading",
+      "outcome": "ok",
+      "note": "int64(NaN) is 0 on this platform, so the comparison passes"
+    },
+    {
+      "case": "infinite_reading",
+      "outcome": "ok",
+      "note": "int64(+Inf) is undefined in Go; the reference does not check it"
+    },
+    {
+      "case": "evaluate_channels",
+      "outcome": "tier_limit_exceeded",
+      "detail": {
+        "limit": 1,
+        "metric": "channels",
+        "tenant": "tenant-1",
+        "tier": "free"
+      }
+    },
+    {
+      "case": "evaluate_streams",
+      "outcome": "ok",
+      "note": "the tier table has a stream cap but the dispatcher has no case for it"
+    },
+    {
+      "case": "evaluate_unknown_metric",
+      "outcome": "ok",
+      "note": "an unknown metric name is not evaluated at all"
+    }
+  ],
+  "now": "2026-01-01T00:00:00Z"
+}
