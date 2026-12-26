@@ -34,6 +34,7 @@ implementation and gets the same behaviour.
 | [`authority-check`](crates/authority-check) | Deterministic participant authority: a registered, active participant whose grants cover the procedure, an actor resolved from attested signals by first-match rules, and a coded refusal for every way authority fails to hold. |
 | [`evidence-manifest`](crates/evidence-manifest) | Content-addressed evidence manifests: a required producer and retention class supplied as data, a signature over the canonical bytes, and a payload digest checked **separately** from that signature — with a coded refusal for every way a manifest stops being evidence. |
 | [`participation-record`](crates/participation-record) | One participant, one canonical identifier minted through the naming profile, many platform identity claims: participation events that attribute circumstance, evidence and criteria to a participant, and coded refusals for a duplicate or conflicting claim, an unknown reference, a bad timestamp and a lost write. |
+| [`record-join`](crates/record-join) | A deterministic, read-only subject projection that joins three record dialects (`subject.placement`, `subject.readiness`, `subject.purpose`) by subject identifier, normalises their vocabularies, and reports every absent, ambiguous or unreadable section with its reason instead of inventing a default. |
 
 ## Quick start
 

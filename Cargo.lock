@@ -351,6 +351,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "record-join"
+version = "0.1.0"
+dependencies = [
+ "naming-profile",
+]
+
+[[package]]
 name = "redact"
 version = "0.1.0"
 dependencies = [
