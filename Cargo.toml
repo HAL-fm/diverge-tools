@@ -22,6 +22,7 @@ members = [
     "crates/criterion-eval",
     "crates/record-join",
     "crates/post-model",
+    "crates/decision-cache-hysteresis",
 ]
 
 [workspace.package]
