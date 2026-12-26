@@ -1,0 +1,11 @@
+[package]
+name = "subnet-ipam"
+version = "0.1.0"
+description = "Deterministic per-tenant IPv4 subnet allocation: a reserved infrastructure range that is never handed out, a preferred address honoured only when it is free, optional order-independent allocation over the tenancy's own allocated set, and typed exhaustion rather than an empty answer"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
