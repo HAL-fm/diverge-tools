@@ -1,0 +1,11 @@
+[package]
+name = "authority-check"
+version = "0.1.0"
+description = "Deterministic participant authority: a registered, active participant whose grants cover the procedure, an actor resolved from attested signals by first-match rules, and a coded refusal for every way authority fails to hold"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
