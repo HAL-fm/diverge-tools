@@ -228,7 +228,14 @@ impl Tool {
             return Err(LoadError::EmptyTemplate { tool: name });
         }
         let mut guards = Vec::new();
-        check_pieces(&name, &arguments, &spec.template, &mut guards)?;
+        let mut reached_unconditionally = BTreeSet::new();
+        check_pieces(
+            &name,
+            &arguments,
+            &spec.template,
+            &mut guards,
+            &mut reached_unconditionally,
+        )?;
 
         let mut used = BTreeSet::new();
         collect_used(&spec.template, &mut used);
@@ -236,6 +243,21 @@ impl Tool {
             return Err(LoadError::UnusedArgument {
                 tool: name,
                 argument: unused.clone(),
+            });
+        }
+
+        // A required argument met only under an optional guard can be supplied by the caller and still
+        // be left out of argv, because the segment that emits it need not be emitted at all. It is
+        // refused at load rather than at plan time: the vocabulary is wrong, not the request. This runs
+        // after the unused check, which owns the arguments the template never emits at all.
+        let can_vanish = arguments
+            .iter()
+            .find(|(declared, spec)| spec.required && !reached_unconditionally.contains(*declared))
+            .map(|(declared, _)| declared.clone());
+        if let Some(argument) = can_vanish {
+            return Err(LoadError::RequiredUnderOptionalGuard {
+                tool: name,
+                argument,
             });
         }
 
@@ -267,13 +289,19 @@ impl Tool {
     }
 }
 
-/// Check every piece: its words are printable, its names are declared, and an optional argument is only
-/// ever reached under a guard that names it.
+/// Check every piece: its words are printable, its names are declared, an optional argument is only
+/// ever reached under a guard that names it, and a required argument is reachable without one.
+///
+/// `reached_unconditionally` collects every argument the walk reaches while no *optional* guard is
+/// active. A segment guarded by an optional argument is emitted only when that guard is supplied, so an
+/// argument met inside one is not reachable on every request; the caller of this function refuses a
+/// required argument that never appears outside such a segment.
 fn check_pieces(
     tool: &str,
     arguments: &BTreeMap<String, ArgumentSpec>,
     pieces: &[Piece],
     guards: &mut Vec<String>,
+    reached_unconditionally: &mut BTreeSet<String>,
 ) -> Result<(), LoadError> {
     for piece in pieces {
         match piece {
@@ -292,6 +320,12 @@ fn check_pieces(
                         argument: name.clone(),
                     });
                 }
+                if !guards
+                    .iter()
+                    .any(|guard| guard_is_optional(arguments, guard))
+                {
+                    reached_unconditionally.insert(name.clone());
+                }
             }
             Piece::Segment { when, emit } => {
                 if when.is_empty() || emit.is_empty() {
@@ -309,13 +343,18 @@ fn check_pieces(
                 }
                 let depth = guards.len();
                 guards.extend(when.iter().cloned());
-                let checked = check_pieces(tool, arguments, emit, guards);
+                let checked = check_pieces(tool, arguments, emit, guards, reached_unconditionally);
                 guards.truncate(depth);
                 checked?;
             }
         }
     }
     Ok(())
+}
+
+/// Whether a guard argument need not be supplied, so its segment may not be emitted.
+fn guard_is_optional(arguments: &BTreeMap<String, ArgumentSpec>, guard: &str) -> bool {
+    arguments.get(guard).is_some_and(|spec| !spec.required)
 }
 
 /// Every argument name a piece emits, so a declaration nothing emits can be refused.

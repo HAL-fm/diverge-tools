@@ -258,6 +258,48 @@ fn a_document_whose_template_and_vocabulary_disagree_is_refused() {
     );
 }
 
+/// A required argument reachable only inside a segment guarded by an optional argument.
+///
+/// The segment is emitted only when its guard is supplied, so a caller can supply the required argument
+/// and still get a plan that does not carry it - a successful `argv` that silently drops a value the
+/// caller demanded. The vocabulary is wrong, so it is refused at load rather than at plan time.
+#[test]
+fn a_required_argument_only_reachable_under_an_optional_guard_is_refused() {
+    let can_vanish = ToolSpec::new("emit-report")
+        .argument(ArgumentSpec::token("profile"))
+        .argument(ArgumentSpec::integer("count").optional())
+        .piece(Piece::word("dossier"))
+        .piece(Piece::segment(
+            ["count"],
+            vec![
+                Piece::argument("profile"),
+                Piece::word("--count"),
+                Piece::argument("count"),
+            ],
+        ));
+    assert_eq!(
+        Registry::from_document(&one(can_vanish))
+            .expect_err("a required argument could be dropped from argv")
+            .code(),
+        "required_under_optional_guard"
+    );
+
+    // The same shape guarded by a *required* argument is safe and must still load: that guard is always
+    // supplied, so the segment is always emitted.
+    let always_emitted = ToolSpec::new("emit-report")
+        .argument(ArgumentSpec::token("profile"))
+        .argument(ArgumentSpec::token("mode"))
+        .piece(Piece::word("dossier"))
+        .piece(Piece::segment(
+            ["mode"],
+            vec![Piece::argument("profile"), Piece::argument("mode")],
+        ));
+    assert!(
+        Registry::from_document(&one(always_emitted)).is_ok(),
+        "a required guard always emits its segment, so nothing can vanish"
+    );
+}
+
 #[test]
 fn a_document_with_a_segment_that_guards_nothing_is_refused() {
     let no_guard = shell().piece(Piece::segment(

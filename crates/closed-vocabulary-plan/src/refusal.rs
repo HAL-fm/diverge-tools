@@ -292,6 +292,18 @@ pub enum LoadError {
         /// The argument.
         argument: String,
     },
+    /// A required argument is only ever reached inside a segment guarded by an optional argument.
+    ///
+    /// The segment is emitted only when its guard is supplied, so a caller can supply this required
+    /// argument and still have it silently absent from `argv`. A required argument that can vanish is
+    /// worse than one that is refused: the caller sees a successful plan that does not carry the value
+    /// it demanded.
+    RequiredUnderOptionalGuard {
+        /// The tool.
+        tool: String,
+        /// The required argument that can be dropped.
+        argument: String,
+    },
 }
 
 impl LoadError {
@@ -311,6 +323,7 @@ impl LoadError {
             Self::PrerequisiteCycle { .. } => "prerequisite_cycle",
             Self::EmptySegment { .. } => "empty_segment",
             Self::UnguardedOptional { .. } => "unguarded_optional",
+            Self::RequiredUnderOptionalGuard { .. } => "required_under_optional_guard",
         }
     }
 }
@@ -368,6 +381,11 @@ impl fmt::Display for LoadError {
                 f,
                 "{tool:?}'s {argument:?} is optional and is reached outside a segment that names it, so the \
                  literal introducing it could be emitted without it"
+            ),
+            Self::RequiredUnderOptionalGuard { tool, argument } => write!(
+                f,
+                "{tool:?}'s {argument:?} is required but is only reached under a segment guarded by an \
+                 optional argument, so it could be supplied and still be absent from argv"
             ),
         }
     }
