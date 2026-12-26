@@ -44,6 +44,7 @@ implementation and gets the same behaviour.
 | [`disposition-dlq`](crates/disposition-dlq) | A dead-letter view for outcomes that could not be completed: exactly one disposition per outcome, refused rather than replaced when a second is written, a notice body built only from allow-listed fields, and a requeue that appends a retry linked to the original instead of rewriting it, behind a store seam with a real compare-and-swap. |
 | [`closed-vocabulary-plan`](crates/closed-vocabulary-plan) | Each tool's argument names as a closed vocabulary supplied as data: exact membership rather than pattern matching, declared shapes for values, and a deterministic `argv` plan whose prerequisites follow a stable establishment order, or a coded no-plan refusal instead of an empty command line. |
 | [`context-compile`](crates/context-compile) | Bounded dependency-graph expansion under a declared token budget: a stated pre-order traversal that ignores the order a source returns children in, a pointer table naming what was deferred for lazy loading, and a coded refusal for a cycle, a missing node or a required node that does not fit. |
+| [`write-gate`](crates/write-gate) | Write-path authority as data: a grant binds one principal to identifier families, path scopes and branch rules; a branch rule declares the names it covers and the families writable through it; the branch a policy designates for review is permitted only when the request carries the review token, and an unknown family, branch or grant is refused rather than defaulted. |
 
 ## Quick start
 

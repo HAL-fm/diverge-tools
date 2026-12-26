@@ -1,0 +1,11 @@
+[package]
+name = "write-gate"
+version = "0.1.0"
+description = "Write-path authority as data: identifier families, branch-routing rules and grants, a fail-closed decision, and a protected branch that needs its review token"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
