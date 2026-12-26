@@ -1,0 +1,11 @@
+[package]
+name = "claim-projection"
+version = "0.1.0"
+description = "Whitelist projection and fixed-precedence merge of a verified identity's claims: a name the whitelist does not declare is never copied, and a derived attribute reaches the output only when the verified principal holds the same value"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
