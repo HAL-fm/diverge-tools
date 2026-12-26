@@ -26,6 +26,7 @@ members = [
     "crates/event-dedupe",
     "crates/decision-cache-hysteresis",
     "crates/execution-gate",
+    "crates/disposition-dlq",
 ]
 
 [workspace.package]

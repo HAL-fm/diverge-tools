@@ -1,0 +1,11 @@
+[package]
+name = "disposition-dlq"
+version = "0.1.0"
+description = "A dead-letter view for outcomes that could not be completed: exactly one disposition per outcome, a notice body built only from allow-listed fields, and a requeue that appends a linked retry instead of rewriting the original"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
