@@ -376,7 +376,7 @@ fn standing(level: u32, hp: f64) -> Standing {
 
 #[test]
 fn test_rar_compiler_merges_roles_and_attributes() {
-    // ported: tests/test_rar_iam_pipeline.py::test_rar_compiler_merges_erpnext_roles_and_habitica_attributes  [id-contract: mention]
+    // ported: tests/test_rar_iam_pipeline.py::test_rar_compiler_merges_work_tracker_roles_and_progression_attributes
     let (vocabulary, registry) = (vocabulary(), registry());
     let request = CompileRequest {
         subject: "dive:participant:alice".to_owned(),
@@ -546,7 +546,7 @@ fn ask<'a>(
 
 #[test]
 fn a_path_outside_the_tenant_rail_is_denied() {
-    // ported: tests/test_rar_iam_pipeline.py::test_step_3_openbao_rar_policy_jwt_role_and_acl_evaluation
+    // ported: tests/test_rar_iam_pipeline.py::test_step_3_store_rar_policy_jwt_role_and_acl_evaluation
     let bundle = bundle_for(&["operator"], Some(standing(20, 50.0)));
     let decision = ask(
         &bundle,
