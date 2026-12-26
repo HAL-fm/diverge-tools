@@ -1,0 +1,146 @@
+{
+  "case_count": 19,
+  "cases": [
+    {
+      "case": "resolve_overlays_backflow_on_declared",
+      "resolved": {
+        "a": "base",
+        "b": "in-flight"
+      },
+      "note": "declared is the base, backflow wins where it is present"
+    },
+    {
+      "case": "resolve_hides_a_tombstone",
+      "resolved": {
+        "a": "base"
+      },
+      "note": "a tombstone hides the key rather than falling through to declared"
+    },
+    {
+      "case": "resolve_keeps_unrelated_declared_keys",
+      "resolved": {
+        "a": "base",
+        "b": "in-flight"
+      },
+      "note": "a sparse overlay touches only the keys it names"
+    },
+    {
+      "case": "resolve_adds_a_key_declared_does_not_have",
+      "resolved": {
+        "a": "base",
+        "new": "in-flight"
+      }
+    },
+    {
+      "case": "resolve_hides_a_tombstone_for_an_absent_key",
+      "resolved": {
+        "a": "base"
+      }
+    },
+    {
+      "case": "resolve_with_empty_overlay_is_declared",
+      "resolved": {
+        "a": "base"
+      },
+      "note": "an empty overlay means nothing is in flight"
+    },
+    {
+      "case": "project_confirms_a_matching_value",
+      "note": "a confirmation is not a rejection: the resolved view is unchanged"
+    },
+    {
+      "case": "project_confirms_a_tombstone_when_the_key_is_gone"
+    },
+    {
+      "case": "project_rejects_a_value_overwritten",
+      "rejections": [
+        {
+          "key": "a",
+          "value": "in-flight",
+          "reason": "overwritten"
+        }
+      ],
+      "note": "the overlay did not stick, and it is reported"
+    },
+    {
+      "case": "project_leaves_an_unconfirmed_value",
+      "backflow_after": [
+        "a"
+      ],
+      "note": "neither confirmed nor rejected: git has not said anything about it"
+    },
+    {
+      "case": "project_leaves_a_value_when_declared_is_empty",
+      "backflow_after": [
+        "a"
+      ],
+      "note": "an absent key is not a value of \"\""
+    },
+    {
+      "case": "project_leaves_a_tombstone_when_the_key_came_back",
+      "backflow_after": [
+        "a"
+      ],
+      "note": "a tombstone git did not honour is neither confirmed nor rejected"
+    },
+    {
+      "case": "project_replaces_declared_wholesale",
+      "note": "the projection is the new base, not a merge"
+    },
+    {
+      "case": "sweep_drops_entries_at_or_past_max_age",
+      "backflow_after": [
+        "new"
+      ],
+      "rejections": [
+        {
+          "key": "old",
+          "value": "v",
+          "reason": "unconfirmed"
+        }
+      ],
+      "note": "the age comparison is \u003e="
+    },
+    {
+      "case": "sweep_drops_an_entry_exactly_at_max_age",
+      "rejections": [
+        {
+          "key": "edge",
+          "value": "v",
+          "reason": "unconfirmed"
+        }
+      ],
+      "note": "exactly at the bound is swept, which is the opposite of a strictly-greater test"
+    },
+    {
+      "case": "sweep_keeps_an_entry_just_under_max_age",
+      "backflow_after": [
+        "edge"
+      ]
+    },
+    {
+      "case": "sweep_keeps_an_entry_whose_clock_is_ahead",
+      "backflow_after": [
+        "ahead"
+      ],
+      "note": "a negative age is not an expiry"
+    },
+    {
+      "case": "sweep_reports_a_tombstone_as_a_deletion",
+      "rejections": [
+        {
+          "key": "gone",
+          "delete": true,
+          "reason": "unconfirmed"
+        }
+      ]
+    },
+    {
+      "case": "sweep_of_a_fresh_overlay_drops_nothing",
+      "backflow_after": [
+        "a"
+      ]
+    }
+  ],
+  "now": "2026-01-01T00:00:00Z"
+}

@@ -28,6 +28,7 @@ implementation and gets the same behaviour.
 | [`cloudevent-sign`](crates/cloudevent-sign) | CloudEvents 1.0 envelopes signed over their canonical bytes with HMAC-SHA256: fail-closed verification, a signer and a sink seam with no ambient key or clock, and a fan-out where one failing sink never stops the others. |
 | [`quota-enforcer`](crates/quota-enforcer) | Unit-bound, time-stamped readings enforced against injectable tier caps: fail-closed on stale telemetry, an outage, an unknown tier, a unit that is not the metric's own and a value that is not a finite non-negative number, each with a stable code, and no clock in the crate. |
 | [`event-router`](crates/event-router) | Data-driven translation of an emitter's event types and field names into a consumer's vocabulary: no built-in routes, an injectable source seam, required-field checks, and a coded refusal for every unmapped or incomplete event. |
+| [`state-overlay-reconcile`](crates/state-overlay-reconcile) | A declared base overlaid by a sparse set of in-flight changes: tombstones that hide rather than fall through, a projection pass that confirms or rejects what the base now says, and a TTL sweep that rejects what nobody confirmed — behind a store seam with a real compare-and-swap, and with the clock passed in. |
 
 ## Quick start
 
