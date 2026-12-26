@@ -1,10 +1,11 @@
 // The reference reconciler, copied from the reference implementation.
 //
-// One edit, named here: the package comment cited the internal design note by its repository and
-// filename, which names the product the note lives in. This repository is public, so the citation is
-// neutral. It is a comment — no code changed — and the port does not depend on it.
+// Two edits, both in the package comment and named here: it cited the internal design note by repository
+// and filename, which names the product the note lives in, and it carried that note's identifier. This
+// repository is public, so both are neutral. Comments only — no code changed — and the port does not
+// depend on either.
 
-// Package reconcile drains a Matrix backflow overlay against git truth (SM-236).
+// Package reconcile drains a Matrix backflow overlay against git truth.
 //
 // The state shape and the rules are ratified in the design note that accompanies
 // this reference. This package is the mechanism; it does not know which surface it

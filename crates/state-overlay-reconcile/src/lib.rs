@@ -31,9 +31,11 @@
 //! - **An overlay written against a version the state is no longer at** ([`Error::StaleOverlay`]) — the
 //!   caller's entry was authored against a base that has since been replaced, so confirming it later would
 //!   confirm the wrong thing.
-//! - **A lost compare-and-swap** ([`Error::Conflict`]) — when the [`store`] seam reports that another writer
-//!   moved the state between the load and the save. The pass is dropped rather than overwriting a decision
-//!   it never saw.
+//! - **A lost compare-and-swap** ([`Error::Conflict`]) — when the [`store`] seam reports that another write
+//!   landed between the load and the save. The pass is dropped rather than overwriting a decision it never
+//!   saw. The token is the store's [`StoreRevision`], not [`State::version`]: every pass writes — a sweep, an
+//!   overlay, a confirmation, a rejection — while the projection version moves only when a projection lands,
+//!   so a version-keyed compare-and-swap would let two sweeps both win.
 //!
 //! # What the reference did that is kept
 //!
@@ -52,7 +54,7 @@ use std::time::Duration;
 pub mod store;
 pub mod time;
 
-pub use store::{MemoryStore, Reconciler, StateStore, StoreError};
+pub use store::{MemoryStore, Reconciler, StateStore, StoreError, StoreRevision};
 pub use time::Timestamp;
 
 /// The longest key this crate accepts.
