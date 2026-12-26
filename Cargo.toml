@@ -28,6 +28,7 @@ members = [
     "crates/execution-gate",
     "crates/disposition-dlq",
     "crates/closed-vocabulary-plan",
+    "crates/context-compile",
 ]
 
 [workspace.package]
