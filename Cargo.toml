@@ -13,6 +13,7 @@ members = [
     "crates/cloudevent-sign",
     "crates/quota-enforcer",
     "crates/event-router",
+    "crates/state-overlay-reconcile",
 ]
 
 [workspace.package]
