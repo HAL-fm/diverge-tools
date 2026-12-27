@@ -58,6 +58,8 @@ members = [
     "crates/lineage-acyclic",
     "crates/seeded-draw",
     "crates/revision-identity",
+    "crates/entitlement-derive",
+    "crates/delegated-commission",
     "crates/hash-chain-manifest",
 ]
 
