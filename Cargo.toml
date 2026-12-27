@@ -64,6 +64,8 @@ members = [
     "crates/placement-check",
     "crates/policy-index-resolve",
     "crates/request-template-classify",
+    "crates/retry-policy",
+    "crates/proposal-record",
     "crates/anecdote-render",
 ]
 
