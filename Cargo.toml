@@ -47,6 +47,7 @@ members = [
     "crates/shadow-decision-ledger",
     "crates/publication-sanitize",
     "crates/append-only-ledger",
+    "crates/identifier-registry",
 ]
 
 [workspace.package]
