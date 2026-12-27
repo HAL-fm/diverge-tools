@@ -781,6 +781,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "stream-session-ledger"
+version = "0.1.0"
+
+[[package]]
 name = "subnet-ipam"
 version = "0.1.0"
 
