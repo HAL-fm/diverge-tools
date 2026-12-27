@@ -155,7 +155,7 @@ fn every_chain_target_resolves() {
 #[test]
 fn flags_a_dangling_desired_procedure() {
     let mut manifest = shipped();
-    manifest.insert_desired(
+    manifest.replace_desired(
         "secrets",
         desired("secrets", &["mount"], "no.such.procedure"),
     );
@@ -171,7 +171,7 @@ fn flags_a_dangling_desired_procedure() {
 #[test]
 fn flags_a_dangling_chain_target() {
     let mut manifest = shipped();
-    manifest.insert_procedure(
+    manifest.replace_procedure(
         "secrets.provision",
         procedure("secrets.provision", Operation::Provision).with_chain(["does.not.exist"]),
     );
@@ -228,14 +228,14 @@ fn flags_a_registry_key_that_does_not_name_its_procedure() {
 #[test]
 fn flags_an_empty_announcement_event() {
     let mut manifest = shipped();
-    manifest.insert_procedure(
+    manifest.replace_procedure(
         "workspace.provision",
         procedure("workspace.provision", Operation::Provision).with_announcements([]),
     );
     assert!(manifest.is_valid(), "an empty list is not an empty event");
 
     // A document can carry a blank event name; the declaration accepts it and validate reports it.
-    manifest.insert_procedure(
+    manifest.replace_procedure(
         "workspace.provision",
         procedure("workspace.provision", Operation::Provision)
             .with_announcements([Announcement::declared("")]),
@@ -250,7 +250,7 @@ fn flags_an_empty_announcement_event() {
 #[test]
 fn flags_a_blank_field_name() {
     let mut manifest = shipped();
-    manifest.insert_desired(
+    manifest.replace_desired(
         "names",
         desired("names", &["intent", "  "], "names.provision"),
     );
@@ -387,4 +387,100 @@ fn a_manifest_keyed_by_its_declarations_cannot_carry_a_key_mismatch() {
     );
     assert!(manifest.is_valid());
     assert_eq!(manifest.systems().collect::<Vec<&str>>(), ["secrets"]);
+}
+
+// --------------------------------------------------------------------------- #
+// A key declared twice
+// --------------------------------------------------------------------------- #
+
+/// A system declared twice is a finding, not a silent overwrite.
+///
+/// A map keeps the last declaration and drops the first, so before this the document validated was
+/// not the document written and nothing said so.
+#[test]
+fn a_system_declared_twice_is_refused() {
+    let mut manifest = Manifest::new();
+    manifest.insert_desired("cache", desired("cache", &[], "cache.provision"));
+    manifest.insert_desired("cache", desired("cache", &["mount"], "cache.provision"));
+
+    assert!(!manifest.is_valid());
+    let findings = manifest.validate();
+    let duplicate = findings
+        .iter()
+        .find(|finding| finding.code() == FindingCode::DuplicateSystem)
+        .expect("the duplicate is reported");
+    assert_eq!(duplicate.subject(), "cache");
+    assert_eq!(duplicate.code_str(), "duplicate_system");
+}
+
+/// A procedure declared twice is a finding on the same terms.
+#[test]
+fn a_procedure_declared_twice_is_refused() {
+    let mut manifest = Manifest::new();
+    manifest.insert_procedure(
+        "cache.provision",
+        procedure("cache.provision", Operation::Provision),
+    );
+    manifest.insert_procedure(
+        "cache.provision",
+        procedure("cache.provision", Operation::Provision).with_chain(["other.provision"]),
+    );
+
+    assert!(!manifest.is_valid());
+    let findings = manifest.validate();
+    let duplicate = findings
+        .iter()
+        .find(|finding| finding.code() == FindingCode::DuplicateProcedure)
+        .expect("the duplicate is reported");
+    assert_eq!(duplicate.subject(), "cache.provision");
+    assert_eq!(duplicate.code_str(), "duplicate_procedure");
+}
+
+/// The finding set does not depend on the order the duplicated keys arrived in.
+#[test]
+fn the_duplicate_findings_do_not_depend_on_declaration_order() {
+    fn with(order: &[&str]) -> Manifest {
+        let mut manifest = Manifest::new();
+        for key in order {
+            manifest.insert_desired(*key, desired(key, &[], "cache.provision"));
+            manifest.insert_desired(*key, desired(key, &[], "cache.provision"));
+        }
+        manifest
+    }
+
+    let forward = with(&["alpha", "beta"]);
+    let backward = with(&["beta", "alpha"]);
+    assert_eq!(
+        forward.validate(),
+        backward.validate(),
+        "the same duplicates in the other order earn the same findings"
+    );
+    assert_eq!(
+        forward
+            .validate()
+            .iter()
+            .filter(|finding| finding.code() == FindingCode::DuplicateSystem)
+            .count(),
+        2,
+        "one duplicate finding per duplicated key"
+    );
+}
+
+/// Amending a declaration is not declaring it twice: the same key may be replaced without a finding.
+#[test]
+fn replacing_a_declaration_is_not_a_duplicate() {
+    let mut manifest = shipped();
+    assert!(manifest.is_valid(), "the fixture is sound");
+
+    manifest.replace_desired("names", desired("names", &["intent"], "names.provision"));
+    manifest.replace_procedure(
+        "names.provision",
+        procedure("names.provision", Operation::Provision),
+    );
+
+    assert!(
+        manifest.is_valid(),
+        "an amendment carries no duplicate finding: {:?}",
+        manifest.validate()
+    );
 }

@@ -80,7 +80,10 @@ impl Transition {
         identifiers: Identifiers,
         fault: Option<Fault>,
     ) -> Self {
-        let announced = if achieved.is_converged() {
+        // An announcement is what the run emitted, so it exists only when the procedure reached its
+        // declared success: a run that converged on a state the declaration does not accept emitted
+        // nothing that can be announced.
+        let announced = if achieved.is_converged() && procedure.success() == EndState::Ok {
             procedure
                 .announcements()
                 .iter()
@@ -235,6 +238,22 @@ impl Transition {
     pub fn converged(&self) -> bool {
         self.achieved.is_converged() && self.declared_success == EndState::Ok
     }
+
+    /// The verdict this transition leaves in the record.
+    ///
+    /// A run that reached a converged state under a procedure whose declared success is something
+    /// else has **not** converged that procedure: the declaration is the contract, so the record says
+    /// failed rather than converged. Anything else would let a chain confirm on a parent that never
+    /// reached the state it was declared to reach.
+    fn recorded(&self) -> Verdict {
+        if self.converged() {
+            Verdict::Converged
+        } else if self.achieved.is_converged() {
+            Verdict::Failed
+        } else {
+            self.achieved
+        }
+    }
 }
 
 impl fmt::Display for Transition {
@@ -321,7 +340,7 @@ impl ProvisionReport {
                 continue;
             }
             let key = (transition.system.clone(), transition.procedure.clone());
-            records.insert_once(key, transition.achieved);
+            records.insert_once(key, transition.recorded());
         }
         records
     }
@@ -340,7 +359,10 @@ where
     let mut report = ProvisionReport::default();
     for (system, state) in manifest.desired() {
         let transition = provision_one(manifest, seams, system, state);
-        let achieved = transition.achieved;
+        // What a chain reads is what this run records, not what the seam answered: a procedure whose
+        // declared success is not `ok` has not converged, so its chain resolves to
+        // parent-not-converged rather than confirming on it.
+        let achieved = transition.recorded();
         let procedure = transition.procedure.clone();
         report.transitions.push(transition);
 

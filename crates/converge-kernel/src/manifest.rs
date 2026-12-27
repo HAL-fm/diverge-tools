@@ -445,6 +445,10 @@ pub enum FindingCode {
     UndeclaredChainTarget,
     /// A declared announcement carries an empty event name.
     EmptyAnnouncement,
+    /// A system is declared more than once.
+    DuplicateSystem,
+    /// A procedure is declared more than once.
+    DuplicateProcedure,
 }
 
 impl FindingCode {
@@ -461,6 +465,8 @@ impl FindingCode {
             Self::ProcedureKeyMismatch => "procedure_key_mismatch",
             Self::UndeclaredChainTarget => "undeclared_chain_target",
             Self::EmptyAnnouncement => "empty_announcement",
+            Self::DuplicateSystem => "duplicate_system",
+            Self::DuplicateProcedure => "duplicate_procedure",
         }
     }
 }
@@ -590,6 +596,14 @@ impl fmt::Display for DeclaredAnnouncement {
 pub struct Manifest {
     desired: BTreeMap<String, DesiredState>,
     procedures: BTreeMap<String, Procedure>,
+    /// Keys declared more than once.
+    ///
+    /// A map keeps the last declaration and forgets the first, so a duplicate would otherwise be
+    /// invisible: the manifest validated would silently be a different manifest from the one written.
+    /// The keys are kept aside and reported, which is what makes admission fail closed on a
+    /// duplicate instead of quietly admitting whichever came second.
+    duplicate_systems: BTreeSet<String>,
+    duplicate_procedures: BTreeSet<String>,
 }
 
 impl Manifest {
@@ -613,17 +627,57 @@ impl Manifest {
         let mut manifest = Self::new();
         for state in desired {
             let key = state.system().to_owned();
-            manifest.desired.insert(key, state);
+            manifest.insert_desired(key, state);
         }
         for procedure in procedures {
             let key = procedure.name().to_owned();
-            manifest.procedures.insert(key, procedure);
+            manifest.insert_procedure(key, procedure);
         }
         manifest
     }
 
     /// Declare `state` under the key `key`, answering the state it replaced.
+    ///
+    /// A replacement is recorded as a duplicate and reported by [`Self::validate`], so a manifest
+    /// built from a document that names the same system twice is refused rather than admitted as
+    /// whichever declaration happened to be written last.
     pub fn insert_desired(
+        &mut self,
+        key: impl Into<String>,
+        state: DesiredState,
+    ) -> Option<DesiredState> {
+        let key = key.into();
+        let replaced = self.desired.insert(key.clone(), state);
+        if replaced.is_some() {
+            self.duplicate_systems.insert(key);
+        }
+        replaced
+    }
+
+    /// Register `procedure` under the key `key`, answering the procedure it replaced.
+    ///
+    /// A replacement is recorded as a duplicate for the same reason as [`Self::insert_desired`].
+    pub fn insert_procedure(
+        &mut self,
+        key: impl Into<String>,
+        procedure: Procedure,
+    ) -> Option<Procedure> {
+        let key = key.into();
+        let replaced = self.procedures.insert(key.clone(), procedure);
+        if replaced.is_some() {
+            self.duplicate_procedures.insert(key);
+        }
+        replaced
+    }
+
+    /// Amend `state` under a key that is already declared.
+    ///
+    /// Declaring a key twice is a finding; amending one is not. A caller holding a manifest and
+    /// changing part of it means the second, so this does not record a duplicate. It answers the
+    /// state it replaced, and `None` when the key was not declared - which is an insert by another
+    /// name, and deliberately gives no duplicate signal either, because the key was never declared
+    /// twice.
+    pub fn replace_desired(
         &mut self,
         key: impl Into<String>,
         state: DesiredState,
@@ -631,8 +685,9 @@ impl Manifest {
         self.desired.insert(key.into(), state)
     }
 
-    /// Register `procedure` under the key `key`, answering the procedure it replaced.
-    pub fn insert_procedure(
+    /// Amend `procedure` under a key that is already declared, on the same terms as
+    /// [`Self::replace_desired`].
+    pub fn replace_procedure(
         &mut self,
         key: impl Into<String>,
         procedure: Procedure,
@@ -665,6 +720,23 @@ impl Manifest {
     #[must_use]
     pub fn validate(&self) -> Vec<Finding> {
         let mut findings = Vec::new();
+
+        // Declared twice is a declaration this manifest cannot honour: the map kept one of them and
+        // the other is gone, so there is no reading of the document under which both are satisfied.
+        for key in &self.duplicate_systems {
+            findings.push(Finding::new(
+                FindingCode::DuplicateSystem,
+                key.as_str(),
+                format!("system {key:?} is declared more than once"),
+            ));
+        }
+        for key in &self.duplicate_procedures {
+            findings.push(Finding::new(
+                FindingCode::DuplicateProcedure,
+                key.as_str(),
+                format!("procedure {key:?} is declared more than once"),
+            ));
+        }
 
         for (key, state) in &self.desired {
             if state.system() != key {

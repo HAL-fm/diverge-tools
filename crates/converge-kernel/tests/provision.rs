@@ -8,8 +8,8 @@
 mod support;
 
 use converge_kernel::{
-    DesiredState, EndState, Fault, Manifest, Operation, ProvisionReport, Transition, run_provision,
-    run_teardown,
+    ChainOutcome, ChainRefusal, DesiredState, EndState, Fault, Manifest, Operation,
+    ProvisionReport, Transition, confirm_chains, run_provision, run_teardown,
 };
 use support::{Provisioner, Reaper, announcement, build, desired, ids, procedure, shipped};
 
@@ -339,4 +339,63 @@ fn a_transition_reads_its_own_message() {
     let transition = report.transition("cache").expect("a declared system");
     assert_eq!(transition.to_string(), "cache cache.provision -> converged");
     assert!(transition.to_string().bytes().all(|byte| byte.is_ascii()));
+}
+
+/// A declared success other than `ok` announces nothing, confirms no chain, and replays the same way.
+///
+/// The transition-level rule is covered above. What this adds is the three places it has to hold for
+/// a chain: the run must not announce an event it did not earn, its child must resolve to
+/// parent-not-converged rather than confirming on it, and replaying the report's own records must
+/// reach that same answer - which it cannot if the record kept the seam's verdict instead of the
+/// procedure's.
+#[test]
+fn a_declared_success_other_than_ok_announces_nothing_and_confirms_no_chain() {
+    let manifest = build(
+        &[("cache", desired("cache", &[], "cache.provision"))],
+        &[
+            (
+                "cache.provision",
+                procedure("cache.provision", Operation::Provision)
+                    .with_success(EndState::Skipped)
+                    .with_announcements([announcement("tenant.cache.created")])
+                    .with_chain(["cache.index"]),
+            ),
+            (
+                "cache.index",
+                procedure("cache.index", Operation::Provision),
+            ),
+        ],
+    );
+
+    let report = run_provision(&manifest, &Provisioner::new());
+    let transition = report.transition("cache").expect("a declared system");
+    assert_eq!(transition.achieved().as_str(), "converged");
+    assert!(
+        transition.announced().is_empty(),
+        "an event the run did not earn is not announced"
+    );
+    assert!(
+        report.announcements().is_empty(),
+        "the report collects only announcements that were earned"
+    );
+
+    let confirmation = report
+        .confirmations()
+        .iter()
+        .find(|confirmation| confirmation.target() == "cache.index")
+        .expect("the chain target is confirmed or refused");
+    assert_eq!(
+        confirmation.outcome(),
+        ChainOutcome::Unconfirmed(ChainRefusal::ParentNotConverged),
+        "a parent that never reached its declared success does not confirm a chain"
+    );
+
+    // Replay reads the report's own records rather than the run, so it agrees only if the record kept
+    // the procedure's answer.
+    let replayed = confirm_chains(&manifest, &report.records());
+    assert_eq!(
+        replayed,
+        report.confirmations().to_vec(),
+        "replaying the records reaches the same confirmations"
+    );
 }
