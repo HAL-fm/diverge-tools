@@ -49,6 +49,7 @@ members = [
     "crates/append-only-ledger",
     "crates/contract-validate",
     "crates/identifier-registry",
+    "crates/feed-normalize",
 ]
 
 [workspace.package]
