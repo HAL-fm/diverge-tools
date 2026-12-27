@@ -480,8 +480,12 @@ impl ProfileBuilder {
             }
         }
 
-        let mut prefixes: Vec<PrefixEntry> = Vec::with_capacity(self.prefixes.len());
-        for declaration in self.prefixes {
+        // Validated in prefix-text order rather than declaration order: two prefixes at fault must
+        // answer the same way whichever was written first, which is what `build` promises.
+        let mut declared_prefixes = self.prefixes;
+        declared_prefixes.sort_by(|left, right| left.text.as_str().cmp(right.text.as_str()));
+        let mut prefixes: Vec<PrefixEntry> = Vec::with_capacity(declared_prefixes.len());
+        for declaration in declared_prefixes {
             let mut dialects = declaration.dialects;
             dialects.sort();
             for dialect in &dialects {
@@ -524,9 +528,13 @@ impl ProfileBuilder {
         });
         check_ambiguity(&prefixes, separator)?;
 
-        let mut prohibited: Vec<Prohibited> = Vec::with_capacity(self.prohibited.len());
-        let mut prohibited_texts: Vec<String> = Vec::with_capacity(self.prohibited.len());
-        for declaration in self.prohibited {
+        // Checked in prefix-text order for the same reason as the dialects above: the first entry at
+        // fault must be the alphabetically first one, not the one the caller happened to write first.
+        let mut declared_prohibited = self.prohibited;
+        declared_prohibited.sort_by(|left, right| left.text.as_str().cmp(right.text.as_str()));
+        let mut prohibited: Vec<Prohibited> = Vec::with_capacity(declared_prohibited.len());
+        let mut prohibited_texts: Vec<String> = Vec::with_capacity(declared_prohibited.len());
+        for declaration in declared_prohibited {
             check_prefix_text("prohibited", &declaration.text, separator)?;
             if declaration.reason.trim().is_empty() {
                 return Err(ProfileRefusal::EmptyReason {

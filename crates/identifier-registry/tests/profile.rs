@@ -440,3 +440,84 @@ fn a_builder_with_nothing_set_is_the_default_builder() {
     assert_eq!(ProfileBuilder::new(), ProfileBuilder::default());
     assert_eq!(Profile::builder(), ProfileBuilder::new());
 }
+
+// --------------------------------------------------------------------------- #
+// Two entries at fault answer the same way whichever was declared first
+// --------------------------------------------------------------------------- #
+
+/// Two prefixes with *different* dialect faults: the alphabetically first prefix decides.
+///
+/// `a1:` carries an invalid dialect name and `dock:` an empty one, so a profile built with either
+/// declaration order must report the `a1:` fault. Before this, the answer was whichever prefix the
+/// caller happened to write first, which contradicted what `build` promises.
+#[test]
+fn two_dialect_faults_answer_the_same_way_in_either_order() {
+    let a1_first = refusal(
+        roles(ProfileBuilder::new())
+            .prefix(PrefixDecl::new("a1:").dialect("Cold"))
+            .prefix(PrefixDecl::new("dock:").dialect("")),
+    );
+    let dock_first = refusal(
+        roles(ProfileBuilder::new())
+            .prefix(PrefixDecl::new("dock:").dialect(""))
+            .prefix(PrefixDecl::new("a1:").dialect("Cold")),
+    );
+
+    assert_eq!(a1_first.code(), "invalid_dialect_name");
+    assert_eq!(a1_first.code(), dock_first.code());
+    assert_eq!(a1_first.to_string(), dock_first.to_string());
+    assert!(
+        a1_first.to_string().contains("a1:"),
+        "the alphabetically first prefix is the one reported: {a1_first}"
+    );
+}
+
+/// Two prefixes with the *same* dialect fault: again the alphabetically first prefix decides.
+#[test]
+fn two_prefixes_with_the_same_dialect_fault_name_the_first_in_alphabetical_order() {
+    let a1_first = refusal(
+        roles(ProfileBuilder::new())
+            .prefix(PrefixDecl::new("a1:").dialect("Cold"))
+            .prefix(PrefixDecl::new("dock:").dialect("Warm")),
+    );
+    let dock_first = refusal(
+        roles(ProfileBuilder::new())
+            .prefix(PrefixDecl::new("dock:").dialect("Warm"))
+            .prefix(PrefixDecl::new("a1:").dialect("Cold")),
+    );
+
+    assert_eq!(a1_first.code(), "invalid_dialect_name");
+    assert_eq!(a1_first.code(), dock_first.code());
+    assert_eq!(a1_first.to_string(), dock_first.to_string());
+    assert!(
+        a1_first.to_string().contains("a1:") && !a1_first.to_string().contains("dock:"),
+        "only the first prefix at fault is named: {a1_first}"
+    );
+}
+
+/// Two prohibitions with different faults: the alphabetically first text decides.
+///
+/// `dock` has no separator and `a1:` has a blank reason, so both orders must answer the `a1:` fault.
+#[test]
+fn two_prohibition_faults_answer_the_same_way_in_either_order() {
+    let dock_first = refusal(
+        roles(ProfileBuilder::new())
+            .prefix(PrefixDecl::new("lane:"))
+            .prohibit(ProhibitedDecl::new("dock", "retired"))
+            .prohibit(ProhibitedDecl::new("a1:", "   ")),
+    );
+    let a1_first = refusal(
+        roles(ProfileBuilder::new())
+            .prefix(PrefixDecl::new("lane:"))
+            .prohibit(ProhibitedDecl::new("a1:", "   "))
+            .prohibit(ProhibitedDecl::new("dock", "retired")),
+    );
+
+    assert_eq!(dock_first.code(), "empty_reason");
+    assert_eq!(dock_first.code(), a1_first.code());
+    assert_eq!(dock_first.to_string(), a1_first.to_string());
+    assert!(
+        dock_first.to_string().contains("a1:"),
+        "the alphabetically first text is the one reported: {dock_first}"
+    );
+}
