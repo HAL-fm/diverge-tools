@@ -1,0 +1,337 @@
+{
+  "source": "tools/sanitize_public.py at the pinned reference commit, driven against an inert fixture tree",
+  "note": "Every tree path, rule pattern, stand-in and address below was invented for this crate. No value from the reference's own rule set or publication manifest appears in this file; the 192.0.2.0/24, 198.51.100.0/24 and 203.0.113.0/24 stand-ins are RFC 5737 documentation ranges, which point at nothing real by construction. `regex` is what the reference was told; `pattern` and `stand_in` are the same rule in this crate's typed spec, and the cases are the reference's answers to the `regex` form.",
+  "files": {
+    "README.md": "owner: ops-handle\nsee docs/README.md\n",
+    "docs/README.md": "public readme for the demo box\n",
+    "docs/fleet.md": "primary node secret-alpha at 10.30.40.7 and 172.20.5.9\nsecret-beta-7 serves media at 10.60.0.3\npublic: chat.example.internal, git.example.internal\napex: example.internal\nkey: fixturecred-one\n",
+    "docs/notes.md": "secret-alpha only\n",
+    "docs/adr/001-adr.md": "runs on 10.30.40.7\n",
+    "docs/adr/002-adr.md": "handled by ops-handle\n",
+    "docs/adr/private/003-draft.md": "secret-alpha draft\n",
+    "tests/smoke.md": "assert 10.30.40.7 and 10.30.40.7 and 10.30.40.9\n",
+    "src/main.rs": "// secret-alpha\nfn main() {}\n",
+    "tools/rules.json": "the rule set lives here\n",
+    "tools/publish.py": "print('publish')\n",
+    "internal/runbook.md": "secret-alpha\n"
+  },
+  "allow_list": {
+    "version": 1,
+    "include": [
+      "docs/fleet.md",
+      "docs/adr",
+      "tests",
+      "src",
+      "tools"
+    ],
+    "replace": {
+      "README.md": "docs/README.md"
+    },
+    "exclude": [
+      "docs/adr/private",
+      "tools/rules.json",
+      "tools/publish.py"
+    ]
+  },
+  "rules": {
+    "rewrites": [
+      {
+        "kind": "hostname",
+        "regex": "\\bsecret-alpha\\b",
+        "pattern": "word:secret-alpha",
+        "stand_in": "text:primary-node",
+        "why": "fixture host A"
+      },
+      {
+        "kind": "hostname",
+        "regex": "\\bsecret-beta-7\\b",
+        "pattern": "word:secret-beta-7",
+        "stand_in": "text:standby-node",
+        "why": "fixture host B"
+      },
+      {
+        "kind": "address",
+        "regex": "\\b10\\.30\\.40\\.(\\d{1,3})\\b",
+        "pattern": "address:10.30.40",
+        "stand_in": "template:192.0.2.\\1",
+        "why": "documentation range 1, host octet preserved"
+      },
+      {
+        "kind": "address",
+        "regex": "\\b172\\.20\\.(\\d{1,3})\\.(\\d{1,3})\\b",
+        "pattern": "address:172.20",
+        "stand_in": "template:198.51.100.\\2",
+        "why": "documentation range 2, subnet dropped, host octet preserved"
+      },
+      {
+        "kind": "address",
+        "regex": "\\b10\\.60\\.(\\d{1,3})\\.(\\d{1,3})\\b",
+        "pattern": "address:10.60",
+        "stand_in": "template:203.0.113.\\2",
+        "why": "documentation range 3"
+      },
+      {
+        "kind": "domain",
+        "regex": "\\b([a-z0-9-]+)\\.example\\.internal\\b",
+        "pattern": "subdomain:example.internal",
+        "stand_in": "template:\\1.fixture.example",
+        "why": "subdomained name"
+      },
+      {
+        "kind": "domain",
+        "regex": "\\bexample\\.internal\\b",
+        "pattern": "word:example.internal",
+        "stand_in": "text:fixture.example",
+        "why": "bare apex"
+      },
+      {
+        "kind": "identity",
+        "regex": "\\bops-handle\\b",
+        "pattern": "word:ops-handle",
+        "stand_in": "text:handle-standin",
+        "why": "handle"
+      },
+      {
+        "kind": "secret",
+        "regex": "(?<![A-Za-z0-9_])fixturecred-([A-Za-z0-9_]+)",
+        "pattern": "prefixed:fixturecred-",
+        "stand_in": "text:credential-withheld",
+        "why": "fixture credential marker"
+      }
+    ],
+    "forbidden": [
+      {
+        "kind": "address",
+        "regex": "\\b10\\.30\\.40\\.\\d{1,3}\\b",
+        "pattern": "address:10.30.40",
+        "why": "documentation range 1 survived"
+      },
+      {
+        "kind": "address",
+        "regex": "\\b172\\.20\\.\\d{1,3}\\.\\d{1,3}\\b",
+        "pattern": "address:172.20",
+        "why": "documentation range 2 survived"
+      },
+      {
+        "kind": "address",
+        "regex": "\\b10\\.60\\.\\d{1,3}\\.\\d{1,3}\\b",
+        "pattern": "address:10.60",
+        "why": "documentation range 3 survived"
+      },
+      {
+        "kind": "hostname",
+        "regex": "\\bsecret-alpha\\b",
+        "pattern": "word:secret-alpha",
+        "why": "fixture host A survived"
+      },
+      {
+        "kind": "hostname",
+        "regex": "\\bsecret-beta-7\\b",
+        "pattern": "word:secret-beta-7",
+        "why": "fixture host B survived"
+      },
+      {
+        "kind": "domain",
+        "regex": "\\bexample\\.internal\\b",
+        "pattern": "word:example.internal",
+        "why": "apex survived"
+      },
+      {
+        "kind": "identity",
+        "regex": "\\bops-handle\\b",
+        "pattern": "word:ops-handle",
+        "why": "handle survived"
+      },
+      {
+        "kind": "secret",
+        "regex": "fixturecred-[A-Za-z0-9_]+",
+        "pattern": "prefixed:fixturecred-",
+        "why": "credential marker survived"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "case": "clean_publish",
+      "outcome": "ok",
+      "exit": 0,
+      "shipped": [
+        "README.md",
+        "docs/adr/001-adr.md",
+        "docs/adr/002-adr.md",
+        "docs/fleet.md",
+        "src/main.rs",
+        "tests/smoke.md"
+      ],
+      "stdout": [
+        "sanitized 5 file(s), 15 substitution(s) across 9 rule(s)",
+        "verified clean: no forbidden patterns in <out>"
+      ],
+      "stderr": [],
+      "files": {
+        "README.md": "public readme for the demo box\n",
+        "docs/adr/001-adr.md": "runs on 192.0.2.7\n",
+        "docs/adr/002-adr.md": "handled by handle-standin\n",
+        "docs/fleet.md": "primary node primary-node at 192.0.2.7 and 198.51.100.9\nstandby-node serves media at 203.0.113.3\npublic: chat.fixture.example, git.fixture.example\napex: fixture.example\nkey: credential-withheld\n",
+        "src/main.rs": "// primary-node\nfn main() {}\n",
+        "tests/smoke.md": "assert 192.0.2.7 and 192.0.2.7 and 192.0.2.9\n"
+      },
+      "report": {
+        "stage_files": 6,
+        "substitutions": 15,
+        "files_changed": 5,
+        "by_rule": {
+          "hostname:\\bsecret-alpha\\b": 2,
+          "hostname:\\bsecret-beta-7\\b": 1,
+          "address:\\b10\\.30\\.40\\.(\\d{1,3})\\b": 5,
+          "address:\\b172\\.20\\.(\\d{1,3})\\.(\\d{1,3})\\b": 1,
+          "address:\\b10\\.60\\.(\\d{1,3})\\.(\\d{1,3})\\b": 1,
+          "domain:\\b([a-z0-9-]+)\\.example\\.internal\\b": 2,
+          "domain:\\bexample\\.internal\\b": 1,
+          "identity:\\bops-handle\\b": 1,
+          "secret:(?<![A-Za-z0-9_])fixturecred-([A-Za-z0-9_]+)": 1
+        },
+        "touched": [
+          {
+            "file": "docs/adr/001-adr.md",
+            "substitutions": 1
+          },
+          {
+            "file": "docs/adr/002-adr.md",
+            "substitutions": 1
+          },
+          {
+            "file": "docs/fleet.md",
+            "substitutions": 9
+          },
+          {
+            "file": "src/main.rs",
+            "substitutions": 1
+          },
+          {
+            "file": "tests/smoke.md",
+            "substitutions": 3
+          }
+        ],
+        "publishable": true,
+        "forbidden_findings": 0
+      }
+    },
+    {
+      "case": "idempotent_second_pass",
+      "outcome": "ok",
+      "exit": 0,
+      "stdout": [
+        "sanitized 0 file(s), 0 substitution(s) across 0 rule(s)",
+        "verified clean: no forbidden patterns in <out>"
+      ],
+      "files": {
+        "README.md": "public readme for the demo box\n",
+        "docs/adr/001-adr.md": "runs on 192.0.2.7\n",
+        "docs/adr/002-adr.md": "handled by handle-standin\n",
+        "docs/fleet.md": "primary node primary-node at 192.0.2.7 and 198.51.100.9\nstandby-node serves media at 203.0.113.3\npublic: chat.fixture.example, git.fixture.example\napex: fixture.example\nkey: credential-withheld\n",
+        "src/main.rs": "// primary-node\nfn main() {}\n",
+        "tests/smoke.md": "assert 192.0.2.7 and 192.0.2.7 and 192.0.2.9\n"
+      }
+    },
+    {
+      "case": "planted_leak_findings",
+      "outcome": "withheld",
+      "tree": {
+        "doc.md": "the box at 10.30.40.9 and secret-alpha\n",
+        "nested/note.md": "ops-handle\n"
+      },
+      "findings": [
+        {
+          "kind": "address",
+          "why": "documentation range 1 survived",
+          "file": "doc.md",
+          "line": 1,
+          "matched": "10.30.40.9"
+        },
+        {
+          "kind": "hostname",
+          "why": "fixture host A survived",
+          "file": "doc.md",
+          "line": 1,
+          "matched": "secret-alpha"
+        },
+        {
+          "kind": "identity",
+          "why": "handle survived",
+          "file": "nested/note.md",
+          "line": 1,
+          "matched": "ops-handle"
+        }
+      ]
+    },
+    {
+      "case": "no_rules_withheld",
+      "outcome": "withheld",
+      "exit": 1,
+      "stdout": [
+        "sanitized 0 file(s), 0 substitution(s) across 0 rule(s)"
+      ],
+      "stderr": [
+        "REFUSING TO PUBLISH: 15 forbidden finding(s)",
+        "  docs/adr/001-adr.md:1 [address] 10.30.40.7",
+        "  docs/fleet.md:1 [address] 10.30.40.7",
+        "  tests/smoke.md:1 [address] 10.30.40.7",
+        "  tests/smoke.md:1 [address] 10.30.40.7",
+        "  tests/smoke.md:1 [address] 10.30.40.9",
+        "  docs/fleet.md:1 [address] 172.20.5.9",
+        "  docs/fleet.md:2 [address] 10.60.0.3",
+        "  docs/fleet.md:1 [hostname] secret-alpha",
+        "  src/main.rs:1 [hostname] secret-alpha",
+        "  docs/fleet.md:2 [hostname] secret-beta-7"
+      ]
+    },
+    {
+      "case": "missing_include_cannot_run",
+      "outcome": "cannot run",
+      "exit": 2,
+      "stderr": [
+        "manifest names paths that do not exist: docs/absent.md"
+      ]
+    },
+    {
+      "case": "empty_allow_list",
+      "outcome": "ok",
+      "exit": 0,
+      "shipped": [
+        "README.md"
+      ],
+      "stdout": [
+        "sanitized 0 file(s), 0 substitution(s) across 0 rule(s)",
+        "verified clean: no forbidden patterns in <out>"
+      ]
+    },
+    {
+      "case": "stand_in_reintroduces_leak",
+      "outcome": "withheld",
+      "exit": 1,
+      "stdout": [
+        "sanitized 5 file(s), 15 substitution(s) across 9 rule(s)"
+      ],
+      "stderr": [
+        "REFUSING TO PUBLISH: 2 forbidden finding(s)",
+        "  docs/fleet.md:1 [hostname] secret-alpha",
+        "  src/main.rs:1 [hostname] secret-alpha"
+      ]
+    },
+    {
+      "case": "unsupported_rules_version",
+      "outcome": "cannot run",
+      "exit": 2,
+      "stderr": [
+        "cannot load rules: unsupported rules version: 2"
+      ]
+    },
+    {
+      "case": "duplicate_target",
+      "outcome": "ok",
+      "exit": 0,
+      "fleet_md": "runs on 192.0.2.7\n"
+    }
+  ]
+}
