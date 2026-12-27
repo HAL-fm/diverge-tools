@@ -1,0 +1,15 @@
+[package]
+name = "action-authorization"
+version = "0.1.0"
+description = "A conjunctive action unlock: five independent conditions - a policy grant, the reported severity floor, the gate's verdict, the cooldown and the hourly budget - each an independent reason to refuse, a missing or unreadable budget or cooldown count refused rather than read as zero, and the one refusal a caller reads selected in a stated fixed order"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# No runtime dependencies: the clock instant, the budget and the cooldown count all arrive from the
+# caller, so there is nothing to link against and nothing to audit but this crate.
+[dependencies]
