@@ -1,0 +1,11 @@
+[package]
+name = "reversal-plan"
+version = "0.1.0"
+description = "Planning the reversal of one recorded run and the emergency isolation of one tenant's access paths, as values: a preview that shows the steps it would take, a typed refusal for every reason not to act, and a receipt the caller writes"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true

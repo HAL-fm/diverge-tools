@@ -67,6 +67,7 @@ members = [
     "crates/retry-policy",
     "crates/proposal-record",
     "crates/anecdote-render",
+    "crates/reversal-plan",
 ]
 
 [workspace.package]
