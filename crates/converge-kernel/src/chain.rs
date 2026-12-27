@@ -41,7 +41,7 @@ use std::fmt;
 
 use crate::Refusal;
 use crate::decision::Verdict;
-use crate::manifest::Manifest;
+use crate::manifest::{EndState, Manifest};
 use crate::observation::Observation;
 
 /// What confirmed a chain.
@@ -75,6 +75,13 @@ impl fmt::Display for Evidence {
 pub enum ChainRefusal {
     /// The chained procedure is not declared in the registry.
     UndeclaredTarget,
+    /// The chained procedure declares a success state this kernel cannot observe.
+    ///
+    /// A procedure is converged only when it reached a converged state **and** its declared success
+    /// is `ok`. A target declaring anything else cannot be shown to have converged, so a chain to it
+    /// is not confirmed - not by the target's own record and not by adopting the parent's
+    /// convergence, which says the parent reached *its* declared success and nothing about this one.
+    TargetSuccessUnobservable,
     /// The chained procedure has a record and it did not converge.
     TargetNotConverged,
     /// The parent has a record and it did not converge.
@@ -96,6 +103,7 @@ impl ChainRefusal {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::UndeclaredTarget => "undeclared_target",
+            Self::TargetSuccessUnobservable => "target_success_unobservable",
             Self::TargetNotConverged => "target_not_converged",
             Self::ParentNotConverged => "parent_not_converged",
             Self::NoRecord => "no_record",
@@ -371,6 +379,17 @@ fn decide_chain(
 ) -> ChainOutcome {
     if !manifest.procedures().contains_key(target) {
         return ChainOutcome::Unconfirmed(ChainRefusal::UndeclaredTarget);
+    }
+    // A target whose declared success the kernel cannot observe is never confirmed. Its own record
+    // already reads as failed under the rule, but the adopt rule below would otherwise confirm it on
+    // the parent's convergence - and a parent reaching *its* declared success says nothing about
+    // whether this target reached the state it was declared to reach.
+    if manifest
+        .procedures()
+        .get(target)
+        .is_some_and(|procedure| procedure.success() != EndState::Ok)
+    {
+        return ChainOutcome::Unconfirmed(ChainRefusal::TargetSuccessUnobservable);
     }
     match records.observation(system) {
         Some(Observation::Absent) => {

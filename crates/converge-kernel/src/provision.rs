@@ -134,11 +134,20 @@ impl Transition {
             declared_success: procedure.success(),
             achieved: Verdict::Converged,
             identifiers: Identifiers::new(),
-            announced: procedure
-                .announcements()
-                .iter()
-                .map(|announcement| announcement.event().to_owned())
-                .collect(),
+            // A chained procedure announces nothing unless it declares `ok` as its success, on the
+            // same rule as the headline path: an event is a claim that the procedure reached the
+            // state it was declared to reach, and the kernel cannot make that claim for a success it
+            // cannot observe. A chain to such a target is not confirmed at all, so this is the guard
+            // for a caller that builds one directly.
+            announced: if procedure.success() == EndState::Ok {
+                procedure
+                    .announcements()
+                    .iter()
+                    .map(|announcement| announcement.event().to_owned())
+                    .collect()
+            } else {
+                Vec::new()
+            },
             fault: None,
             evidence: Some(evidence),
         }

@@ -399,3 +399,70 @@ fn a_declared_success_other_than_ok_announces_nothing_and_confirms_no_chain() {
         "replaying the records reaches the same confirmations"
     );
 }
+
+/// A chain whose target declares a success other than `ok` is never confirmed, and announces nothing.
+///
+/// The parent converges, so the adopt rule would otherwise confirm the target on the parent's
+/// convergence - but the parent reaching *its* declared success says nothing about whether the target
+/// reached the state **it** was declared to reach. An event is a claim of exactly that, so a target
+/// the kernel cannot show converged announces nothing either.
+#[test]
+fn a_chain_to_a_target_that_declares_skipped_is_not_confirmed() {
+    let manifest = build(
+        &[("cache", desired("cache", &[], "cache.provision"))],
+        &[
+            (
+                "cache.provision",
+                procedure("cache.provision", Operation::Provision)
+                    .with_announcements([announcement("tenant.cache.created")])
+                    .with_chain(["cache.index"]),
+            ),
+            (
+                "cache.index",
+                procedure("cache.index", Operation::Provision)
+                    .with_success(EndState::Skipped)
+                    .with_announcements([announcement("tenant.cache.indexed")]),
+            ),
+        ],
+    );
+
+    let report = run_provision(&manifest, &Provisioner::new());
+    let parent = report.transition("cache").expect("a declared system");
+    assert!(
+        parent.converged(),
+        "the parent reached its declared success"
+    );
+
+    let confirmation = report
+        .confirmations()
+        .iter()
+        .find(|confirmation| confirmation.target() == "cache.index")
+        .expect("the chain target is confirmed or refused");
+    assert_eq!(
+        confirmation.outcome(),
+        ChainOutcome::Unconfirmed(ChainRefusal::TargetSuccessUnobservable),
+        "a target whose declared success cannot be observed is not confirmed by adoption"
+    );
+
+    let announced = report.announcements();
+    assert!(
+        announced
+            .iter()
+            .any(|event| event == "tenant.cache.created"),
+        "the parent still announces what it earned: {announced:?}"
+    );
+    assert!(
+        !announced
+            .iter()
+            .any(|event| event == "tenant.cache.indexed"),
+        "a target that was not shown to converge announces nothing: {announced:?}"
+    );
+
+    // Replay reads the manifest, so it reaches the same answer from the same records.
+    let replayed = confirm_chains(&manifest, &report.records());
+    assert_eq!(
+        replayed,
+        report.confirmations().to_vec(),
+        "replaying the records reaches the same confirmations"
+    );
+}
