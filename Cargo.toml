@@ -45,6 +45,7 @@ members = [
     "crates/converge-kernel",
     "crates/action-authorization",
     "crates/shadow-decision-ledger",
+    "crates/publication-sanitize",
 ]
 
 [workspace.package]
