@@ -129,6 +129,13 @@ name = "context-compile"
 version = "0.1.0"
 
 [[package]]
+name = "contract-validate"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "converge-kernel"
 version = "0.1.0"
 

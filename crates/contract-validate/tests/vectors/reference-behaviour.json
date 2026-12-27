@@ -1,0 +1,463 @@
+{
+  "note": "Recorded by running the reference implementations over inputs invented for this port: the documents, contracts, class names, artifact names and digests here appear nowhere in a reference repository. Each section names the reference function it pins under `ported`; the port's own expectation is under `port`. `expressible: false` records a case the port deliberately cannot state, and why.",
+  "digests": [
+    {
+      "note": "the bytes a clean pin was taken over",
+      "bytes": "{\"title\": \"Invented\", \"version\": \"0.1.0\"}",
+      "sha256": "80fa683283748fa9ae13aa8f8faf2dca68d2d8a2d75cfb20c3a86bbf3228551b"
+    },
+    {
+      "note": "the bytes after an in-place edit",
+      "bytes": "{\"title\": \"Edited\", \"version\": \"0.1.0\"}",
+      "sha256": "96e8efbaa84949996e725c46d73016b7a7f0bf77470f30c280f23dd26d592faf"
+    },
+    {
+      "note": "an empty object",
+      "bytes": "{}",
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "note": "the empty string, the FIPS 180-4 padding edge",
+      "bytes": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "consistency": {
+    "ported": "scripts/validate.py::check_consistency",
+    "rule": {
+      "id_field": "release_id",
+      "numeric_field": "revision",
+      "suffix_pattern": "-v([0-9]+)$"
+    },
+    "cases": [
+      {
+        "note": "the identifier's suffix and the numeric field agree",
+        "document": {
+          "release_id": "chart-v7",
+          "revision": 7
+        },
+        "reference_findings": 0,
+        "reference_names": [],
+        "port": {
+          "code": null,
+          "unjudged": false
+        }
+      },
+      {
+        "note": "the identifier says 7 and the field says 8; both are named",
+        "document": {
+          "release_id": "chart-v7",
+          "revision": 8
+        },
+        "reference_findings": 1,
+        "reference_names": [
+          "release_id",
+          "revision"
+        ],
+        "port": {
+          "code": "equal_mismatch",
+          "fields": [
+            "version_number",
+            "revision"
+          ]
+        }
+      },
+      {
+        "note": "the identifier carries no version suffix at all",
+        "document": {
+          "release_id": "chart",
+          "revision": 7
+        },
+        "reference_findings": 1,
+        "reference_names": [
+          "release_id"
+        ],
+        "port": {
+          "code": null,
+          "expressible": false,
+          "why": "a suffix inside one field is a pattern; the port states the relation between two fields instead and refuses patterns at load"
+        }
+      },
+      {
+        "note": "the numeric field is absent, so the reference skips the rule silently",
+        "document": {
+          "release_id": "chart-v7"
+        },
+        "reference_findings": 0,
+        "reference_names": [],
+        "port": {
+          "code": null,
+          "unjudged": true
+        }
+      },
+      {
+        "note": "the numeric field is text; the reference coerces both sides to text and agrees",
+        "document": {
+          "release_id": "chart-v7",
+          "revision": "7"
+        },
+        "reference_findings": 0,
+        "reference_names": [],
+        "port": {
+          "code": "equal_mismatch",
+          "fields": [
+            "version_number",
+            "revision"
+          ]
+        }
+      },
+      {
+        "note": "a two-digit suffix, the multi-digit capture",
+        "document": {
+          "release_id": "chart-v12",
+          "revision": 12
+        },
+        "reference_findings": 0,
+        "reference_names": [],
+        "port": {
+          "code": null,
+          "unjudged": false
+        }
+      }
+    ]
+  },
+  "retention": {
+    "ported": "scripts/validate.py::check_retention",
+    "marker": "needs-class",
+    "classes": [
+      "keep-for-audit",
+      "keep-until-replaced",
+      "keep-with-origin"
+    ],
+    "cases": [
+      {
+        "note": "no retention value at all",
+        "document": {},
+        "reference_state": "none",
+        "reference_findings": 0,
+        "port": {
+          "code": "retention_absent",
+          "unclassed": false
+        }
+      },
+      {
+        "note": "an empty retention value",
+        "document": {
+          "retention": ""
+        },
+        "reference_state": "none",
+        "reference_findings": 0,
+        "port": {
+          "code": "retention_absent",
+          "unclassed": false
+        }
+      },
+      {
+        "note": "the marker: unclassed, countable, not a fault",
+        "document": {
+          "retention": "needs-class"
+        },
+        "reference_state": "unclassed",
+        "reference_findings": 0,
+        "port": {
+          "code": null,
+          "unclassed": true
+        }
+      },
+      {
+        "note": "a registered class with the window recorded on the instance",
+        "document": {
+          "retention": "keep-for-audit",
+          "retention_window": "indefinite"
+        },
+        "reference_state": "classed",
+        "reference_findings": 0,
+        "port": {
+          "code": null,
+          "unclassed": false
+        }
+      },
+      {
+        "note": "a registered class with no window on the instance",
+        "document": {
+          "retention": "keep-for-audit"
+        },
+        "reference_state": "classed",
+        "reference_findings": 1,
+        "port": {
+          "code": "retention_window_absent",
+          "unclassed": false
+        }
+      },
+      {
+        "note": "a well-formed class nobody registered",
+        "document": {
+          "retention": "keep-forever",
+          "retention_window": "indefinite"
+        },
+        "reference_state": "classed",
+        "reference_findings": 1,
+        "port": {
+          "code": "retention_unregistered",
+          "unclassed": false
+        }
+      },
+      {
+        "note": "a class declared where no vocabulary was supplied: unverifiable, not unknown",
+        "document": {
+          "retention": "keep-for-audit",
+          "retention_window": "indefinite"
+        },
+        "vocabulary": null,
+        "reference_state": "classed",
+        "reference_findings": 1,
+        "port": {
+          "code": "retention_unregistered",
+          "unclassed": false
+        }
+      }
+    ]
+  },
+  "integrity": {
+    "ported": "vendor.py::verify_integrity",
+    "cases": [
+      {
+        "note": "the supplied bytes are the bytes the pin was taken over",
+        "pin": {
+          "name": "release-contract",
+          "digest": "80fa683283748fa9ae13aa8f8faf2dca68d2d8a2d75cfb20c3a86bbf3228551b"
+        },
+        "supplied": "{\"title\": \"Invented\", \"version\": \"0.1.0\"}",
+        "reference": "clean",
+        "reference_findings": 0,
+        "port": {
+          "code": null
+        }
+      },
+      {
+        "note": "the bytes were edited in place, so the digest moved",
+        "pin": {
+          "name": "release-contract",
+          "digest": "80fa683283748fa9ae13aa8f8faf2dca68d2d8a2d75cfb20c3a86bbf3228551b"
+        },
+        "supplied": "{\"title\": \"Edited\", \"version\": \"0.1.0\"}",
+        "reference": "hash mismatch",
+        "reference_findings": 1,
+        "port": {
+          "code": "digest_drift"
+        }
+      },
+      {
+        "note": "the pinned artifact was not supplied at all",
+        "pin": {
+          "name": "release-contract",
+          "digest": "80fa683283748fa9ae13aa8f8faf2dca68d2d8a2d75cfb20c3a86bbf3228551b"
+        },
+        "supplied": null,
+        "reference": "vendored file missing",
+        "reference_findings": 1,
+        "port": {
+          "code": "pin_absent"
+        }
+      },
+      {
+        "note": "a superseded pin is history: the path holds its successor, so it is not hashed",
+        "pin": {
+          "name": "release-contract",
+          "digest": "80fa683283748fa9ae13aa8f8faf2dca68d2d8a2d75cfb20c3a86bbf3228551b",
+          "status": "superseded"
+        },
+        "supplied": "{\"title\": \"Edited\", \"version\": \"0.1.0\"}",
+        "reference": "clean",
+        "reference_findings": 0,
+        "port": {
+          "code": null
+        }
+      }
+    ]
+  },
+  "schema": {
+    "ported": "scripts/validate.py::check_schema",
+    "cases": [
+      {
+        "note": "every required field present, of the declared types",
+        "document": {
+          "release_id": "chart-v7",
+          "revision": 7
+        },
+        "reference_findings": 0,
+        "reference_locations": [],
+        "port": []
+      },
+      {
+        "note": "a required field is absent",
+        "document": {
+          "release_id": "chart-v7"
+        },
+        "reference_findings": 1,
+        "reference_locations": [
+          "root"
+        ],
+        "port": [
+          "missing_field"
+        ]
+      },
+      {
+        "note": "a field is text where an integer is declared",
+        "document": {
+          "release_id": "chart-v7",
+          "revision": "seven"
+        },
+        "reference_findings": 1,
+        "reference_locations": [
+          "revision"
+        ],
+        "port": [
+          "wrong_type"
+        ]
+      },
+      {
+        "note": "an undeclared field under a closed object",
+        "document": {
+          "release_id": "chart-v7",
+          "revision": 7,
+          "extra": 1
+        },
+        "reference_findings": 1,
+        "reference_locations": [
+          "root"
+        ],
+        "port": [
+          "unknown_field"
+        ]
+      },
+      {
+        "note": "three faults at once, reported in path order",
+        "document": {
+          "revision": "seven",
+          "extra": 1
+        },
+        "reference_findings": 3,
+        "reference_locations": [
+          "root",
+          "root",
+          "revision"
+        ],
+        "port": [
+          "unknown_field",
+          "missing_field",
+          "wrong_type"
+        ]
+      }
+    ]
+  },
+  "compatibility": {
+    "ported": "vendor.py::check_backward_compatible",
+    "cases": [
+      {
+        "change": "additive",
+        "note": "a new optional field",
+        "reference_findings": 0,
+        "port": []
+      },
+      {
+        "change": "removed_property",
+        "note": "a field the old contract declared is gone",
+        "reference_findings": 1,
+        "port": [
+          {
+            "path": "b",
+            "break": "field_removed"
+          }
+        ]
+      },
+      {
+        "change": "retyped",
+        "note": "a field's type changed",
+        "reference_findings": 1,
+        "port": [
+          {
+            "path": "a",
+            "break": "type_retyped"
+          }
+        ]
+      },
+      {
+        "change": "newly_required_root",
+        "note": "a field that existed as optional became required",
+        "reference_findings": 1,
+        "port": [
+          {
+            "path": "b",
+            "break": "newly_required"
+          }
+        ]
+      },
+      {
+        "change": "enum_narrowed",
+        "note": "a closed set lost a member",
+        "reference_findings": 1,
+        "port": [
+          {
+            "path": "s",
+            "break": "set_narrowed"
+          }
+        ]
+      },
+      {
+        "change": "enum_widened",
+        "note": "a closed set gained a member: everything it admitted, it still admits",
+        "reference_findings": 0,
+        "port": []
+      },
+      {
+        "change": "pattern_changed",
+        "note": "a pattern changed; the reference reports it because narrowing is undecidable",
+        "reference_findings": 1,
+        "port": {
+          "expressible": false,
+          "why": "the port has no pattern language, so this arm does not exist rather than being reported as an open question"
+        }
+      },
+      {
+        "change": "nested_newly_required",
+        "note": "a new requirement one level down",
+        "reference_findings": 1,
+        "port": [
+          {
+            "path": "o.x",
+            "break": "newly_required"
+          }
+        ]
+      },
+      {
+        "change": "made_optional",
+        "note": "a requirement dropped",
+        "reference_findings": 0,
+        "port": []
+      },
+      {
+        "change": "nested_removed",
+        "note": "a field removed one level down",
+        "reference_findings": 1,
+        "port": [
+          {
+            "path": "o.y",
+            "break": "field_removed"
+          }
+        ]
+      },
+      {
+        "change": "unknown_policy_tightened",
+        "note": "unknown fields were ignored and are now refused",
+        "reference_findings": 0,
+        "port": [
+          {
+            "path": "root",
+            "break": "unknown_policy_tightened"
+          }
+        ]
+      }
+    ]
+  }
+}
