@@ -54,6 +54,7 @@ members = [
     "crates/channel-aggregate",
     "crates/landing-evidence",
     "crates/shadow-ingest",
+    "crates/hypothesis-canonize",
 ]
 
 [workspace.package]

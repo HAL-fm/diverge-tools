@@ -1,0 +1,292 @@
+{
+  "note": "Pinned from the reference implementation run from /tmp. The confidence entries are the reference's round(value, 2) as a bit pattern and as text; the citation entries hold only web URLs and URNs, because the port deliberately accepts any scheme before a room path instead of one deployment's scheme.",
+  "confidence": [
+    {
+      "upvotes": 0,
+      "downvotes": 0,
+      "bits": "3fe0000000000000",
+      "text": "0.5"
+    },
+    {
+      "upvotes": 9,
+      "downvotes": 1,
+      "bits": "3fea8f5c28f5c28f",
+      "text": "0.83"
+    },
+    {
+      "upvotes": 1,
+      "downvotes": 9,
+      "bits": "3fc5c28f5c28f5c3",
+      "text": "0.17"
+    },
+    {
+      "upvotes": 10,
+      "downvotes": 0,
+      "bits": "3fed70a3d70a3d71",
+      "text": "0.92"
+    },
+    {
+      "upvotes": 0,
+      "downvotes": 6,
+      "bits": "3fbeb851eb851eb8",
+      "text": "0.12"
+    },
+    {
+      "upvotes": 2,
+      "downvotes": 4,
+      "bits": "3fd851eb851eb852",
+      "text": "0.38"
+    },
+    {
+      "upvotes": 4,
+      "downvotes": 2,
+      "bits": "3fe3d70a3d70a3d7",
+      "text": "0.62"
+    },
+    {
+      "upvotes": 6,
+      "downvotes": 0,
+      "bits": "3fec28f5c28f5c29",
+      "text": "0.88"
+    },
+    {
+      "upvotes": 1,
+      "downvotes": 1,
+      "bits": "3fe0000000000000",
+      "text": "0.5"
+    },
+    {
+      "upvotes": 0,
+      "downvotes": 1,
+      "bits": "3fd51eb851eb851f",
+      "text": "0.33"
+    },
+    {
+      "upvotes": 1,
+      "downvotes": 0,
+      "bits": "3fe570a3d70a3d71",
+      "text": "0.67"
+    },
+    {
+      "upvotes": 0,
+      "downvotes": 2,
+      "bits": "3fd0000000000000",
+      "text": "0.25"
+    },
+    {
+      "upvotes": 2,
+      "downvotes": 0,
+      "bits": "3fe8000000000000",
+      "text": "0.75"
+    },
+    {
+      "upvotes": 7,
+      "downvotes": 3,
+      "bits": "3fe570a3d70a3d71",
+      "text": "0.67"
+    },
+    {
+      "upvotes": 3,
+      "downvotes": 7,
+      "bits": "3fd51eb851eb851f",
+      "text": "0.33"
+    },
+    {
+      "upvotes": 5,
+      "downvotes": 5,
+      "bits": "3fe0000000000000",
+      "text": "0.5"
+    },
+    {
+      "upvotes": 13,
+      "downvotes": 7,
+      "bits": "3fe47ae147ae147b",
+      "text": "0.64"
+    },
+    {
+      "upvotes": 18,
+      "downvotes": 3,
+      "bits": "3fea8f5c28f5c28f",
+      "text": "0.83"
+    },
+    {
+      "upvotes": 22,
+      "downvotes": 2,
+      "bits": "3fec28f5c28f5c29",
+      "text": "0.88"
+    },
+    {
+      "upvotes": 40,
+      "downvotes": 5,
+      "bits": "3febd70a3d70a3d7",
+      "text": "0.87"
+    },
+    {
+      "upvotes": 100,
+      "downvotes": 0,
+      "bits": "3fefae147ae147ae",
+      "text": "0.99"
+    },
+    {
+      "upvotes": 0,
+      "downvotes": 100,
+      "bits": "3f847ae147ae147b",
+      "text": "0.01"
+    },
+    {
+      "upvotes": 1000,
+      "downvotes": 1000,
+      "bits": "3fe0000000000000",
+      "text": "0.5"
+    },
+    {
+      "upvotes": 999999999,
+      "downvotes": 1,
+      "bits": "3ff0000000000000",
+      "text": "1.0"
+    },
+    {
+      "upvotes": 1,
+      "downvotes": 999999999,
+      "bits": "0000000000000000",
+      "text": "0.0"
+    },
+    {
+      "upvotes": 2251799813685247,
+      "downvotes": 15762598695796734,
+      "bits": "3fbeb851eb851eb8",
+      "text": "0.12"
+    },
+    {
+      "upvotes": 9223372036854775807,
+      "downvotes": 9223372036854775807,
+      "bits": "3fe0000000000000",
+      "text": "0.5"
+    },
+    {
+      "upvotes": 4611686018427387904,
+      "downvotes": 4611686018427387904,
+      "bits": "3fe0000000000000",
+      "text": "0.5"
+    },
+    {
+      "upvotes": 4611686018427387903,
+      "downvotes": 4611686018427387903,
+      "bits": "3fe0000000000000",
+      "text": "0.5"
+    },
+    {
+      "upvotes": 0,
+      "downvotes": 14,
+      "bits": "3faeb851eb851eb8",
+      "text": "0.06"
+    },
+    {
+      "upvotes": 0,
+      "downvotes": 15,
+      "bits": "3faeb851eb851eb8",
+      "text": "0.06"
+    }
+  ],
+  "slugify": [
+    {
+      "text": "High Concurrency Rust Actor Patterns",
+      "expected": "high-concurrency-rust-actor-patterns"
+    },
+    {
+      "text": "  Special @#$ Characters & Symbols!! ",
+      "expected": "special-characters-symbols"
+    },
+    {
+      "text": "already-slugified-name_123",
+      "expected": "already-slugified-name_123"
+    },
+    {
+      "text": "a.-b",
+      "expected": "a--b"
+    },
+    {
+      "text": "UPPER lower 123",
+      "expected": "upper-lower-123"
+    },
+    {
+      "text": "trailing---",
+      "expected": "trailing"
+    },
+    {
+      "text": "---leading",
+      "expected": "leading"
+    },
+    {
+      "text": "one",
+      "expected": "one"
+    }
+  ],
+  "citations": [
+    {
+      "text": "Grounding findings in https://example.org/spec, and urn:diverge:research:actor-lattice. Duplicate: https://example.org/spec; and urn:proto:spec-v1.",
+      "expected": [
+        "https://example.org/spec",
+        "urn:diverge:research:actor-lattice",
+        "urn:proto:spec-v1"
+      ]
+    },
+    {
+      "text": "see urn:diverge:research:x and https://example.org/a. also (https://example.org/b) and urn:p:q;",
+      "expected": [
+        "https://example.org/a",
+        "https://example.org/b",
+        "urn:diverge:research:x",
+        "urn:p:q"
+      ]
+    },
+    {
+      "text": "no citations at all",
+      "expected": []
+    },
+    {
+      "text": "one https://example.org/a,b;c. end",
+      "expected": [
+        "https://example.org/a,b;c"
+      ]
+    },
+    {
+      "text": "https://example.org/x) https://example.org/y] https://example.org/z>",
+      "expected": [
+        "https://example.org/x",
+        "https://example.org/y",
+        "https://example.org/z"
+      ]
+    },
+    {
+      "text": "urn:a:b urn:abcdefghijklmnopqrstuvwxyz012345:rest",
+      "expected": [
+        "urn:a:b",
+        "urn:abcdefghijklmnopqrstuvwxyz012345:rest"
+      ]
+    },
+    {
+      "text": "urn:abcdefghijklmnopqrstuvwxyz0123456:rest",
+      "expected": []
+    },
+    {
+      "text": "http://example.org/plain",
+      "expected": [
+        "http://example.org/plain"
+      ]
+    },
+    {
+      "text": "https://example.org/a https://example.org/a",
+      "expected": [
+        "https://example.org/a"
+      ]
+    },
+    {
+      "text": "urn:diverge:a:1 urn:diverge:a:1 https://example.org/a",
+      "expected": [
+        "https://example.org/a",
+        "urn:diverge:a:1"
+      ]
+    }
+  ]
+}
