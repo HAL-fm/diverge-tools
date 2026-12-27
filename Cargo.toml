@@ -48,6 +48,7 @@ members = [
     "crates/publication-sanitize",
     "crates/append-only-ledger",
     "crates/contract-validate",
+    "crates/identifier-registry",
 ]
 
 [workspace.package]

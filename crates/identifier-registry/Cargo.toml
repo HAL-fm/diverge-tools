@@ -1,0 +1,11 @@
+[package]
+name = "identifier-registry"
+version = "0.1.0"
+description = "Identifiers classified and validated by generic role against a naming profile supplied as typed data: prefix, optional dialect, role and id parsed as parts or refused with one coded reason chosen by a stated fixed order, cross-reference fields held to a permitted role, and a profile refused at load when it declares an ambiguous prefix, a duplicate role or an empty dialect"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
