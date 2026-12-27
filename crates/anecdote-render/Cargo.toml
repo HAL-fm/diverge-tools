@@ -1,0 +1,11 @@
+[package]
+name = "anecdote-render"
+version = "0.1.0"
+description = "One telemetry event rendered as a short human narrative: a typed fault class or the first matching marker selects a caller-supplied template, and a typed decision can raise or lower whether action is required"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true

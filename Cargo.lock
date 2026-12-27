@@ -16,6 +16,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "anecdote-render"
+version = "0.1.0"
+
+[[package]]
 name = "append-only-ledger"
 version = "0.1.0"
 
