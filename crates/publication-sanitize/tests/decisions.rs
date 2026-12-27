@@ -339,3 +339,108 @@ fn the_first_refusal_does_not_depend_on_the_order_the_allow_list_was_written() {
     assert_eq!(left, right);
     assert!(matches!(left, Refusal::MissingInput { ref path } if path == "m1.md"));
 }
+
+// --------------------------------------------------------------------------- #
+// The name is published text too
+// --------------------------------------------------------------------------- #
+
+/// A rule set that would rewrite the token inside a body, so a clean result cannot be explained by
+/// the pattern never firing at all.
+fn hostname_rules() -> RuleSet {
+    RuleSet::new(
+        vec![Rule::new("hostname", "word:secret-alpha", "text:public-node").expect("a rule")],
+        vec![Forbidden::new("hostname", "word:secret-alpha", "host survived").expect("a pattern")],
+    )
+    .expect("a valid rule set")
+}
+
+/// One file, built directly: these cases turn on the path, and a fixture map would hide it.
+fn tree_with(path: &str, body: &str) -> Tree {
+    let mut tree = Tree::new();
+    tree.insert_file(path, body).expect("a fixture path");
+    tree
+}
+
+/// A forbidden token in an included file's name must not ship.
+///
+/// The body is clean and the token is only in the name, so a verifier that reads bodies alone reports
+/// a clean tree and ships a file named after the thing the rules exist to hide.
+#[test]
+fn an_included_name_carrying_a_forbidden_token_is_withheld() {
+    let private = tree_with("secret-alpha-notes.md", "nothing forbidden in here\n");
+    let publication = Publication::new(
+        AllowList::new()
+            .include("secret-alpha-notes.md")
+            .expect("a path"),
+        hostname_rules(),
+    )
+    .expect("a publication");
+    let published = publication.run(&private).expect("the tree stages");
+
+    assert!(
+        !published.is_clean(),
+        "a forbidden token in a published name must not ship"
+    );
+    let Published::Withheld { findings, .. } = &published else {
+        panic!("expected a withheld tree");
+    };
+    let hit = findings
+        .iter()
+        .find(|finding| finding.path.as_str() == "secret-alpha-notes.md" && finding.line == 0)
+        .expect("a finding on the name itself, at line zero");
+    assert_eq!(hit.matched, "secret-alpha");
+}
+
+/// A forbidden token introduced by a replacement target must not ship either.
+///
+/// Nothing in the private tree is named after the token: the allow-list renames a clean file to a
+/// public path that carries it, so the leak is created by the publication itself.
+#[test]
+fn a_replacement_target_carrying_a_forbidden_token_is_withheld() {
+    let mut private = tree_with("notes.md", "nothing forbidden in here\n");
+    private
+        .insert_file("other.md", "also clean\n")
+        .expect("a fixture path");
+    let publication = Publication::new(
+        AllowList::new()
+            .include("notes.md")
+            .expect("a path")
+            // The private name is clean; the public name this run gives it is not.
+            .replace("secret-alpha.md", "other.md")
+            .expect("a path"),
+        hostname_rules(),
+    )
+    .expect("a publication");
+    let published = publication.run(&private).expect("the tree stages");
+
+    assert!(
+        !published.is_clean(),
+        "a name introduced by a replacement must not ship"
+    );
+    let Published::Withheld { findings, .. } = &published else {
+        panic!("expected a withheld tree");
+    };
+    assert!(
+        findings
+            .iter()
+            .any(|finding| finding.path.as_str() == "secret-alpha.md" && finding.line == 0),
+        "the finding names the published path: {findings:?}"
+    );
+}
+
+/// The control: a clean name and a clean body still ship, so the two checks above are not a wall.
+#[test]
+fn a_clean_name_still_ships() {
+    let private = tree_with("notes.md", "nothing forbidden in here\n");
+    let publication = Publication::new(
+        AllowList::new().include("notes.md").expect("a path"),
+        hostname_rules(),
+    )
+    .expect("a publication");
+    let published = publication.run(&private).expect("the tree stages");
+    assert!(
+        published.is_clean(),
+        "nothing is forbidden here: {:?}",
+        published
+    );
+}

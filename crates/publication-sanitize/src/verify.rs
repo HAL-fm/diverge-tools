@@ -55,6 +55,11 @@ impl Finding {
 
 /// Scan the tree for anything the rule set forbids.
 ///
+/// Both the published **names** and the published **contents** are scanned. A filename is published
+/// text like any other, so a forbidden token in a path - whether inherited from an included file or
+/// introduced by a replacement target - is a finding rather than a clean result. A hit on a name is
+/// recorded at line `0`, which is where a path sorts ahead of any content hit in the same file.
+///
 /// The rule set is validated here rather than trusted: a verifier handed a rule set it cannot trust is
 /// a verifier that passes for the wrong reason.
 ///
@@ -72,6 +77,28 @@ pub fn verify(tree: &Tree, rules: &RuleSet) -> Result<Vec<Finding>, Refusal> {
 
     let mut findings: Vec<Finding> = Vec::new();
     for path in tree.paths() {
+        // The path is published too. A forbidden token in a filename ships just as surely as one in a
+        // body, and reading only the bodies means a tree whose file is named after the thing it was
+        // meant to hide comes back clean - which is the one outcome this verifier exists to prevent.
+        // Both halves of the crate answer to the same rule set, so a name introduced by an allow-list
+        // entry or by a replacement target is scanned here like any other text.
+        let name = path.as_str();
+        for forbidden in rules.forbidden() {
+            let mut cursor = 0;
+            while let Some(found) = forbidden.pattern().find_from(name, cursor) {
+                let matched = name.get(found.start..found.end).unwrap_or("");
+                findings.push(Finding {
+                    kind: forbidden.kind().to_owned(),
+                    why: forbidden.why().to_owned(),
+                    path: path.clone(),
+                    // A path is not text with lines. Zero marks a hit on the name itself, and it sorts
+                    // before any content hit in the same file rather than among them.
+                    line: 0,
+                    matched: truncate(matched),
+                });
+                cursor = found.end;
+            }
+        }
         let Some(text) = tree.get(path) else {
             continue;
         };
