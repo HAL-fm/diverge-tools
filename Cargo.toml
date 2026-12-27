@@ -61,6 +61,7 @@ members = [
     "crates/entitlement-derive",
     "crates/delegated-commission",
     "crates/hash-chain-manifest",
+    "crates/request-template-classify",
 ]
 
 [workspace.package]
