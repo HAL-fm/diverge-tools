@@ -1,0 +1,18 @@
+[package]
+name = "ingress-spool"
+version = "0.1.0"
+description = "The atomic hand-off of one inbound message to a watcher: RFC 822 text from server headers, headers and contents, a deterministic file name built from caller-supplied parts, and a write plan naming a staging file and a destination file, or a typed refusal"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# Zero runtime dependencies: every input is a typed value, every decision is a pure function, and
+# the crate reads no clock, no environment, no socket, no process id, no hostname and no directory.
+[dependencies]
+
+[dev-dependencies]
+serde_json = "1"

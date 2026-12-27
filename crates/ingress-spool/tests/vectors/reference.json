@@ -1,0 +1,326 @@
+{
+  "source": "shim.py",
+  "serialize": [
+    {
+      "name": "basic",
+      "payload": {
+        "message": {
+          "headers": [
+            [
+              "Subject",
+              "Hello"
+            ],
+            [
+              "From",
+              "a@example"
+            ]
+          ],
+          "contents": "Body line\n"
+        }
+      },
+      "text": "Subject: Hello\r\nFrom: a@example\r\n\r\nBody line\n"
+    },
+    {
+      "name": "server headers first",
+      "payload": {
+        "message": {
+          "serverHeaders": [
+            [
+              "Received",
+              "by mx"
+            ]
+          ],
+          "headers": [
+            [
+              "Subject",
+              "Hello"
+            ]
+          ],
+          "contents": "B"
+        }
+      },
+      "text": "Received: by mx\r\nSubject: Hello\r\n\r\nB"
+    },
+    {
+      "name": "trailing CR stripped",
+      "payload": {
+        "message": {
+          "headers": [
+            [
+              "Subject",
+              "Hello\r"
+            ]
+          ],
+          "contents": "B"
+        }
+      },
+      "text": "Subject: Hello\r\n\r\nB"
+    },
+    {
+      "name": "leading space stripped",
+      "payload": {
+        "message": {
+          "headers": [
+            [
+              "Subject",
+              " Hello"
+            ]
+          ],
+          "contents": "B"
+        }
+      },
+      "text": "Subject: Hello\r\n\r\nB"
+    },
+    {
+      "name": "surrounding whitespace stripped",
+      "payload": {
+        "message": {
+          "headers": [
+            [
+              "Subject",
+              " Hello \r\n"
+            ]
+          ],
+          "contents": "B"
+        }
+      },
+      "text": "Subject: Hello\r\n\r\nB"
+    },
+    {
+      "name": "null value renders empty",
+      "payload": {
+        "message": {
+          "headers": [
+            [
+              "X-Empty",
+              null
+            ]
+          ],
+          "contents": "B"
+        }
+      },
+      "text": "X-Empty: \r\n\r\nB"
+    },
+    {
+      "name": "empty value renders empty",
+      "payload": {
+        "message": {
+          "headers": [
+            [
+              "X-Empty",
+              ""
+            ]
+          ],
+          "contents": "B"
+        }
+      },
+      "text": "X-Empty: \r\n\r\nB"
+    },
+    {
+      "name": "absent message",
+      "payload": {},
+      "text": "\r\n"
+    },
+    {
+      "name": "null message",
+      "payload": {
+        "message": null
+      },
+      "text": "\r\n"
+    },
+    {
+      "name": "null headers and contents",
+      "payload": {
+        "message": {
+          "headers": null,
+          "contents": null,
+          "serverHeaders": null
+        }
+      },
+      "text": "\r\n"
+    },
+    {
+      "name": "contents CRLF kept",
+      "payload": {
+        "message": {
+          "headers": [
+            [
+              "Subject",
+              "Hello"
+            ]
+          ],
+          "contents": "a\r\nb\r\n"
+        }
+      },
+      "text": "Subject: Hello\r\n\r\na\r\nb\r\n"
+    },
+    {
+      "name": "contents LF kept",
+      "payload": {
+        "message": {
+          "headers": [
+            [
+              "Subject",
+              "Hello"
+            ]
+          ],
+          "contents": "a\nb"
+        }
+      },
+      "text": "Subject: Hello\r\n\r\na\nb"
+    },
+    {
+      "name": "no headers, body only",
+      "payload": {
+        "message": {
+          "contents": "only body"
+        }
+      },
+      "text": "\r\nonly body"
+    },
+    {
+      "name": "unicode kept",
+      "payload": {
+        "message": {
+          "headers": [
+            [
+              "Subject",
+              "caf\u00e9"
+            ]
+          ],
+          "contents": "na\u00efve\n"
+        }
+      },
+      "text": "Subject: caf\u00e9\r\n\r\nna\u00efve\n"
+    },
+    {
+      "name": "folded value kept",
+      "payload": {
+        "message": {
+          "headers": [
+            [
+              "Subject",
+              "line1\r\n line2"
+            ]
+          ],
+          "contents": "B"
+        }
+      },
+      "text": "Subject: line1\r\n line2\r\n\r\nB"
+    },
+    {
+      "name": "injection as written",
+      "payload": {
+        "message": {
+          "headers": [
+            [
+              "Subject",
+              "Hello\r\nBcc: x@y"
+            ]
+          ],
+          "contents": "B"
+        }
+      },
+      "text": "Subject: Hello\r\nBcc: x@y\r\n\r\nB"
+    },
+    {
+      "name": "colon in name as written",
+      "payload": {
+        "message": {
+          "headers": [
+            [
+              "Bad:Name",
+              "v"
+            ]
+          ],
+          "contents": "B"
+        }
+      },
+      "text": "Bad:Name: v\r\n\r\nB"
+    },
+    {
+      "name": "header not a pair",
+      "payload": {
+        "message": {
+          "headers": [
+            [
+              "OnlyOne"
+            ]
+          ],
+          "contents": "B"
+        }
+      },
+      "raises": "ValueError: not enough values to unpack (expected 2, got 1)"
+    },
+    {
+      "name": "header is a string",
+      "payload": {
+        "message": {
+          "headers": [
+            "Subject"
+          ],
+          "contents": "B"
+        }
+      },
+      "raises": "ValueError: too many values to unpack (expected 2)"
+    },
+    {
+      "name": "contents not text",
+      "payload": {
+        "message": {
+          "headers": [
+            [
+              "Subject",
+              "Hello"
+            ]
+          ],
+          "contents": 42
+        }
+      },
+      "raises": "TypeError: sequence item 2: expected str instance, int found"
+    }
+  ],
+  "names": [
+    {
+      "seconds": 1800000000,
+      "micros": 123456,
+      "pid": 4242,
+      "host": "mail.example",
+      "text": "1800000000.M4242P123456.mail.example"
+    },
+    {
+      "seconds": 1800000000,
+      "micros": 654321,
+      "pid": 4242,
+      "host": "mail.example",
+      "text": "1800000000.M4242P654321.mail.example"
+    },
+    {
+      "seconds": 1800000000,
+      "micros": 45,
+      "pid": 4242,
+      "host": "mx1.mail.example",
+      "text": "1800000000.M4242P45.mx1.mail.example"
+    }
+  ],
+  "deliver": [
+    {
+      "name": "contents are not newline translated",
+      "payload": {
+        "message": {
+          "headers": [
+            [
+              "Subject",
+              "Hello"
+            ]
+          ],
+          "contents": "a\nb\r\nc"
+        }
+      },
+      "files_in_destination": 1,
+      "files_in_staging": 0,
+      "mode": "0o664",
+      "text": "Subject: Hello\r\n\r\na\nb\r\nc"
+    }
+  ]
+}
