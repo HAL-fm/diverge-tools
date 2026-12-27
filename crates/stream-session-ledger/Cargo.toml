@@ -1,0 +1,11 @@
+[package]
+name = "stream-session-ledger"
+version = "0.1.0"
+description = "One agent stream session's lifecycle as a state machine: provisioned, live, degraded, closed, expired, with the effects each transition owes the caller returned rather than performed"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
