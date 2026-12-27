@@ -1,0 +1,199 @@
+# append-only-ledger: answers produced by running the reference ledger implementation.
+# The driver that produced these rows lives outside this repository. Every value in
+# the reference column is that run's output.
+#
+# grammar (PSV, '|' separated; no field contains '|', answers use '; ' inside):
+#   pool|<pool>|<slot_prefix>|<slots>|<slot_0>|<last_slot>|<answer>
+#   slot|<pool>|<slot_prefix>|<index>|<answer>
+#   addr|<cidr>|<addresses>|<network>|<broadcast>|<answer>
+#   parse|<text>|<answer>
+#   flow|<name>|<pool>|<slot_prefix>|<fill>
+#   step|<name>|<n>|<op>|<subject>|<value>|<reference answer>|<port answer>
+#   uidpool|<base>|<slots>|<first_uid>|<last_uid>|<answer>
+#   uidflow|<name>|<base>|<slots>|<fill>
+#   uidstep|<name>|<n>|<op>|<subject>|<value>|<reference answer>|<port answer>
+#   diverge|<name>|<reference answer>|<port answer>
+#
+# fill is how many subjects the flow allocates before its first step (t0, t1, ...), and is 0
+# everywhere but the exhaustion flow.
+#
+# answer:   ok; <value>            the call returned that value
+#           burn; <n>              the slot or uid the subject held when it was released
+#                                  (the reference's release returned nothing; the number
+#                                  is what it held, which is what a release burns)
+#           err; <Class>; <reason> the reference raised that class
+#           -                      the call returned nothing
+#           n/a                    the reference has no door for this step
+# port:     =                      the port answers the same, under the class-to-code
+#                                  mapping stated at the head of tests/vectors.rs
+#           <answer>               the port's own answer, recorded beside the reference's
+# op:       alloc subject | release subject | cidr subject | verify subject text
+#           adopt subject text     (driven against the reference's nearest door, verify)
+#           seed subject slot      (a state that already holds that slot)
+#           seedburn subject slot  (a state that records a release of that slot)
+# uidop:    alloc subject | release subject | uid_of subject | verify subject uid
+#           adopt subject uid
+
+# -- pools: slot count and the ends of the slot range --
+pool|10.200.0.0/16|24|256|10.200.0.0/24|10.200.255.0/24|ok
+pool|0.0.0.0/0|32|4294967296|0.0.0.0/32|255.255.255.255/32|ok
+pool|0.0.0.0/0|0|1|0.0.0.0/0|0.0.0.0/0|ok
+pool|10.0.0.0/31|31|1|10.0.0.0/31|10.0.0.0/31|ok
+pool|10.0.0.0/31|32|2|10.0.0.0/32|10.0.0.1/32|ok
+pool|10.0.0.7/32|32|1|10.0.0.7/32|10.0.0.7/32|ok
+pool|10.0.0.0/30|31|2|10.0.0.0/31|10.0.0.2/31|ok
+pool|10.200.0.0/24|24|1|10.200.0.0/24|10.200.0.0/24|ok
+pool|10.200.0.0/16|15|0|-|-|err; ValueError; a slot cannot be wider than the block it comes from
+
+# -- slots: one index against the reference's cidr_for, and its exhaustion --
+slot|10.200.0.0/16|24|0|ok; 10.200.0.0/24
+slot|10.200.0.0/16|24|1|ok; 10.200.1.0/24
+slot|10.200.0.0/16|24|255|ok; 10.200.255.0/24
+slot|10.200.0.0/16|24|256|err; LedgerExhausted; index beyond the pool's last slot
+slot|0.0.0.0/0|32|0|ok; 0.0.0.0/32
+slot|0.0.0.0/0|32|4294967295|ok; 255.255.255.255/32
+slot|0.0.0.0/0|32|4294967296|err; LedgerExhausted; index beyond the last slot
+slot|0.0.0.0/0|0|0|ok; 0.0.0.0/0
+slot|10.0.0.0/31|31|0|ok; 10.0.0.0/31
+slot|10.0.0.0/31|31|1|err; LedgerExhausted; index beyond the last slot
+slot|10.0.0.0/31|32|1|ok; 10.0.0.1/32
+slot|10.0.0.7/32|32|0|ok; 10.0.0.7/32
+slot|10.0.0.7/32|32|1|err; LedgerExhausted; index beyond the last slot
+
+# -- addresses in a block, exact at every prefix length including /0, /31, /32 --
+# The reference's count is ipaddress.num_addresses, which is 2**(32-prefix).
+addr|0.0.0.0/0|4294967296|0.0.0.0|255.255.255.255|ok
+addr|10.200.0.0/16|65536|10.200.0.0|10.200.255.255|ok
+addr|10.200.0.0/24|256|10.200.0.0|10.200.0.255|ok
+addr|10.0.0.0/30|4|10.0.0.0|10.0.0.3|ok
+addr|10.0.0.0/31|2|10.0.0.0|10.0.0.1|ok
+addr|10.0.0.1/32|1|10.0.0.1|10.0.0.1|ok
+addr|255.255.255.255/32|1|255.255.255.255|255.255.255.255|ok
+
+# -- reading a block: the reference is strict about host bits, tolerant of a netmask --
+parse|10.200.0.0/24|ok; 10.200.0.0/24
+parse|10.200.0.0/255.255.255.0|ok; 10.200.0.0/24
+parse|10.200.0.1/24|err; ValueError; the address carries host bits
+parse|10.200.0.0/33|err; ValueError; not a readable IPv4 block
+parse|10.200.0.0|ok; 10.200.0.0/32
+parse| 10.200.0.0/24 |err; ValueError; not a readable IPv4 block
+parse|not-a-cidr|err; ValueError; not a readable IPv4 block
+parse||err; ValueError; not a readable IPv4 block
+parse|10.200.0.0/24/8|err; ValueError; not a readable IPv4 block
+
+# -- flows: the reference's own sequences, replayed against the port --
+flow|first|10.200.0.0/16|24|0
+step|first|1|alloc|acme|-|ok; 0|=
+step|first|2|cidr|acme|-|ok; 10.200.0.0/24|=
+step|first|3|alloc|acme|-|ok; 0|=
+step|first|4|alloc|beta|-|ok; 1|=
+flow|burn-then-next|10.200.0.0/16|24|0
+step|burn-then-next|1|alloc|a|-|ok; 0|=
+step|burn-then-next|2|alloc|b|-|ok; 1|=
+step|burn-then-next|3|release|a|-|burn; 0|=
+step|burn-then-next|4|cidr|a|-|err; KeyError; no allocation held for the subject|=
+step|burn-then-next|5|alloc|c|-|ok; 2|=
+step|burn-then-next|6|alloc|a|-|ok; 3|=
+step|burn-then-next|7|cidr|a|-|ok; 10.200.3.0/24|=
+flow|cycle-never-resurrects|10.200.0.0/16|24|0
+step|cycle-never-resurrects|1|alloc|t0|-|ok; 0|=
+step|cycle-never-resurrects|2|release|t0|-|burn; 0|=
+step|cycle-never-resurrects|3|alloc|t1|-|ok; 1|=
+step|cycle-never-resurrects|4|release|t1|-|burn; 1|=
+step|cycle-never-resurrects|5|alloc|t2|-|ok; 2|=
+step|cycle-never-resurrects|6|release|t2|-|burn; 2|=
+step|cycle-never-resurrects|7|alloc|t3|-|ok; 3|=
+step|cycle-never-resurrects|8|release|t3|-|burn; 3|=
+step|cycle-never-resurrects|9|alloc|fresh|-|ok; 4|=
+flow|adopt-non-next|10.200.0.0/16|24|0
+step|adopt-non-next|1|seed|alpha|7|n/a|-
+step|adopt-non-next|2|verify|alpha|10.200.7.0/24|ok; 10.200.7.0/24|=
+step|adopt-non-next|3|alloc|beta|-|ok; 8|=
+step|adopt-non-next|4|cidr|alpha|-|ok; 10.200.7.0/24|=
+step|adopt-non-next|5|cidr|beta|-|ok; 10.200.8.0/24|=
+flow|adopt-unrecorded|10.200.0.0/16|24|0
+step|adopt-unrecorded|1|adopt|alpha|10.200.7.0/24|err; KeyError; no allocation held for the subject|ok; 7
+step|adopt-unrecorded|2|alloc|beta|-|ok; 0|ok; 8
+step|adopt-unrecorded|3|cidr|beta|-|ok; 10.200.0.0/24|ok; 10.200.8.0/24
+flow|conflict|10.200.0.0/16|24|0
+step|conflict|1|alloc|acme|-|ok; 0|=
+step|conflict|2|verify|acme|10.200.99.0/24|err; SubnetConflict; the record and the observation disagree|=
+step|conflict|3|cidr|acme|-|ok; 10.200.0.0/24|=
+step|conflict|4|verify|acme||ok; 10.200.0.0/24|=
+step|conflict|5|verify|acme|10.200.0.0/255.255.255.0|ok; 10.200.0.0/24|=
+step|conflict|6|verify|acme|10.200.0.1/24|err; SubnetConflict; the address carries host bits|=
+step|conflict|7|verify|acme|not-a-cidr|err; SubnetConflict; not a readable IPv4 block|=
+flow|verify-unrecorded|10.200.0.0/16|24|0
+step|verify-unrecorded|1|verify|never|10.200.5.0/24|err; KeyError; no allocation held for the subject|=
+flow|release-unknown-subject|10.200.0.0/16|24|0
+step|release-unknown-subject|1|alloc|a|-|ok; 0|=
+step|release-unknown-subject|2|release|nobody|-|-|=
+step|release-unknown-subject|3|release|a|-|burn; 0|=
+flow|adopt-a-released-slot|10.200.0.0/16|24|0
+step|adopt-a-released-slot|1|alloc|a|-|ok; 0|=
+step|adopt-a-released-slot|2|release|a|-|burn; 0|=
+step|adopt-a-released-slot|3|adopt|b|10.200.0.0/24|err; KeyError; no allocation held for the subject|err; slot_burned
+flow|adopt-a-held-slot|10.200.0.0/16|24|0
+step|adopt-a-held-slot|1|alloc|alpha|-|ok; 0|=
+step|adopt-a-held-slot|2|adopt|beta|10.200.0.0/24|err; KeyError; no allocation held for the subject|err; slot_taken
+flow|burned-slot-with-a-stale-counter|10.200.0.0/16|24|0
+step|burned-slot-with-a-stale-counter|1|seedburn|gone|0|n/a|-
+step|burned-slot-with-a-stale-counter|2|seedburn|gone-too|1|n/a|-
+step|burned-slot-with-a-stale-counter|3|alloc|fresh|-|ok; 0|ok; 2
+
+# -- exhaustion: the reference allocates past the last slot and cannot render it --
+flow|exhaust|10.200.0.0/16|24|255
+step|exhaust|1|alloc|t255|-|ok; 255|=
+step|exhaust|2|alloc|overflow|-|ok; 256|err; pool_exhausted
+step|exhaust|3|cidr|overflow|-|err; LedgerExhausted; index beyond the pool's last slot|err; no_allocation
+# after the 257th allocation the reference's own counter stands at 257
+
+# -- uid/gid pools --
+uidpool|20000|40000|20000|59999|ok
+uidpool|20000|2|20000|20001|ok
+uidpool|0|1|0|0|ok
+
+# -- uid flows --
+uidflow|uid-first|20000|40000|0
+uidstep|uid-first|1|alloc|alpha|-|ok; 20000/20000|=
+uidstep|uid-first|2|alloc|beta|-|ok; 20001/20001|=
+uidstep|uid-first|3|alloc|alpha|-|ok; 20000/20000|=
+uidstep|uid-first|4|uid_of|alpha|-|ok; 20000|=
+uidflow|uid-burn|20000|40000|0
+uidstep|uid-burn|1|alloc|first|-|ok; 20000/20000|=
+uidstep|uid-burn|2|alloc|second|-|ok; 20001/20001|=
+uidstep|uid-burn|3|release|first|-|burn; 20000|=
+uidstep|uid-burn|4|alloc|third|-|ok; 20002/20002|=
+uidstep|uid-burn|5|uid_of|second|-|ok; 20001|=
+uidstep|uid-burn|6|uid_of|first|-|ok; none|=
+uidflow|uid-conflict|20000|40000|0
+uidstep|uid-conflict|1|alloc|acme|-|ok; 20000/20000|=
+uidstep|uid-conflict|2|verify|acme|20000|ok; 20000|=
+uidstep|uid-conflict|3|verify|acme|20999|err; UidConflict; the record and the observation disagree|=
+uidstep|uid-conflict|4|verify|acme|0|ok; 20000|err; account_conflict
+uidflow|uid-exhaust|20000|2|0
+uidstep|uid-exhaust|1|alloc|a|-|ok; 20000/20000|=
+uidstep|uid-exhaust|2|alloc|b|-|ok; 20001/20001|=
+uidstep|uid-exhaust|3|alloc|c|-|err; UidLedgerExhausted; no slot left in the pool|=
+uidflow|uid-exhaust-after-release|20000|2|0
+uidstep|uid-exhaust-after-release|1|alloc|a|-|ok; 20000/20000|=
+uidstep|uid-exhaust-after-release|2|release|a|-|burn; 20000|=
+uidstep|uid-exhaust-after-release|3|alloc|c|-|ok; 20001/20001|=
+uidflow|uid-verify-unrecorded|20000|40000|0
+uidstep|uid-verify-unrecorded|1|verify|zzz|0|ok; 20000|err; no_allocation
+uidflow|uid-adopt-unrecorded|20000|40000|0
+uidstep|uid-adopt-unrecorded|1|adopt|zzz|25000|ok; 20000|ok; 25000/25000
+uidstep|uid-adopt-unrecorded|2|uid_of|zzz|-|ok; 20000|ok; 25000
+
+# -- divergences: the reference's answer and the port's, on one line --
+diverge|allocate-when-full|ok; 256, an index past the last slot that cidr_for then refuses|err; pool_exhausted; the pool is named and no unusable index is returned
+diverge|verify-uid-of-an-unrecorded-subject|ok; 20000, a fresh number allocated while the reported 25000 is discarded|err; no_allocation
+diverge|adopt-an-unrecorded-subnet|err; KeyError; no allocation held for the subject|ok; 7 (slot 10.200.7.0/24)
+diverge|adopt-an-unrecorded-uid|ok; 20000, the reported 25000 discarded and the subject renumbered|ok; 25000/25000
+diverge|adopt-a-released-slot|err; KeyError; the reference keeps no record that the slot was used|err; slot_burned
+diverge|stale-counter-burned-slot|n/a; the reference remembers a burn only through its counter, so a state whose counter sits low reissues the slot|ok; 2, slots 0 and 1 are skipped by the release records rather than by the counter
+diverge|state-with-an-allocation-outside-the-pool|n/a; state is a private mapping the reference never validates|err; allocation_outside_pool
+diverge|exhaustion-names-the-pool|err; LedgerExhausted; index beyond the pool's last slot|err; pool_exhausted; naming 10.200.0.0/16 and its 256 slots
+diverge|a-uid-release-and-a-full-pool|ok; 20001, the released 20000 is not recycled but the counter keeps counting|ok; 20001, the same number from the same rule
+
+# end

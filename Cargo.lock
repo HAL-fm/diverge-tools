@@ -16,6 +16,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "append-only-ledger"
+version = "0.1.0"
+
+[[package]]
 name = "artifact-review-gate"
 version = "0.1.0"
 dependencies = [
