@@ -1,0 +1,1243 @@
+{
+  "meta": {
+    "reference": "portal/shadow.py at commit 515c59d, driven from /tmp with pydantic on PYTHONPATH",
+    "substitution": "Before import the oracle harness replaced the four source labels, four id prefixes, four URL hosts and one embed identifier the module hardcodes with the generic roles this port uses. Nothing else in the module changed, so an answer here is the reference's logic under this crate's vocabulary.",
+    "created_at": "a reference answer of 'wall-clock' means the reference fell back to the clock and no value is recorded; the port's answer for that case is in 'port'.",
+    "port": "a case with 'port' answers differently here, and 'note' says which gotcha the difference is. Every other field must match the reference exactly.",
+    "salt": "a reference answer of 'process-salted' means the reference built the id from a per-process salted hash, so it has no stable value to record.",
+    "host": "a reference answer of 'host-local' means the reference converted a zone-less date through the host's local time zone, so its answer depends on where it ran."
+  },
+  "config": {
+    "syndication_url": "https://syndication.example/{handle}/status/{id}",
+    "federated_url": "https://social.example/@{handle}/{id}",
+    "public_record_url": "https://record.example/profile/{handle}/post/{id}",
+    "feed_placeholder": null,
+    "image_embed_kind": "role.embed.images",
+    "why": "these templates are the locations the reference hardcodes, declared by the caller instead. With feed_placeholder absent, a feed item with no link and no endpoint has no location, which is the gotcha 4 case below."
+  },
+  "targets": {
+    "syndication": {
+      "id": "wt-1",
+      "user_id": 1,
+      "platform": "syndication",
+      "handle": "@developer",
+      "display_name": "Dev User",
+      "endpoint_url": null
+    },
+    "federated": {
+      "id": "wt-2",
+      "user_id": 1,
+      "platform": "federated-status",
+      "handle": "bot@social.example",
+      "display_name": "Public Bot",
+      "endpoint_url": null
+    },
+    "public_record": {
+      "id": "wt-3",
+      "user_id": 1,
+      "platform": "public-record",
+      "handle": "alice.record.example",
+      "display_name": null,
+      "endpoint_url": null
+    },
+    "feed": {
+      "id": "wt-4",
+      "user_id": 1,
+      "platform": "feed",
+      "handle": "news-desk",
+      "display_name": "News Desk",
+      "endpoint_url": "https://news.example/feed.xml"
+    },
+    "feed_no_endpoint": {
+      "id": "wt-5",
+      "user_id": 1,
+      "platform": "feed",
+      "handle": "news-desk",
+      "display_name": "News Desk",
+      "endpoint_url": null
+    }
+  },
+  "syndication": {
+    "full text, one photo and hashtags": {
+      "target": "syndication",
+      "input": {
+        "id_str": "1234567890",
+        "full_text": "Building sovereign agents with a public protocol! #agents #design",
+        "created_at": "Wed Oct 10 20:19:24 +0000 2018",
+        "extended_entities": {
+          "media": [
+            {
+              "id_str": "9988",
+              "media_url_https": "https://cdn.example/media/test.jpg",
+              "type": "photo",
+              "ext_alt_text": "Agent Architecture"
+            }
+          ]
+        },
+        "entities": {
+          "hashtags": [
+            {
+              "text": "agents"
+            },
+            {
+              "text": "design"
+            }
+          ]
+        }
+      },
+      "reference": {
+        "id": "syndication-1234567890",
+        "source": "syndication",
+        "read_only": true,
+        "author_handle": "developer",
+        "author_display_name": "Dev User",
+        "target_handle": "@developer",
+        "content": "Building sovereign agents with a public protocol! #agents #design",
+        "created_at": "2018-10-10T20:19:24+00:00",
+        "url": "https://syndication.example/developer/status/1234567890",
+        "attachments": [
+          {
+            "media": "image",
+            "url": "https://cdn.example/media/test.jpg",
+            "alt": "Agent Architecture",
+            "remote_id": "9988"
+          }
+        ],
+        "tags": [
+          "agents",
+          "design"
+        ]
+      }
+    },
+    "numeric id and text fallback, plain http media": {
+      "target": "syndication",
+      "input": {
+        "id": "42",
+        "text": "short body",
+        "entities": {
+          "media": [
+            {
+              "id": "7",
+              "media_url": "http://cdn.example/media/old.jpg",
+              "type": "photo"
+            }
+          ]
+        }
+      },
+      "reference": {
+        "id": "syndication-42",
+        "source": "syndication",
+        "read_only": true,
+        "author_handle": "developer",
+        "author_display_name": "Dev User",
+        "target_handle": "@developer",
+        "content": "short body",
+        "created_at": "wall-clock",
+        "url": "https://syndication.example/developer/status/42",
+        "attachments": [
+          {
+            "media": "image",
+            "url": "http://cdn.example/media/old.jpg",
+            "alt": null,
+            "remote_id": "7"
+          }
+        ],
+        "tags": []
+      },
+      "port": {
+        "created_at": null
+      },
+      "note": "gotcha 2: no timestamp in the payload; the reference read the wall clock"
+    },
+    "no id at all": {
+      "target": "syndication",
+      "input": {
+        "full_text": "orphan",
+        "created_at": "Wed Oct 10 20:19:24 +0000 2018"
+      },
+      "reference": null
+    },
+    "video and animated gif": {
+      "target": "syndication",
+      "input": {
+        "id_str": "55",
+        "full_text": "two clips",
+        "created_at": "2026-03-15T12:00:00Z",
+        "extended_entities": {
+          "media": [
+            {
+              "id_str": "a",
+              "media_url_https": "https://cdn.example/v.mp4",
+              "type": "video"
+            },
+            {
+              "id_str": "b",
+              "media_url_https": "https://cdn.example/g.mp4",
+              "type": "animated_gif"
+            }
+          ]
+        }
+      },
+      "reference": {
+        "id": "syndication-55",
+        "source": "syndication",
+        "read_only": true,
+        "author_handle": "developer",
+        "author_display_name": "Dev User",
+        "target_handle": "@developer",
+        "content": "two clips",
+        "created_at": "2026-03-15T12:00:00+00:00",
+        "url": "https://syndication.example/developer/status/55",
+        "attachments": [
+          {
+            "media": "video",
+            "url": "https://cdn.example/v.mp4",
+            "alt": null,
+            "remote_id": "a"
+          },
+          {
+            "media": "video",
+            "url": "https://cdn.example/g.mp4",
+            "alt": null,
+            "remote_id": "b"
+          }
+        ],
+        "tags": []
+      }
+    },
+    "media entry with no location": {
+      "target": "syndication",
+      "input": {
+        "id_str": "56",
+        "full_text": "nothing to show",
+        "created_at": "2026-03-15T12:00:00Z",
+        "extended_entities": {
+          "media": [
+            {
+              "id_str": "c",
+              "type": "photo"
+            }
+          ]
+        }
+      },
+      "reference": {
+        "id": "syndication-56",
+        "source": "syndication",
+        "read_only": true,
+        "author_handle": "developer",
+        "author_display_name": "Dev User",
+        "target_handle": "@developer",
+        "content": "nothing to show",
+        "created_at": "2026-03-15T12:00:00+00:00",
+        "url": "https://syndication.example/developer/status/56",
+        "attachments": [],
+        "tags": []
+      }
+    },
+    "no timestamp": {
+      "target": "syndication",
+      "input": {
+        "id_str": "57",
+        "full_text": "when?"
+      },
+      "reference": {
+        "id": "syndication-57",
+        "source": "syndication",
+        "read_only": true,
+        "author_handle": "developer",
+        "author_display_name": "Dev User",
+        "target_handle": "@developer",
+        "content": "when?",
+        "created_at": "wall-clock",
+        "url": "https://syndication.example/developer/status/57",
+        "attachments": [],
+        "tags": []
+      },
+      "port": {
+        "created_at": null
+      },
+      "note": "gotcha 2: no timestamp in the payload; the reference read the wall clock"
+    },
+    "unreadable timestamp": {
+      "target": "syndication",
+      "input": {
+        "id_str": "58",
+        "full_text": "somewhen",
+        "created_at": "not a date"
+      },
+      "reference": {
+        "id": "syndication-58",
+        "source": "syndication",
+        "read_only": true,
+        "author_handle": "developer",
+        "author_display_name": "Dev User",
+        "target_handle": "@developer",
+        "content": "somewhen",
+        "created_at": "wall-clock",
+        "url": "https://syndication.example/developer/status/58",
+        "attachments": [],
+        "tags": []
+      },
+      "port": {
+        "created_at": null
+      },
+      "note": "gotcha 2: a timestamp no grammar reads stays absent; the reference read the wall clock"
+    },
+    "hashtag entry without text": {
+      "target": "syndication",
+      "input": {
+        "id_str": "59",
+        "full_text": "labels",
+        "created_at": "2026-03-15T12:00:00Z",
+        "entities": {
+          "hashtags": [
+            {
+              "text": "kept"
+            },
+            {
+              "other": "dropped"
+            }
+          ]
+        }
+      },
+      "reference": {
+        "id": "syndication-59",
+        "source": "syndication",
+        "read_only": true,
+        "author_handle": "developer",
+        "author_display_name": "Dev User",
+        "target_handle": "@developer",
+        "content": "labels",
+        "created_at": "2026-03-15T12:00:00+00:00",
+        "url": "https://syndication.example/developer/status/59",
+        "attachments": [],
+        "tags": [
+          "kept"
+        ]
+      }
+    },
+    "markup in the body is kept verbatim": {
+      "target": "syndication",
+      "input": {
+        "id_str": "60",
+        "full_text": "a <b>bold</b> claim &amp; more",
+        "created_at": "2026-03-15T12:00:00Z"
+      },
+      "reference": {
+        "id": "syndication-60",
+        "source": "syndication",
+        "read_only": true,
+        "author_handle": "developer",
+        "author_display_name": "Dev User",
+        "target_handle": "@developer",
+        "content": "a <b>bold</b> claim &amp; more",
+        "created_at": "2026-03-15T12:00:00+00:00",
+        "url": "https://syndication.example/developer/status/60",
+        "attachments": [],
+        "tags": []
+      }
+    }
+  },
+  "federated": {
+    "html body, one video and a tag": {
+      "target": "federated",
+      "input": {
+        "id": "10987654321",
+        "content": "<p>Hello from <strong>the public web</strong>!</p>",
+        "created_at": "2026-03-15T12:00:00Z",
+        "url": "https://social.example/@bot/10987654321",
+        "media_attachments": [
+          {
+            "id": "med-1",
+            "type": "video",
+            "url": "https://social.example/media/video.mp4",
+            "description": "Demo video"
+          }
+        ],
+        "tags": [
+          {
+            "name": "protocol"
+          }
+        ]
+      },
+      "reference": {
+        "id": "federated-status-10987654321",
+        "source": "federated-status",
+        "read_only": true,
+        "author_handle": "bot@social.example",
+        "author_display_name": "Public Bot",
+        "target_handle": "bot@social.example",
+        "content": "Hello from the public web!",
+        "created_at": "2026-03-15T12:00:00+00:00",
+        "url": "https://social.example/@bot/10987654321",
+        "attachments": [
+          {
+            "media": "video",
+            "url": "https://social.example/media/video.mp4",
+            "alt": "Demo video",
+            "remote_id": "med-1"
+          }
+        ],
+        "tags": [
+          "protocol"
+        ]
+      }
+    },
+    "no id at all": {
+      "target": "federated",
+      "input": {
+        "content": "<p>x</p>",
+        "created_at": "2026-03-15T12:00:00Z"
+      },
+      "reference": null
+    },
+    "preview url and gifv": {
+      "target": "federated",
+      "input": {
+        "id": "2",
+        "content": "<p>loop</p>",
+        "created_at": "2026-03-15T12:00:00Z",
+        "url": "https://social.example/@bot/2",
+        "media_attachments": [
+          {
+            "id": "m2",
+            "type": "gifv",
+            "preview_url": "https://social.example/media/p.png"
+          }
+        ]
+      },
+      "reference": {
+        "id": "federated-status-2",
+        "source": "federated-status",
+        "read_only": true,
+        "author_handle": "bot@social.example",
+        "author_display_name": "Public Bot",
+        "target_handle": "bot@social.example",
+        "content": "loop",
+        "created_at": "2026-03-15T12:00:00+00:00",
+        "url": "https://social.example/@bot/2",
+        "attachments": [
+          {
+            "media": "video",
+            "url": "https://social.example/media/p.png",
+            "alt": null,
+            "remote_id": "m2"
+          }
+        ],
+        "tags": []
+      }
+    },
+    "hostile markup": {
+      "target": "federated",
+      "input": {
+        "id": "3",
+        "content": "<p><a title=\"x > y\">z</a><script>alert(1)</script>tail &amp;lt; end</p>",
+        "created_at": "2026-03-15T12:00:00Z",
+        "url": "https://social.example/@bot/3"
+      },
+      "reference": {
+        "id": "federated-status-3",
+        "source": "federated-status",
+        "read_only": true,
+        "author_handle": "bot@social.example",
+        "author_display_name": "Public Bot",
+        "target_handle": "bot@social.example",
+        "content": "y\">zalert(1)tail &amp;lt; end",
+        "created_at": "2026-03-15T12:00:00+00:00",
+        "url": "https://social.example/@bot/3",
+        "attachments": [],
+        "tags": []
+      },
+      "port": {
+        "content": "ztail &lt; end"
+      },
+      "note": "gotcha 5: a scanner, not a bracket strip: the quoted value, the script body and the double-decoded entity"
+    },
+    "no url in the payload": {
+      "target": "federated",
+      "input": {
+        "id": "4",
+        "content": "<p>where?</p>",
+        "created_at": "2026-03-15T12:00:00Z"
+      },
+      "reference": {
+        "id": "federated-status-4",
+        "source": "federated-status",
+        "read_only": true,
+        "author_handle": "bot@social.example",
+        "author_display_name": "Public Bot",
+        "target_handle": "bot@social.example",
+        "content": "where?",
+        "created_at": "2026-03-15T12:00:00+00:00",
+        "url": "https://social.example/@bot@social.example/4",
+        "attachments": [],
+        "tags": []
+      }
+    },
+    "no timestamp": {
+      "target": "federated",
+      "input": {
+        "id": "5",
+        "content": "<p>when?</p>",
+        "url": "https://social.example/@bot/5"
+      },
+      "reference": {
+        "id": "federated-status-5",
+        "source": "federated-status",
+        "read_only": true,
+        "author_handle": "bot@social.example",
+        "author_display_name": "Public Bot",
+        "target_handle": "bot@social.example",
+        "content": "when?",
+        "created_at": "wall-clock",
+        "url": "https://social.example/@bot/5",
+        "attachments": [],
+        "tags": []
+      },
+      "port": {
+        "created_at": null
+      },
+      "note": "gotcha 2: no timestamp in the payload; the reference read the wall clock"
+    },
+    "tag without a name": {
+      "target": "federated",
+      "input": {
+        "id": "6",
+        "content": "<p>labelled</p>",
+        "created_at": "2026-03-15T12:00:00Z",
+        "url": "https://social.example/@bot/6",
+        "tags": [
+          {
+            "name": "kept"
+          },
+          {}
+        ]
+      },
+      "reference": {
+        "id": "federated-status-6",
+        "source": "federated-status",
+        "read_only": true,
+        "author_handle": "bot@social.example",
+        "author_display_name": "Public Bot",
+        "target_handle": "bot@social.example",
+        "content": "labelled",
+        "created_at": "2026-03-15T12:00:00+00:00",
+        "url": "https://social.example/@bot/6",
+        "attachments": [],
+        "tags": [
+          "kept"
+        ]
+      }
+    }
+  },
+  "public_record": {
+    "uri, cid, text and an image embed": {
+      "target": "public_record",
+      "input": {
+        "uri": "store://subject-123/role.record.post/3jxk7",
+        "cid": "bafyreicid",
+        "value": {
+          "$type": "role.record.post",
+          "text": "Decentralized record post",
+          "createdAt": "2026-04-01T10:00:00.000Z",
+          "embed": {
+            "$type": "role.embed.images",
+            "images": [
+              {
+                "thumb": "https://cdn.example/img/thumb.jpg",
+                "alt": "Artwork"
+              }
+            ]
+          }
+        }
+      },
+      "reference": {
+        "id": "public-record-3jxk7",
+        "source": "public-record",
+        "read_only": true,
+        "author_handle": "alice.record.example",
+        "author_display_name": "alice.record.example",
+        "target_handle": "alice.record.example",
+        "content": "Decentralized record post",
+        "created_at": "2026-04-01T10:00:00+00:00",
+        "url": "https://record.example/profile/alice.record.example/post/3jxk7",
+        "attachments": [
+          {
+            "media": "image",
+            "url": "https://cdn.example/img/thumb.jpg",
+            "alt": "Artwork",
+            "remote_id": null
+          }
+        ],
+        "tags": []
+      }
+    },
+    "no uri, cid only": {
+      "target": "public_record",
+      "input": {
+        "cid": "bafyreicid0123456789",
+        "value": {
+          "text": "cid only",
+          "createdAt": "2026-04-01T10:00:00.000Z"
+        }
+      },
+      "reference": {
+        "id": "public-record-bafyreicid01",
+        "source": "public-record",
+        "read_only": true,
+        "author_handle": "alice.record.example",
+        "author_display_name": "alice.record.example",
+        "target_handle": "alice.record.example",
+        "content": "cid only",
+        "created_at": "2026-04-01T10:00:00+00:00",
+        "url": "https://record.example/profile/alice.record.example/post/bafyreicid01",
+        "attachments": [],
+        "tags": []
+      }
+    },
+    "neither uri nor cid": {
+      "target": "public_record",
+      "input": {
+        "value": {
+          "text": "nothing to key on"
+        }
+      },
+      "reference": null
+    },
+    "no value object": {
+      "target": "public_record",
+      "input": {
+        "uri": "store://subject-123/role.record.post/abc",
+        "text": "the record is its own value",
+        "createdAt": "2026-04-01T10:00:00.000Z"
+      },
+      "reference": {
+        "id": "public-record-abc",
+        "source": "public-record",
+        "read_only": true,
+        "author_handle": "alice.record.example",
+        "author_display_name": "alice.record.example",
+        "target_handle": "alice.record.example",
+        "content": "the record is its own value",
+        "created_at": "2026-04-01T10:00:00+00:00",
+        "url": "https://record.example/profile/alice.record.example/post/abc",
+        "attachments": [],
+        "tags": []
+      }
+    },
+    "embed of another kind": {
+      "target": "public_record",
+      "input": {
+        "uri": "store://subject-123/role.record.post/def",
+        "value": {
+          "text": "a link card",
+          "createdAt": "2026-04-01T10:00:00.000Z",
+          "embed": {
+            "$type": "role.embed.external",
+            "images": [
+              {
+                "thumb": "https://cdn.example/x.jpg"
+              }
+            ]
+          }
+        }
+      },
+      "reference": {
+        "id": "public-record-def",
+        "source": "public-record",
+        "read_only": true,
+        "author_handle": "alice.record.example",
+        "author_display_name": "alice.record.example",
+        "target_handle": "alice.record.example",
+        "content": "a link card",
+        "created_at": "2026-04-01T10:00:00+00:00",
+        "url": "https://record.example/profile/alice.record.example/post/def",
+        "attachments": [],
+        "tags": []
+      }
+    },
+    "image with no thumb but a blob link": {
+      "target": "public_record",
+      "input": {
+        "uri": "store://subject-123/role.record.post/ghi",
+        "value": {
+          "text": "blob",
+          "createdAt": "2026-04-01T10:00:00.000Z",
+          "embed": {
+            "$type": "role.embed.images",
+            "images": [
+              {
+                "image": {
+                  "ref": {
+                    "$link": "https://cdn.example/blob.jpg"
+                  }
+                },
+                "alt": "Blob"
+              }
+            ]
+          }
+        }
+      },
+      "reference": {
+        "id": "public-record-ghi",
+        "source": "public-record",
+        "read_only": true,
+        "author_handle": "alice.record.example",
+        "author_display_name": "alice.record.example",
+        "target_handle": "alice.record.example",
+        "content": "blob",
+        "created_at": "2026-04-01T10:00:00+00:00",
+        "url": "https://record.example/profile/alice.record.example/post/ghi",
+        "attachments": [
+          {
+            "media": "image",
+            "url": "https://cdn.example/blob.jpg",
+            "alt": "Blob",
+            "remote_id": null
+          }
+        ],
+        "tags": []
+      }
+    },
+    "no timestamp": {
+      "target": "public_record",
+      "input": {
+        "uri": "store://subject-123/role.record.post/jkl",
+        "value": {
+          "text": "when?"
+        }
+      },
+      "reference": {
+        "id": "public-record-jkl",
+        "source": "public-record",
+        "read_only": true,
+        "author_handle": "alice.record.example",
+        "author_display_name": "alice.record.example",
+        "target_handle": "alice.record.example",
+        "content": "when?",
+        "created_at": "wall-clock",
+        "url": "https://record.example/profile/alice.record.example/post/jkl",
+        "attachments": [],
+        "tags": []
+      },
+      "port": {
+        "created_at": null
+      },
+      "note": "gotcha 2: no timestamp in the payload; the reference read the wall clock"
+    }
+  },
+  "feed": {
+    "title, html description, audio enclosure": {
+      "target": "feed",
+      "input": {
+        "guid": "post-987",
+        "title": "Quantum Mesh Unveiled",
+        "description": "<p>A breakthrough in zero-trust mesh architecture.</p>",
+        "pubDate": "Mon, 16 Mar 2026 14:30:00 GMT",
+        "link": "https://news.example/post-987",
+        "enclosure": {
+          "url": "https://news.example/audio/ep1.mp3",
+          "type": "audio/mpeg"
+        }
+      },
+      "reference": {
+        "id": "process-salted",
+        "source": "feed",
+        "read_only": true,
+        "author_handle": "news-desk",
+        "author_display_name": "News Desk",
+        "target_handle": "news-desk",
+        "content": "Quantum Mesh Unveiled\n\nA breakthrough in zero-trust mesh architecture.",
+        "created_at": "2026-03-16T14:30:00+00:00",
+        "url": "https://news.example/post-987",
+        "attachments": [
+          {
+            "media": "audio",
+            "url": "https://news.example/audio/ep1.mp3",
+            "alt": null,
+            "remote_id": null
+          }
+        ],
+        "tags": []
+      },
+      "port": {
+        "id": "feed-post-987"
+      },
+      "note": "gotcha 1: the guid verbatim, not a per-process salted hash"
+    },
+    "title only": {
+      "target": "feed",
+      "input": {
+        "guid": "post-1",
+        "title": "Just a title",
+        "pubDate": "Mon, 16 Mar 2026 14:30:00 GMT"
+      },
+      "reference": {
+        "id": "process-salted",
+        "source": "feed",
+        "read_only": true,
+        "author_handle": "news-desk",
+        "author_display_name": "News Desk",
+        "target_handle": "news-desk",
+        "content": "Just a title",
+        "created_at": "2026-03-16T14:30:00+00:00",
+        "url": "https://news.example/feed.xml",
+        "attachments": [],
+        "tags": []
+      },
+      "port": {
+        "id": "feed-post-1"
+      },
+      "note": "gotcha 1: the guid verbatim"
+    },
+    "description only": {
+      "target": "feed",
+      "input": {
+        "guid": "post-2",
+        "description": "Only a body",
+        "pubDate": "Mon, 16 Mar 2026 14:30:00 GMT"
+      },
+      "reference": {
+        "id": "process-salted",
+        "source": "feed",
+        "read_only": true,
+        "author_handle": "news-desk",
+        "author_display_name": "News Desk",
+        "target_handle": "news-desk",
+        "content": "Only a body",
+        "created_at": "2026-03-16T14:30:00+00:00",
+        "url": "https://news.example/feed.xml",
+        "attachments": [],
+        "tags": []
+      },
+      "port": {
+        "id": "feed-post-2"
+      },
+      "note": "gotcha 1: the guid verbatim"
+    },
+    "title and body identical": {
+      "target": "feed",
+      "input": {
+        "guid": "post-3",
+        "title": "Same",
+        "description": "Same",
+        "pubDate": "Mon, 16 Mar 2026 14:30:00 GMT"
+      },
+      "reference": {
+        "id": "process-salted",
+        "source": "feed",
+        "read_only": true,
+        "author_handle": "news-desk",
+        "author_display_name": "News Desk",
+        "target_handle": "news-desk",
+        "content": "Same",
+        "created_at": "2026-03-16T14:30:00+00:00",
+        "url": "https://news.example/feed.xml",
+        "attachments": [],
+        "tags": []
+      },
+      "port": {
+        "id": "feed-post-3"
+      },
+      "note": "gotcha 1: the guid verbatim"
+    },
+    "no content at all": {
+      "target": "feed",
+      "input": {
+        "guid": "post-4",
+        "pubDate": "Mon, 16 Mar 2026 14:30:00 GMT"
+      },
+      "reference": null
+    },
+    "no guid": {
+      "target": "feed",
+      "input": {
+        "title": "Unkeyed",
+        "pubDate": "Mon, 16 Mar 2026 14:30:00 GMT"
+      },
+      "reference": null
+    },
+    "enclosure without a url": {
+      "target": "feed",
+      "input": {
+        "guid": "post-5",
+        "title": "Silent",
+        "pubDate": "Mon, 16 Mar 2026 14:30:00 GMT",
+        "enclosure": {
+          "type": "audio/mpeg"
+        }
+      },
+      "reference": {
+        "id": "process-salted",
+        "source": "feed",
+        "read_only": true,
+        "author_handle": "news-desk",
+        "author_display_name": "News Desk",
+        "target_handle": "news-desk",
+        "content": "Silent",
+        "created_at": "2026-03-16T14:30:00+00:00",
+        "url": "https://news.example/feed.xml",
+        "attachments": [],
+        "tags": []
+      },
+      "port": {
+        "id": "feed-post-5"
+      },
+      "note": "gotcha 1: the guid verbatim"
+    },
+    "unknown enclosure mime": {
+      "target": "feed",
+      "input": {
+        "guid": "post-6",
+        "title": "Odd",
+        "pubDate": "Mon, 16 Mar 2026 14:30:00 GMT",
+        "enclosure": {
+          "url": "https://news.example/file.bin",
+          "type": "application/octet-stream"
+        }
+      },
+      "reference": {
+        "id": "process-salted",
+        "source": "feed",
+        "read_only": true,
+        "author_handle": "news-desk",
+        "author_display_name": "News Desk",
+        "target_handle": "news-desk",
+        "content": "Odd",
+        "created_at": "2026-03-16T14:30:00+00:00",
+        "url": "https://news.example/feed.xml",
+        "attachments": [
+          {
+            "media": "unknown",
+            "url": "https://news.example/file.bin",
+            "alt": null,
+            "remote_id": null
+          }
+        ],
+        "tags": []
+      },
+      "port": {
+        "id": "feed-post-6"
+      },
+      "note": "gotcha 1: the guid verbatim"
+    },
+    "image enclosure": {
+      "target": "feed",
+      "input": {
+        "guid": "post-7",
+        "title": "Picture",
+        "pubDate": "Mon, 16 Mar 2026 14:30:00 GMT",
+        "enclosure": {
+          "url": "https://news.example/p.png",
+          "type": "image/png"
+        }
+      },
+      "reference": {
+        "id": "process-salted",
+        "source": "feed",
+        "read_only": true,
+        "author_handle": "news-desk",
+        "author_display_name": "News Desk",
+        "target_handle": "news-desk",
+        "content": "Picture",
+        "created_at": "2026-03-16T14:30:00+00:00",
+        "url": "https://news.example/feed.xml",
+        "attachments": [
+          {
+            "media": "image",
+            "url": "https://news.example/p.png",
+            "alt": null,
+            "remote_id": null
+          }
+        ],
+        "tags": []
+      },
+      "port": {
+        "id": "feed-post-7"
+      },
+      "note": "gotcha 1: the guid verbatim"
+    },
+    "iso date in the feed": {
+      "target": "feed",
+      "input": {
+        "guid": "post-8",
+        "title": "Iso dated",
+        "pubDate": "2026-03-15T12:00:00Z"
+      },
+      "reference": {
+        "id": "process-salted",
+        "source": "feed",
+        "read_only": true,
+        "author_handle": "news-desk",
+        "author_display_name": "News Desk",
+        "target_handle": "news-desk",
+        "content": "Iso dated",
+        "created_at": "wall-clock",
+        "url": "https://news.example/feed.xml",
+        "attachments": [],
+        "tags": []
+      },
+      "port": {
+        "id": "feed-post-8",
+        "created_at": "2026-03-15T12:00:00+00:00"
+      },
+      "note": "gotchas 1 and 2: a deterministic id, and the ISO grammar is reached because each attempt is judged on its own result rather than compared to the clock"
+    },
+    "no date": {
+      "target": "feed",
+      "input": {
+        "guid": "post-9",
+        "title": "Undated"
+      },
+      "reference": {
+        "id": "process-salted",
+        "source": "feed",
+        "read_only": true,
+        "author_handle": "news-desk",
+        "author_display_name": "News Desk",
+        "target_handle": "news-desk",
+        "content": "Undated",
+        "created_at": "wall-clock",
+        "url": "https://news.example/feed.xml",
+        "attachments": [],
+        "tags": []
+      },
+      "port": {
+        "id": "feed-post-9",
+        "created_at": null
+      },
+      "note": "gotchas 1 and 2: the guid verbatim, and no date means no date"
+    },
+    "no link, so the target endpoint stands in": {
+      "target": "feed",
+      "input": {
+        "guid": "post-10",
+        "title": "Linked by target"
+      },
+      "reference": {
+        "id": "process-salted",
+        "source": "feed",
+        "read_only": true,
+        "author_handle": "news-desk",
+        "author_display_name": "News Desk",
+        "target_handle": "news-desk",
+        "content": "Linked by target",
+        "created_at": "wall-clock",
+        "url": "https://news.example/feed.xml",
+        "attachments": [],
+        "tags": []
+      },
+      "port": {
+        "id": "feed-post-10",
+        "created_at": null
+      },
+      "note": "gotcha 1: the guid verbatim, not a per-process salted hash"
+    },
+    "guid that is not a stable token": {
+      "target": "feed",
+      "input": {
+        "guid": "a guid with spaces/and:odd?bytes",
+        "title": "Odd key",
+        "pubDate": "Mon, 16 Mar 2026 14:30:00 GMT"
+      },
+      "reference": {
+        "id": "process-salted",
+        "source": "feed",
+        "read_only": true,
+        "author_handle": "news-desk",
+        "author_display_name": "News Desk",
+        "target_handle": "news-desk",
+        "content": "Odd key",
+        "created_at": "2026-03-16T14:30:00+00:00",
+        "url": "https://news.example/feed.xml",
+        "attachments": [],
+        "tags": []
+      },
+      "port": {
+        "id": "feed-digest-b85de2223aa0124b"
+      },
+      "note": "gotcha 1: a guid that is not a stable token names its record by a stated digest"
+    },
+    "no link and no endpoint": {
+      "target": "feed_no_endpoint",
+      "input": {
+        "guid": "post-11",
+        "title": "Unlinked and unhosted"
+      },
+      "reference": {
+        "id": "process-salted",
+        "source": "feed",
+        "read_only": true,
+        "author_handle": "news-desk",
+        "author_display_name": "News Desk",
+        "target_handle": "news-desk",
+        "content": "Unlinked and unhosted",
+        "created_at": "wall-clock",
+        "url": "https://feed.example/post-11",
+        "attachments": [],
+        "tags": []
+      },
+      "port": {
+        "id": "feed-post-11",
+        "url": null,
+        "created_at": null
+      },
+      "note": "gotchas 1 and 4: the guid verbatim, and no template and no endpoint means no location rather than a host this crate invented"
+    }
+  },
+  "text": {
+    "rule": "the reference's answer is re.sub(r'<[^>]+>', '', raw).strip(), its own expression",
+    "cases": [
+      {
+        "raw": "<p>Hello from <strong>the public web</strong>!</p>",
+        "reference": "Hello from the public web!"
+      },
+      {
+        "raw": "<a title=\"x > y\">z</a>",
+        "reference": "y\">z",
+        "port": "z",
+        "note": "gotcha 5: a quoted attribute value holding > is one tag, not two"
+      },
+      {
+        "raw": "<script>alert(1)</script>tail",
+        "reference": "alert(1)tail",
+        "port": "tail",
+        "note": "gotcha 5: a script body is not prose"
+      },
+      {
+        "raw": "<style>p{color:red}</style>tail",
+        "reference": "p{color:red}tail",
+        "port": "tail",
+        "note": "gotcha 5: a style body is not prose"
+      },
+      {
+        "raw": "a < b",
+        "reference": "a < b"
+      },
+      {
+        "raw": "a &lt; b",
+        "reference": "a &lt; b",
+        "port": "a < b",
+        "note": "gotcha 5: entities are decoded once; the bracket strip decoded none, so it left the reference in the text"
+      },
+      {
+        "raw": "&amp;lt; once",
+        "reference": "&amp;lt; once",
+        "port": "&lt; once",
+        "note": "gotcha 5: entities are decoded once and never rescanned"
+      },
+      {
+        "raw": "<!-- comment -->visible",
+        "reference": "visible"
+      },
+      {
+        "raw": "<p>one</p><p>two</p>",
+        "reference": "onetwo",
+        "port": "one\n\ntwo",
+        "note": "gotcha 5: the scanner renders the shape's paragraph break; the bracket strip concatenated the words"
+      },
+      {
+        "raw": "line<br>break",
+        "reference": "linebreak",
+        "port": "line\nbreak",
+        "note": "gotcha 5: the scanner renders the shape's line break"
+      },
+      {
+        "raw": "<div class=\"x\">keep</div>",
+        "reference": "keep"
+      },
+      {
+        "raw": "<p>unterminated <b",
+        "reference": "unterminated <b",
+        "port": "unterminated",
+        "note": "gotcha 5: an unterminated construct drops its tail"
+      },
+      {
+        "raw": "<p>unterminated <!--",
+        "reference": "unterminated <!--",
+        "port": "unterminated",
+        "note": "gotcha 5: an unterminated comment drops its tail"
+      },
+      {
+        "raw": "text </p > tail",
+        "reference": "text  tail",
+        "port": "text \n\n tail",
+        "note": "gotcha 5: a closing tag written with a space before > is one construct"
+      }
+    ]
+  },
+  "handles": {
+    "cases": [
+      {
+        "handle": "@developer",
+        "reference": "developer"
+      },
+      {
+        "handle": "  @spaced  ",
+        "reference": "spaced"
+      },
+      {
+        "handle": "name@social.example",
+        "reference": "name@social.example"
+      },
+      {
+        "handle": "@@double",
+        "reference": "@double"
+      },
+      {
+        "handle": "@",
+        "reference": ""
+      },
+      {
+        "handle": "  plain  ",
+        "reference": "plain"
+      }
+    ]
+  },
+  "timestamps": {
+    "cases": [
+      {
+        "raw": "Mon, 16 Mar 2026 14:30:00 GMT",
+        "reference": "2026-03-16T14:30:00+00:00"
+      },
+      {
+        "raw": "Wed Oct 10 20:19:24 +0000 2018",
+        "reference": "2018-10-10T20:19:24+00:00"
+      },
+      {
+        "raw": "2026-03-15T12:00:00Z",
+        "reference": "wall-clock",
+        "port": "2026-03-15T12:00:00+00:00",
+        "note": "gotcha 2: the ISO grammar is reached because each attempt is judged on its own result"
+      },
+      {
+        "raw": "2026-04-01T10:00:00.000Z",
+        "reference": "wall-clock",
+        "port": "2026-04-01T10:00:00+00:00",
+        "note": "gotcha 2: the ISO grammar, fraction truncated to microseconds"
+      },
+      {
+        "raw": "16 Mar 2026 14:30 +0100",
+        "reference": "2026-03-16T13:30:00+00:00"
+      },
+      {
+        "raw": "Mon, 16 Mar 2026 14:30:00",
+        "reference": "host-local",
+        "port": "2026-03-16T14:30:00+00:00",
+        "note": "gotcha 2: an absent zone is UTC here, stated; the reference read the host's local zone"
+      },
+      {
+        "raw": "not a date",
+        "reference": "wall-clock",
+        "port": null,
+        "note": "gotcha 2: an unreadable time stays absent; the reference read the wall clock"
+      },
+      {
+        "raw": "2026-02-30T00:00:00Z",
+        "reference": "wall-clock",
+        "port": null,
+        "note": "gotcha 2: a date the calendar does not have is refused; the reference read the wall clock"
+      }
+    ]
+  }
+}

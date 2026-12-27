@@ -53,6 +53,7 @@ members = [
     "crates/fanout-ledger",
     "crates/channel-aggregate",
     "crates/landing-evidence",
+    "crates/shadow-ingest",
 ]
 
 [workspace.package]
