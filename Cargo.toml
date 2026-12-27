@@ -52,6 +52,7 @@ members = [
     "crates/feed-normalize",
     "crates/fanout-ledger",
     "crates/channel-aggregate",
+    "crates/landing-evidence",
 ]
 
 [workspace.package]

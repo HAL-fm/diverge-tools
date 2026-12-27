@@ -1,0 +1,11 @@
+[package]
+name = "landing-evidence"
+version = "0.1.0"
+description = "Did a finished run produce work, and what lands it: an observation of one worktree, forge and story turned into a fixed, idempotent plan of steps - commit, push, pull request, receipt, closure - with a state of its own for a landing that completed without a pull request or without a receipt, and no socket, clock or credential anywhere"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
