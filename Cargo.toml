@@ -68,6 +68,7 @@ members = [
     "crates/proposal-record",
     "crates/anecdote-render",
     "crates/stream-session-ledger",
+    "crates/receipt-projection",
 ]
 
 [workspace.package]

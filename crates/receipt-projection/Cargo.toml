@@ -1,0 +1,11 @@
+[package]
+name = "receipt-projection"
+version = "0.1.0"
+description = "Shapes the records of a plan/apply cycle: a config subject with its authority block, an append-only receipt per outcome, and the activity that carries each outcome to the bus, each checked against its contract before it is returned"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
