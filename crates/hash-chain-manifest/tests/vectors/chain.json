@@ -1,0 +1,247 @@
+{
+  "note": "Computed by the reference implementation from the inputs here, then written with this file's conventions: an integer outside JSON's own range is written as {\"$decimal\": \"<digits>\"} and is a plain integer to the reference and to the crate. Everything under `canonical` is canonical bytes for one payload; `chain` is one manifest's rows, head and document; `empty` is the empty manifest; `diffs` are documents and the urns the reference's diff named. A byte or a digest here that disagrees with the crate is the crate's fault.",
+  "schema": "diverge.manifest/v1",
+  "domain": "example",
+  "source": "ledger",
+  "canonical": [
+    {
+      "payload": {
+        "b": 1,
+        "a": 2
+      },
+      "canonical_hex": "7b2261223a322c2262223a317d"
+    },
+    {
+      "payload": {
+        "a": [
+          1,
+          {
+            "z": 0,
+            "y": 1
+          }
+        ]
+      },
+      "canonical_hex": "7b2261223a5b312c7b2279223a312c227a223a307d5d7d"
+    },
+    {
+      "payload": {
+        "s": "caf\u00e9 \u2014 \u65e5"
+      },
+      "canonical_hex": "7b2273223a22636166c3a920e2809420e697a5227d"
+    },
+    {
+      "payload": {
+        "n": -5,
+        "big": {
+          "$decimal": "1180591620717411303424"
+        },
+        "t": true,
+        "z": null
+      },
+      "canonical_hex": "7b22626967223a313138303539313632303731373431313330333432342c226e223a2d352c2274223a747275652c227a223a6e756c6c7d"
+    },
+    {
+      "payload": {
+        "ctrl": "\u0000\u0001\u0007\b\t\n\u000b\f\r\u001f\u007f"
+      },
+      "canonical_hex": "7b226374726c223a225c75303030305c75303030315c75303030375c625c745c6e5c75303030625c665c725c75303031667f227d"
+    },
+    {
+      "payload": {
+        "q": "a\"b\\c"
+      },
+      "canonical_hex": "7b2271223a22615c22625c5c63227d"
+    },
+    {
+      "payload": {
+        "u": "\u2028\u2029"
+      },
+      "canonical_hex": "7b2275223a22e280a8e280a9227d"
+    },
+    {
+      "payload": {
+        "neg0": 0,
+        "bigN": {
+          "$decimal": "-1180591620717411303424"
+        }
+      },
+      "canonical_hex": "7b226269674e223a2d313138303539313632303731373431313330333432342c226e656730223a307d"
+    }
+  ],
+  "chain": {
+    "entries": [
+      {
+        "urn": "ledger:item/a",
+        "body": {
+          "code": "A"
+        }
+      },
+      {
+        "urn": "ledger:item/z",
+        "body": {
+          "code": "Z"
+        }
+      }
+    ],
+    "rows": [
+      {
+        "urn": "ledger:item/a",
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "hash": "866dc31d1d9bfbc4e7bd75bb70239d9a63f7a6002f39b18bfe9089d7a3e817fd"
+      },
+      {
+        "urn": "ledger:item/z",
+        "prev_hash": "866dc31d1d9bfbc4e7bd75bb70239d9a63f7a6002f39b18bfe9089d7a3e817fd",
+        "hash": "b89fbf2492223a4310772f8bc0fc374c63e402baed6f7d39d7b1a6be7826e158"
+      }
+    ],
+    "head": "b89fbf2492223a4310772f8bc0fc374c63e402baed6f7d39d7b1a6be7826e158",
+    "document": {
+      "manifest": "diverge.manifest/v1",
+      "domain": "example",
+      "source": "ledger",
+      "entries": [
+        {
+          "urn": "ledger:item/a",
+          "body": {
+            "code": "A"
+          },
+          "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "hash": "866dc31d1d9bfbc4e7bd75bb70239d9a63f7a6002f39b18bfe9089d7a3e817fd"
+        },
+        {
+          "urn": "ledger:item/z",
+          "body": {
+            "code": "Z"
+          },
+          "prev_hash": "866dc31d1d9bfbc4e7bd75bb70239d9a63f7a6002f39b18bfe9089d7a3e817fd",
+          "hash": "b89fbf2492223a4310772f8bc0fc374c63e402baed6f7d39d7b1a6be7826e158"
+        }
+      ],
+      "count": 2,
+      "head": "b89fbf2492223a4310772f8bc0fc374c63e402baed6f7d39d7b1a6be7826e158"
+    },
+    "document_hex": "7b22636f756e74223a322c22646f6d61696e223a226578616d706c65222c22656e7472696573223a5b7b22626f6479223a7b22636f6465223a2241227d2c2268617368223a2238363664633331643164396266626334653762643735626237303233396439613633663761363030326633396231386266653930383964376133653831376664222c22707265765f68617368223a2230303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030222c2275726e223a226c65646765723a6974656d2f61227d2c7b22626f6479223a7b22636f6465223a225a227d2c2268617368223a2262383966626632343932323233613433313037373266386263306663333734633633653430326261656436663764333964376231613662653738323665313538222c22707265765f68617368223a2238363664633331643164396266626334653762643735626237303233396439613633663761363030326633396231386266653930383964376133653831376664222c2275726e223a226c65646765723a6974656d2f7a227d5d2c2268656164223a2262383966626632343932323233613433313037373266386263306663333734633633653430326261656436663764333964376231613662653738323665313538222c226d616e6966657374223a22646976657267652e6d616e69666573742f7631222c22736f75726365223a226c6564676572227d"
+  },
+  "empty": {
+    "document": {
+      "manifest": "diverge.manifest/v1",
+      "domain": "example",
+      "source": "ledger",
+      "entries": [],
+      "count": 0,
+      "head": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "head": "0000000000000000000000000000000000000000000000000000000000000000",
+    "document_hex": "7b22636f756e74223a302c22646f6d61696e223a226578616d706c65222c22656e7472696573223a5b5d2c2268656164223a2230303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030222c226d616e6966657374223a22646976657267652e6d616e69666573742f7631222c22736f75726365223a226c6564676572227d"
+  },
+  "diffs": [
+    {
+      "note": "a withdrawn urn and an added urn",
+      "before": {
+        "manifest": "diverge.manifest/v1",
+        "domain": "example",
+        "source": "ledger",
+        "entries": [
+          {
+            "urn": "ledger:item/a",
+            "body": {
+              "code": "A"
+            },
+            "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "hash": "866dc31d1d9bfbc4e7bd75bb70239d9a63f7a6002f39b18bfe9089d7a3e817fd"
+          },
+          {
+            "urn": "ledger:item/b",
+            "body": {
+              "code": "B"
+            },
+            "prev_hash": "866dc31d1d9bfbc4e7bd75bb70239d9a63f7a6002f39b18bfe9089d7a3e817fd",
+            "hash": "8b4a3f04dd3f2d4933693cd2c6c9662ab26a35c4723d296d9bec8c43e5766d42"
+          }
+        ],
+        "count": 2,
+        "head": "8b4a3f04dd3f2d4933693cd2c6c9662ab26a35c4723d296d9bec8c43e5766d42"
+      },
+      "after": [
+        {
+          "urn": "ledger:item/a",
+          "body": {
+            "code": "A"
+          }
+        },
+        {
+          "urn": "ledger:item/c",
+          "body": {
+            "code": "C"
+          }
+        }
+      ],
+      "changed": [
+        "ledger:item/b",
+        "ledger:item/c"
+      ]
+    },
+    {
+      "note": "one changed body propagates through every later hash",
+      "before": {
+        "manifest": "diverge.manifest/v1",
+        "domain": "example",
+        "source": "ledger",
+        "entries": [
+          {
+            "urn": "ledger:item/a",
+            "body": {
+              "code": "A"
+            },
+            "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "hash": "866dc31d1d9bfbc4e7bd75bb70239d9a63f7a6002f39b18bfe9089d7a3e817fd"
+          },
+          {
+            "urn": "ledger:item/b",
+            "body": {
+              "code": "B"
+            },
+            "prev_hash": "866dc31d1d9bfbc4e7bd75bb70239d9a63f7a6002f39b18bfe9089d7a3e817fd",
+            "hash": "8b4a3f04dd3f2d4933693cd2c6c9662ab26a35c4723d296d9bec8c43e5766d42"
+          },
+          {
+            "urn": "ledger:item/c",
+            "body": {
+              "code": "C"
+            },
+            "prev_hash": "8b4a3f04dd3f2d4933693cd2c6c9662ab26a35c4723d296d9bec8c43e5766d42",
+            "hash": "dc96be436e4ed4aca8315e1f33c0858aca736337c5c5c9842182fe7a276ec80c"
+          }
+        ],
+        "count": 3,
+        "head": "dc96be436e4ed4aca8315e1f33c0858aca736337c5c5c9842182fe7a276ec80c"
+      },
+      "after": [
+        {
+          "urn": "ledger:item/a",
+          "body": {
+            "code": "A2"
+          }
+        },
+        {
+          "urn": "ledger:item/b",
+          "body": {
+            "code": "B"
+          }
+        },
+        {
+          "urn": "ledger:item/c",
+          "body": {
+            "code": "C"
+          }
+        }
+      ],
+      "changed": [
+        "ledger:item/a",
+        "ledger:item/b",
+        "ledger:item/c"
+      ]
+    }
+  ]
+}
