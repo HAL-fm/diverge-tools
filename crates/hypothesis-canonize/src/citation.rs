@@ -195,6 +195,18 @@ fn room_uris(text: &str) -> Vec<(usize, usize)> {
                 break;
             }
         }
+        // The walk takes every scheme byte, including the digits, dots, pluses and dashes that the
+        // grammar only allows after the first character. Text like `-chat:room/x` therefore walked
+        // back over the dash and then failed the first-character test, dropping a citation whose
+        // scheme is plainly `chat`. Skip those leading bytes so the scheme starts at its first letter;
+        // if no letter follows, the candidate is genuinely empty and stays invalid.
+        while start < marker {
+            let byte = text.as_bytes()[start];
+            if byte.is_ascii_alphabetic() {
+                break;
+            }
+            start += 1;
+        }
         let scheme = &text[start..marker];
         let valid_scheme = scheme
             .bytes()

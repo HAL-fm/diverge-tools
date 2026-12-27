@@ -168,3 +168,44 @@ fn the_document_order_is_deduplicated_across_a_hypothesis_and_its_comments() {
         ["https://example.org/other", "https://example.org/same"]
     );
 }
+
+/// A room URI survives punctuation or a digit in front of it.
+///
+/// The backward walk over the scheme took the bytes that are legal only AFTER a scheme's first
+/// character - `-`, `+`, `.` and digits - and then rejected the whole candidate because it did not
+/// begin with a letter. So a scheme was dropped whenever the character before it was one of those,
+/// which is exactly what a citation in running text often looks like.
+#[test]
+fn a_room_uri_survives_punctuation_and_digits_in_front_of_it() {
+    let cases = [
+        "-chat:room/!research:example.org",
+        "1chat:room/z",
+        ".chat:room/x",
+        "+chat:room/x",
+        "see -chat:room/!a:example.org",
+        "and 2chat:room/p",
+    ];
+    for text in cases {
+        let citations = extract_citations(text);
+        let found = texts(&citations);
+        assert!(
+            found
+                .iter()
+                .any(|citation| citation.starts_with("chat:room/")),
+            "{text:?} should cite a chat:room URI, got {found:?}"
+        );
+    }
+}
+
+/// The scheme must still begin with a letter: with none in front of the marker there is no citation.
+#[test]
+fn a_room_marker_with_no_scheme_letter_in_front_is_not_a_citation() {
+    for text in [":room/x", "-:room/x", "12:room/x", "+.-:room/x"] {
+        let citations = extract_citations(text);
+        let found = texts(&citations);
+        assert!(
+            found.is_empty(),
+            "{text:?} names no scheme, so it cites nothing: {found:?}"
+        );
+    }
+}
