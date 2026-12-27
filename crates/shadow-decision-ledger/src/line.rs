@@ -65,12 +65,15 @@ impl LedgerLine {
     ///   the same threshold: the line would not say which applies, and picking one would be inventing
     ///   the decision;
     /// - [`Refusal::LineOverBound`] when the rendered line would pass [`MAX_LINE_CHARS`];
-    /// - [`Refusal::MalformedValue`] when a threshold's value is not a finite number.
+    /// - [`Refusal::MalformedValue`] when a threshold's value is not a finite number, when an acting
+    ///   verdict names `none` as its action, or when a verdict that answered carries
+    ///   `decision_unavailable: true` — see [`check_verdict`].
     pub fn build(
         decision: &Decision,
         rule: &RuleOutcome,
         envelope: &Envelope,
     ) -> Result<Self, Refusal> {
+        check_verdict(decision)?;
         let agreement = Agreement::between(&decision.verdict, rule);
         let mut line = Self {
             fields: std::array::from_fn(|_| None),
@@ -211,17 +214,53 @@ fn action(decision: &Decision) -> Option<Value> {
     decision.verdict.is_available().then(|| Value::text("none"))
 }
 
-/// Whether the gate was unavailable, as the decision said or as its verdict shows.
+/// Refuse a decision whose verdict slots would contradict its agreement.
 ///
-/// A verdict of "no answer" is recorded as such even when the decision did not say so: a line whose
-/// verdict is missing has to say why it is missing, or a reader would take it for a gate that
-/// withheld.
-fn unavailable(decision: &Decision) -> Option<Value> {
-    match decision.decision_unavailable {
-        Some(flag) => Some(Value::flag(flag)),
-        None if decision.verdict.is_available() => None,
-        None => Some(Value::flag(true)),
+/// [`Verdict::Act`] is a public tuple variant, so a caller can build one that never went through
+/// [`Verdict::act`] and carry `none` — the spelling of a withholding — as an action label. A line
+/// recording that says the gate acted under an action it named `none`, while its agreement was
+/// computed from a verdict that acted: one line, two answers, and a reader recomputing from the
+/// slots would reach a different verdict from the recorded one.
+///
+/// The variant's payload cannot be made private without changing the type, so the one place a line
+/// is written is where it is refused.
+///
+/// The same reasoning covers `decision_unavailable`: a verdict that answered and a flag saying it did
+/// not are one contradiction, and it is refused rather than silently rewritten, because a caller that
+/// disagrees with its own verdict has a bug a quiet repair would hide.
+fn check_verdict(decision: &Decision) -> Result<(), Refusal> {
+    let names_none = decision
+        .verdict
+        .action()
+        .filter(|label| label.as_str().eq_ignore_ascii_case("none"));
+    if let Some(label) = names_none {
+        return Err(Refusal::MalformedValue {
+            field: "action label",
+            found: label.to_string(),
+            problem: "it says none, which is a verdict of withholding rather than an action",
+        });
     }
+    if decision.verdict.is_available() && decision.decision_unavailable == Some(true) {
+        return Err(Refusal::MalformedValue {
+            field: "decision_unavailable",
+            found: "true".to_owned(),
+            problem: "the verdict answered, so the gate was not unavailable",
+        });
+    }
+    Ok(())
+}
+
+/// Whether the gate was unavailable, as the verdict shows.
+///
+/// A verdict of no-answer always records `true`, whatever the decision's own flag said: the two are
+/// one fact and the verdict is the one the agreement was computed from. An available verdict cannot
+/// reach here carrying `true` — [`check_verdict`] refuses that — so the recorded flag never
+/// contradicts the verdict beside it.
+fn unavailable(decision: &Decision) -> Option<Value> {
+    if !decision.verdict.is_available() {
+        return Some(Value::flag(true));
+    }
+    decision.decision_unavailable.map(Value::flag)
 }
 
 /// The failed checks, sorted and duplicate-free.
