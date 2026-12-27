@@ -112,7 +112,7 @@ pub fn parse(item: &FeedItem<'_>, target: &Target, config: &Config) -> Option<Re
             config
                 .feed_placeholder
                 .as_ref()
-                .map(|template| template.render(&author.handle, guid))
+                .map(|template| template.render(&author.handle, &key))
         });
 
     Some(Record {

@@ -36,6 +36,18 @@ use std::fmt;
 
 const SECONDS_PER_DAY: i64 = 86_400;
 
+/// The last year this crate will represent.
+///
+/// A four-digit year field cannot exceed it; the bound also covers the other grammar, so both paths
+/// meet the same ceiling before any arithmetic runs.
+const MAX_YEAR: i64 = 9_999;
+
+/// The most digits a single field may carry.
+///
+/// A four-digit year and a two-digit day are the widest fields either grammar reads. The bound is
+/// what turns an absurd payload into an unknown time rather than an overflow.
+const MAX_DIGITS: usize = 6;
+
 /// An instant, in UTC, to microsecond precision.
 ///
 /// Ordering is by instant, so a list sorted by `created_at` is sorted by time regardless of the zone
@@ -198,7 +210,7 @@ fn parse_rfc2822(text: &str) -> Option<Timestamp> {
     };
 
     let day = number(day)?;
-    let year = number(year)?;
+    let year = year_number(year)?;
     let (hour, minute, second, micros) = parse_time(time)?;
     let offset = parse_zone(zone)?;
     assemble((year, month, day), (hour, minute, second, micros), offset)
@@ -212,6 +224,9 @@ fn assemble(
 ) -> Option<Timestamp> {
     let (year, month, day) = date;
     let (hour, minute, second, micros) = clock;
+    if !(0..=MAX_YEAR).contains(&year) {
+        return None;
+    }
     if !(1..=12).contains(&month) {
         return None;
     }
@@ -221,9 +236,16 @@ fn assemble(
     if hour > 23 || minute > 59 || second > 59 {
         return None;
     }
-    let seconds =
-        days_from_civil(year, month, day) * SECONDS_PER_DAY + hour * 3_600 + minute * 60 + second
-            - offset_seconds;
+    // Checked rather than trusted: the fields are bounded above, but the product is arithmetic on a
+    // caller's payload, and an instant this crate cannot represent is an unknown time, not a wrapped
+    // one. Unchecked, a year far outside the calendar panicked in debug and answered a negative-year
+    // instant in release.
+    let seconds = days_from_civil(year, month, day)
+        .checked_mul(SECONDS_PER_DAY)?
+        .checked_add(hour.checked_mul(3_600)?)?
+        .checked_add(minute.checked_mul(60)?)?
+        .checked_add(second)?
+        .checked_sub(offset_seconds)?;
     Timestamp::from_parts(seconds, micros)
 }
 
@@ -307,17 +329,28 @@ fn take_offset(bytes: &[u8], at: &mut usize) -> Option<i64> {
 }
 
 fn number(text: &str) -> Option<i64> {
-    let mut value = 0_i64;
-    if text.is_empty() {
+    if text.is_empty() || text.len() > MAX_DIGITS {
         return None;
     }
+    let mut value = 0_i64;
     for byte in text.bytes() {
         if !byte.is_ascii_digit() {
             return None;
         }
-        value = value * 10 + i64::from(byte - b'0');
+        value = value.checked_mul(10)?.checked_add(i64::from(byte - b'0'))?;
     }
     Some(value)
+}
+
+/// A year field: four digits, and nothing else.
+///
+/// [`number`] would happily read `12345`, and the module's stated rule is that a year which is not
+/// four digits is refused, so the length is checked here rather than only bounded in [`assemble`].
+fn year_number(text: &str) -> Option<i64> {
+    if text.len() != 4 {
+        return None;
+    }
+    number(text)
 }
 
 fn take_byte(bytes: &[u8], at: &mut usize, expected: u8) -> Option<()> {

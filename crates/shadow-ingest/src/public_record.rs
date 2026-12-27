@@ -36,14 +36,19 @@ pub fn parse(record: &PublicRecord<'_>, target: &Target, config: &Config) -> Opt
     if uri.is_none() && cid.is_none() {
         return None;
     }
-    let key = match uri {
-        Some(path) if path.contains('/') => path.rsplit('/').next().unwrap_or("").to_owned(),
-        Some(_) | None => cid
-            .unwrap_or("")
-            .chars()
-            .take(CID_KEY_CHARS)
-            .collect::<String>(),
-    };
+    // The last non-empty path segment, then the content id's first twelve characters. A path ending
+    // in a slash has no segment of its own, and the old fallback produced an empty key, giving a
+    // record whose whole identity was its source (`public-record-`): two such records would collide
+    // on nothing. A path with no segment and no content id is not a record.
+    let key = uri
+        .and_then(|path| {
+            let last = path.trim_end_matches('/').rsplit('/').next().unwrap_or("");
+            (!last.is_empty()).then(|| last.to_owned())
+        })
+        .or_else(|| {
+            cid.map(|cid| cid.chars().take(CID_KEY_CHARS).collect::<String>())
+                .filter(|key| !key.is_empty())
+        })?;
 
     let body: RecordBody<'_> = record.value.unwrap_or(record.record);
     let author = target.author();
