@@ -57,6 +57,7 @@ members = [
     "crates/hypothesis-canonize",
     "crates/lineage-acyclic",
     "crates/seeded-draw",
+    "crates/revision-identity",
 ]
 
 [workspace.package]
