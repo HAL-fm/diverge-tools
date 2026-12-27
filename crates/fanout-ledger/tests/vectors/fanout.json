@@ -1,0 +1,852 @@
+{
+  "note": "Values produced by running the reference fan-out under asyncio.run with a fake writer, a recording sleep and a fixed marker table. One scenario per reference test shape in tests/test_fanout.py, plus the marker and aggregate tables. Where the port answers differently the entry carries both answers on one line: reference_status and port_status, reference and port.",
+  "markers_default": [
+    "timeout",
+    "timed out",
+    "connection",
+    "temporarily",
+    "503",
+    "502",
+    "429"
+  ],
+  "classification": [
+    {
+      "detail": "connection reset",
+      "declared": null,
+      "markers": "default",
+      "reference": "transient"
+    },
+    {
+      "detail": "upstream timed out",
+      "declared": null,
+      "markers": "default",
+      "reference": "transient"
+    },
+    {
+      "detail": "503",
+      "declared": null,
+      "markers": "default",
+      "reference": "transient"
+    },
+    {
+      "detail": "temporarily unavailable",
+      "declared": null,
+      "markers": "default",
+      "reference": "transient"
+    },
+    {
+      "detail": "connection timed out 503",
+      "declared": null,
+      "markers": "default",
+      "reference": "transient"
+    },
+    {
+      "detail": "401 unauthorized",
+      "declared": null,
+      "markers": "default",
+      "reference": "permanent"
+    },
+    {
+      "detail": "validation failed",
+      "declared": null,
+      "markers": "default",
+      "reference": "permanent"
+    },
+    {
+      "detail": "community not found",
+      "declared": null,
+      "markers": "default",
+      "reference": "permanent"
+    },
+    {
+      "detail": "",
+      "declared": null,
+      "markers": "default",
+      "reference": "permanent"
+    },
+    {
+      "detail": "401 unauthorized",
+      "declared": "transient",
+      "markers": "default",
+      "reference": "transient"
+    },
+    {
+      "detail": "connection reset",
+      "declared": "permanent",
+      "markers": "default",
+      "reference": "permanent"
+    },
+    {
+      "detail": "503",
+      "declared": "transient",
+      "markers": "default",
+      "reference": "transient"
+    },
+    {
+      "detail": "bad token",
+      "declared": "permanent",
+      "markers": "default",
+      "reference": "permanent"
+    },
+    {
+      "detail": "connection reset",
+      "declared": null,
+      "markers": "empty",
+      "reference": "permanent"
+    },
+    {
+      "detail": "503",
+      "declared": null,
+      "markers": "empty",
+      "reference": "permanent"
+    },
+    {
+      "detail": "upstream timed out",
+      "declared": null,
+      "markers": "empty",
+      "reference": "permanent"
+    },
+    {
+      "detail": "401 unauthorized",
+      "declared": null,
+      "markers": "empty",
+      "reference": "permanent"
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "all_accepted",
+      "targets": [
+        "alpha",
+        "beta"
+      ],
+      "payloads": [
+        "alpha",
+        "beta"
+      ],
+      "policy": {
+        "max_attempts": 3,
+        "base_millis": 200
+      },
+      "markers": "default",
+      "steps": {
+        "alpha": [
+          "accept https://social.example/1"
+        ],
+        "beta": [
+          "accept https://forum.example/1"
+        ]
+      },
+      "writer_failures": {},
+      "reference": {
+        "status": "posted",
+        "calls": {
+          "alpha": 1,
+          "beta": 1
+        },
+        "sleeps_millis": [],
+        "rows": [
+          {
+            "target": "alpha",
+            "reference_status": "posted",
+            "reference_error": null,
+            "reference_retries": 0,
+            "port_outcome": "accepted",
+            "port_stage": null,
+            "detail_from_reference": true,
+            "url": "https://social.example/1"
+          },
+          {
+            "target": "beta",
+            "reference_status": "posted",
+            "reference_error": null,
+            "reference_retries": 0,
+            "port_outcome": "accepted",
+            "port_stage": null,
+            "detail_from_reference": true,
+            "url": "https://forum.example/1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "transient_then_success",
+      "targets": [
+        "alpha"
+      ],
+      "payloads": [
+        "alpha"
+      ],
+      "policy": {
+        "max_attempts": 3,
+        "base_millis": 200
+      },
+      "markers": "default",
+      "steps": {
+        "alpha": [
+          "fail transient connection reset",
+          "fail transient connection reset",
+          "accept https://social.example/ok"
+        ]
+      },
+      "writer_failures": {},
+      "reference": {
+        "status": "posted",
+        "calls": {
+          "alpha": 3
+        },
+        "sleeps_millis": [
+          200,
+          400
+        ],
+        "rows": [
+          {
+            "target": "alpha",
+            "reference_status": "posted",
+            "reference_error": null,
+            "reference_retries": 2,
+            "port_outcome": "accepted",
+            "port_stage": null,
+            "detail_from_reference": true,
+            "url": "https://social.example/ok"
+          }
+        ]
+      }
+    },
+    {
+      "name": "transient_exhausted",
+      "targets": [
+        "alpha"
+      ],
+      "payloads": [
+        "alpha"
+      ],
+      "policy": {
+        "max_attempts": 3,
+        "base_millis": 200
+      },
+      "markers": "default",
+      "steps": {
+        "alpha": [
+          "fail transient 503"
+        ]
+      },
+      "writer_failures": {},
+      "reference": {
+        "status": "failed",
+        "calls": {
+          "alpha": 3
+        },
+        "sleeps_millis": [
+          200,
+          400
+        ],
+        "rows": [
+          {
+            "target": "alpha",
+            "reference_status": "failed",
+            "reference_error": "503",
+            "reference_retries": 2,
+            "port_outcome": "abandoned",
+            "port_stage": null,
+            "detail_from_reference": true,
+            "url": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "permanent_refused",
+      "targets": [
+        "alpha"
+      ],
+      "payloads": [
+        "alpha"
+      ],
+      "policy": {
+        "max_attempts": 3,
+        "base_millis": 200
+      },
+      "markers": "default",
+      "steps": {
+        "alpha": [
+          "fail permanent 401 unauthorized"
+        ]
+      },
+      "writer_failures": {},
+      "reference": {
+        "status": "failed",
+        "calls": {
+          "alpha": 1
+        },
+        "sleeps_millis": [],
+        "rows": [
+          {
+            "target": "alpha",
+            "reference_status": "failed",
+            "reference_error": "401 unauthorized",
+            "reference_retries": 0,
+            "port_outcome": "refused",
+            "port_stage": null,
+            "detail_from_reference": true,
+            "url": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "mixed_posted_and_refused",
+      "targets": [
+        "alpha",
+        "beta"
+      ],
+      "payloads": [
+        "alpha",
+        "beta"
+      ],
+      "policy": {
+        "max_attempts": 3,
+        "base_millis": 200
+      },
+      "markers": "default",
+      "steps": {
+        "alpha": [
+          "accept https://social.example/1"
+        ],
+        "beta": [
+          "fail permanent community not found"
+        ]
+      },
+      "writer_failures": {},
+      "reference": {
+        "status": "partial",
+        "calls": {
+          "alpha": 1,
+          "beta": 1
+        },
+        "sleeps_millis": [],
+        "rows": [
+          {
+            "target": "alpha",
+            "reference_status": "posted",
+            "reference_error": null,
+            "reference_retries": 0,
+            "port_outcome": "accepted",
+            "port_stage": null,
+            "detail_from_reference": true,
+            "url": "https://social.example/1"
+          },
+          {
+            "target": "beta",
+            "reference_status": "failed",
+            "reference_error": "community not found",
+            "reference_retries": 0,
+            "port_outcome": "refused",
+            "port_stage": null,
+            "detail_from_reference": true,
+            "url": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "mixed_posted_and_abandoned",
+      "targets": [
+        "alpha",
+        "beta"
+      ],
+      "payloads": [
+        "alpha",
+        "beta"
+      ],
+      "policy": {
+        "max_attempts": 3,
+        "base_millis": 200
+      },
+      "markers": "default",
+      "steps": {
+        "alpha": [
+          "accept https://social.example/1"
+        ],
+        "beta": [
+          "fail transient timed out"
+        ]
+      },
+      "writer_failures": {},
+      "reference": {
+        "status": "partial",
+        "calls": {
+          "alpha": 1,
+          "beta": 3
+        },
+        "sleeps_millis": [
+          200,
+          400
+        ],
+        "rows": [
+          {
+            "target": "alpha",
+            "reference_status": "posted",
+            "reference_error": null,
+            "reference_retries": 0,
+            "port_outcome": "accepted",
+            "port_stage": null,
+            "detail_from_reference": true,
+            "url": "https://social.example/1"
+          },
+          {
+            "target": "beta",
+            "reference_status": "failed",
+            "reference_error": "timed out",
+            "reference_retries": 2,
+            "port_outcome": "abandoned",
+            "port_stage": null,
+            "detail_from_reference": true,
+            "url": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "all_abandoned",
+      "targets": [
+        "alpha",
+        "beta"
+      ],
+      "payloads": [
+        "alpha",
+        "beta"
+      ],
+      "policy": {
+        "max_attempts": 2,
+        "base_millis": 200
+      },
+      "markers": "default",
+      "steps": {
+        "alpha": [
+          "fail transient 502"
+        ],
+        "beta": [
+          "fail transient 429"
+        ]
+      },
+      "writer_failures": {},
+      "reference": {
+        "status": "failed",
+        "calls": {
+          "alpha": 2,
+          "beta": 2
+        },
+        "sleeps_millis": [
+          200,
+          200
+        ],
+        "rows": [
+          {
+            "target": "alpha",
+            "reference_status": "failed",
+            "reference_error": "502",
+            "reference_retries": 1,
+            "port_outcome": "abandoned",
+            "port_stage": null,
+            "detail_from_reference": true,
+            "url": null
+          },
+          {
+            "target": "beta",
+            "reference_status": "failed",
+            "reference_error": "429",
+            "reference_retries": 1,
+            "port_outcome": "abandoned",
+            "port_stage": null,
+            "detail_from_reference": true,
+            "url": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "no_payload",
+      "targets": [
+        "alpha"
+      ],
+      "payloads": [],
+      "policy": {
+        "max_attempts": 3,
+        "base_millis": 200
+      },
+      "markers": "default",
+      "steps": {
+        "alpha": [
+          "accept https://social.example/1"
+        ]
+      },
+      "writer_failures": {},
+      "reference": {
+        "status": "failed",
+        "calls": {
+          "alpha": 0
+        },
+        "sleeps_millis": [],
+        "rows": [
+          {
+            "target": "alpha",
+            "reference_status": "failed",
+            "reference_error": "no normalized payload for target",
+            "reference_retries": 0,
+            "port_outcome": "skipped",
+            "port_stage": null,
+            "detail_from_reference": false,
+            "url": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "zero_targets",
+      "targets": [],
+      "payloads": [],
+      "policy": {
+        "max_attempts": 3,
+        "base_millis": 200
+      },
+      "markers": "default",
+      "steps": {},
+      "writer_failures": {},
+      "reference": {
+        "status": "pending",
+        "calls": {},
+        "sleeps_millis": [],
+        "rows": []
+      }
+    },
+    {
+      "name": "writer_unavailable",
+      "targets": [
+        "alpha"
+      ],
+      "payloads": [
+        "alpha"
+      ],
+      "policy": {
+        "max_attempts": 2,
+        "base_millis": 200
+      },
+      "markers": "default",
+      "steps": {
+        "alpha": [
+          "accept https://social.example/1"
+        ]
+      },
+      "writer_failures": {
+        "alpha": [
+          "transient connection refused",
+          "transient connection refused",
+          "transient connection refused",
+          "transient connection refused",
+          "transient connection refused"
+        ]
+      },
+      "reference": {
+        "status": "failed",
+        "calls": {
+          "alpha": 2
+        },
+        "sleeps_millis": [
+          200
+        ],
+        "rows": [
+          {
+            "target": "alpha",
+            "reference_status": "failed",
+            "reference_error": "connection refused",
+            "reference_retries": 1,
+            "port_outcome": "abandoned",
+            "port_stage": "writer",
+            "detail_from_reference": true,
+            "url": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "declared_permanent_beats_marker",
+      "targets": [
+        "alpha"
+      ],
+      "payloads": [
+        "alpha"
+      ],
+      "policy": {
+        "max_attempts": 3,
+        "base_millis": 200
+      },
+      "markers": "default",
+      "steps": {
+        "alpha": [
+          "fail permanent connection refused"
+        ]
+      },
+      "writer_failures": {},
+      "reference": {
+        "status": "failed",
+        "calls": {
+          "alpha": 1
+        },
+        "sleeps_millis": [],
+        "rows": [
+          {
+            "target": "alpha",
+            "reference_status": "failed",
+            "reference_error": "connection refused",
+            "reference_retries": 0,
+            "port_outcome": "refused",
+            "port_stage": null,
+            "detail_from_reference": true,
+            "url": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "declared_transient_beats_marker",
+      "targets": [
+        "alpha"
+      ],
+      "payloads": [
+        "alpha"
+      ],
+      "policy": {
+        "max_attempts": 3,
+        "base_millis": 200
+      },
+      "markers": "default",
+      "steps": {
+        "alpha": [
+          "fail transient 401 unauthorized"
+        ]
+      },
+      "writer_failures": {},
+      "reference": {
+        "status": "failed",
+        "calls": {
+          "alpha": 3
+        },
+        "sleeps_millis": [
+          200,
+          400
+        ],
+        "rows": [
+          {
+            "target": "alpha",
+            "reference_status": "failed",
+            "reference_error": "401 unauthorized",
+            "reference_retries": 2,
+            "port_outcome": "abandoned",
+            "port_stage": null,
+            "detail_from_reference": true,
+            "url": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "unclassified_marker_match",
+      "targets": [
+        "alpha"
+      ],
+      "payloads": [
+        "alpha"
+      ],
+      "policy": {
+        "max_attempts": 3,
+        "base_millis": 200
+      },
+      "markers": "default",
+      "steps": {
+        "alpha": [
+          "fail unclassified connection reset"
+        ]
+      },
+      "writer_failures": {},
+      "reference": {
+        "status": "failed",
+        "calls": {
+          "alpha": 3
+        },
+        "sleeps_millis": [
+          200,
+          400
+        ],
+        "rows": [
+          {
+            "target": "alpha",
+            "reference_status": "failed",
+            "reference_error": "connection reset",
+            "reference_retries": 2,
+            "port_outcome": "abandoned",
+            "port_stage": null,
+            "detail_from_reference": true,
+            "url": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "unclassified_no_marker",
+      "targets": [
+        "alpha"
+      ],
+      "payloads": [
+        "alpha"
+      ],
+      "policy": {
+        "max_attempts": 3,
+        "base_millis": 200
+      },
+      "markers": "default",
+      "steps": {
+        "alpha": [
+          "fail unclassified payload rejected by policy"
+        ]
+      },
+      "writer_failures": {},
+      "reference": {
+        "status": "failed",
+        "calls": {
+          "alpha": 1
+        },
+        "sleeps_millis": [],
+        "rows": [
+          {
+            "target": "alpha",
+            "reference_status": "failed",
+            "reference_error": "payload rejected by policy",
+            "reference_retries": 0,
+            "port_outcome": "refused",
+            "port_stage": null,
+            "detail_from_reference": true,
+            "url": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty_marker_table",
+      "targets": [
+        "alpha"
+      ],
+      "payloads": [
+        "alpha"
+      ],
+      "policy": {
+        "max_attempts": 3,
+        "base_millis": 200
+      },
+      "markers": "empty",
+      "steps": {
+        "alpha": [
+          "fail unclassified connection reset"
+        ]
+      },
+      "writer_failures": {},
+      "reference": {
+        "status": "failed",
+        "calls": {
+          "alpha": 1
+        },
+        "sleeps_millis": [],
+        "rows": [
+          {
+            "target": "alpha",
+            "reference_status": "failed",
+            "reference_error": "connection reset",
+            "reference_retries": 0,
+            "port_outcome": "refused",
+            "port_stage": null,
+            "detail_from_reference": true,
+            "url": null
+          }
+        ]
+      }
+    }
+  ],
+  "aggregate": [
+    {
+      "rows": [],
+      "reference": "pending"
+    },
+    {
+      "rows": [
+        "accepted"
+      ],
+      "reference": "posted"
+    },
+    {
+      "rows": [
+        "accepted",
+        "accepted"
+      ],
+      "reference": "posted"
+    },
+    {
+      "rows": [
+        "refused"
+      ],
+      "reference": "failed"
+    },
+    {
+      "rows": [
+        "refused",
+        "refused"
+      ],
+      "reference": "failed"
+    },
+    {
+      "rows": [
+        "unreported"
+      ],
+      "reference": "pending"
+    },
+    {
+      "rows": [
+        "unreported",
+        "unreported"
+      ],
+      "reference": "pending"
+    },
+    {
+      "rows": [
+        "accepted",
+        "refused"
+      ],
+      "reference": "partial"
+    },
+    {
+      "rows": [
+        "refused",
+        "unreported"
+      ],
+      "reference": "pending"
+    },
+    {
+      "rows": [
+        "accepted",
+        "unreported"
+      ],
+      "reference": "pending",
+      "port": "partial",
+      "why": "the reference lets a pending row outrank a posted one; the port answers partial because a target that accepted is published whatever happens to the rest, and pending invites a retry of a submission that has already landed"
+    },
+    {
+      "rows": [
+        "accepted",
+        "refused",
+        "unreported"
+      ],
+      "reference": "pending",
+      "port": "partial",
+      "why": "same precedence: one accepted and one refused is partial publication whether or not a third target has reported"
+    }
+  ]
+}
