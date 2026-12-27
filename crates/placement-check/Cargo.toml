@@ -1,0 +1,11 @@
+[package]
+name = "placement-check"
+version = "0.1.0"
+description = "Placement invariants a schema cannot express, reported as typed findings rather than raised: a host that names an unknown intranet, an address allocated twice on one plane, a lan intranet whose root is not the declared one, and identifiers that are duplicated or not canonical, with every finding reported in a documented total order"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
