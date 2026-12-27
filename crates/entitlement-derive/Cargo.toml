@@ -1,0 +1,11 @@
+[package]
+name = "entitlement-derive"
+version = "0.1.0"
+description = "Which lanes a participant record is entitled to and the plan that turns those entitlements into per-lane allowlists: explicit profiles first, then grants matched against a caller-declared grammar, then the reviewer role, then a gap that is reported rather than granted, with a prune mode that replaces an allowlist instead of unioning it and a plan that never touches the registry it read"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true

@@ -58,6 +58,7 @@ members = [
     "crates/lineage-acyclic",
     "crates/seeded-draw",
     "crates/revision-identity",
+    "crates/entitlement-derive",
 ]
 
 [workspace.package]
