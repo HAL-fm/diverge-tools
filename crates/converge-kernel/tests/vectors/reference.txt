@@ -1,0 +1,125 @@
+# Vectors captured by RUNNING the reference implementation (commit ece0c58) over the scenarios the
+# port must match, one assertion per line, format `section|key|value`.
+#
+# The reference's shipped declaration names ten systems of its own estate, and those names are not
+# reproduced in this repository. What is pinned here is the vocabulary-free part of each answer:
+# counts, finding codes, verdicts, booleans, call counts and the order rules. A scenario the
+# reference ran against a system named after a vendor is written here as the generic role the port's
+# fixtures declare (`secrets`, `identity`, `database`, `mesh`, ...), because the answer does not
+# depend on the name: a dangling name dangles, an unsatisfied field is unsatisfied, an unobserved
+# system is unknown.
+#
+# `ref=` marks what the reference answered, `port=` what this crate answers where the two differ,
+# and every such line says why. They are the deviations the story asked for and the ones the port
+# found, recorded on one line each so a reviewer can see both answers.
+#
+# The script that produced these values drove the reference's manifest validation, its desired-state
+# predicate, its per-system detect (three-valued observe), its chain resolver and its provision path.
+# The only collaborators replaced were the adapter objects and the store handle the reference's
+# engine owns: a dict of objects answering observe/provision/teardown, and a store whose only method
+# the kernel calls is `update`.
+
+valid|manifest.validate|[]
+valid|manifest.is_valid|true
+valid|manifest.desired.count|10
+valid|manifest.procedures.count|25
+valid|manifest.chained_parents|5
+valid|manifest.secrets.fields.count|5
+valid|manifest.identity.fields.count|3
+valid|manifest.secrets.chain.count|1
+valid|manifest.secrets.announces.count|1
+valid|manifest.database.announces.count|1
+
+one_finding|dangling_procedure.count|1
+one_finding|dangling_procedure.codes|undeclared_procedure
+one_finding|dangling_chain.count|1
+one_finding|dangling_chain.codes|undeclared_chain_target
+one_finding|system_key_mismatch.count|1
+one_finding|system_key_mismatch.codes|system_key_mismatch
+one_finding|registry_key_mismatch.count|2
+one_finding|registry_key_mismatch.codes|undeclared_procedure,procedure_key_mismatch
+one_finding|empty_announcement.count|1
+one_finding|empty_announcement.codes|empty_announcement
+one_finding|empty_field_name.count|1
+one_finding|empty_field_name.codes|empty_field_name
+
+many_findings|count|8
+many_findings|codes|undeclared_procedure,empty_field_name,system_key_mismatch,undeclared_chain_target,undeclared_chain_target,undeclared_chain_target,empty_announcement,procedure_key_mismatch
+many_findings|ref.order|the order the reference iterated its two maps in, so it moved when they were rebuilt
+many_findings|port.order|ascending subject, then code, then detail: the list is a set with a stated order
+many_findings|port.refusal|the first finding of that list, so the refusal a caller reads is stable too
+
+satisfied|all_present|true
+satisfied|one_absent|false
+satisfied|empty_map|false
+satisfied|no_fields|true
+satisfied|empty_value|false
+
+procedure|unknown_operation|refused
+procedure|unknown_operation.code|unknown_operation
+procedure|blank_name|refused
+procedure|blank_name.code|empty_field
+procedure|announcement.schema|carried
+
+detect|present_converged.verdict|converged
+detect|present_converged.unknown|0
+detect|present_converged.observations|1
+detect|present_missing_field.verdict|failed
+detect|present_missing_field.missing.count|1
+detect|present_missing_field.unknown|0
+detect|absent.verdict|failed
+detect|absent.unknown|0
+detect|exists_none.verdict|unknown
+detect|exists_none.unknown|1
+detect|exists_none.transitions|ref=0 and the system listed as unknown; port=one outcome whose verdict is unknown
+detect|no_exists_key.verdict|unknown
+detect|raises.verdict|unknown
+detect|raises.unknown|1
+detect|raises.transitions|ref=0 and the system listed as unknown; port=one outcome whose verdict is unknown, carrying the fault
+
+chain|record_ok.announced.count|1
+chain|record_ok.adapter.calls|0
+chain|record_ok.confirmed|true
+chain|record_ok.port.evidence|converged_parent
+chain|record_failed.ref.adapter.calls|1
+chain|record_failed.ref.achieved|ok
+chain|record_failed.port.adapter.calls|0
+chain|record_failed.port.confirmed|false
+chain|record_failed.port.refusal|parent_not_converged
+chain|record_pending.ref.adapter.calls|1
+chain|record_pending.port.adapter.calls|0
+chain|record_pending.port.confirmed|false
+chain|record_pending.port.refusal|parent_not_converged
+chain|undeclared_target.announced.count|0
+chain|undeclared_target.ref.adapter.calls|0
+chain|undeclared_target.port.refusal|undeclared_target
+
+provision|ids_satisfy.verdict|converged
+provision|ids_satisfy.announced.count|1
+provision|ids_satisfy.announcements.count|1
+provision|ids_satisfy.success|true
+provision|ids_missing.verdict|failed
+provision|ids_missing.ref.announced.count|1
+provision|ids_missing.port.announced.count|0
+provision|ids_missing.ref.announcements.count|1
+provision|ids_missing.port.announcements.count|0
+provision|seam_error.verdict|failed
+provision|seam_error.announced.count|0
+provision|seam_error.fault|carried
+provision|empty_manifest.success|false
+provision|empty_manifest.transitions|0
+provision|empty_manifest.port.verdict|unknown
+
+# --------------------------------------------------------------------------- #
+# The deviations, each on one line, with both answers
+# --------------------------------------------------------------------------- #
+
+divergence|chain.parent_not_converged|ref=ran the chained operation and recorded ok (adapter calls 1); port=not confirmed (parent_not_converged, adapter calls 0); why=a chain is confirmed from the record and never re-run, which is the story's rule and the reason the reference's own comment called that branch defensive
+divergence|provision.announcements_on_unsatisfied|ref=listed the declared event on the failed transition and in the report's announcement list, though nothing was emitted; port=lists nothing; why=a report must not name an announcement nobody emitted
+divergence|findings.order|ref=the order it iterated its two maps in, so the list moved when they were rebuilt; port=ascending subject, then code, then detail, and the refusal is the first of it; why=the list and the selected refusal must not depend on assembly order
+divergence|decision.shape|ref=omitted the transition for an unknown system and listed the system separately; port=one outcome per declared system, whose verdict is unknown; why=unknown is a verdict the caller can route on, not the absence of one
+divergence|empty_manifest|ref=success false through `bool(transitions) and all(...)`; port=verdict unknown; why=nothing was declared and nothing was observed, so nothing is known - and unknown is not converged either way
+divergence|teardown.operation|ref=recorded the declared provision operation on a teardown transition; port=records teardown, the seam that ran; why=a transition is the record of what the kernel did
+divergence|declared_success|ref=compared the achieved state against the declared success, so a declaration naming `skipped` could read as converged; port=a transition converges only when the verdict is converged and the declared success is `ok`; why=this kernel cannot observe a skipped system, so such a declaration fails closed
+divergence|identifiers|ref=accepted any value type in the external-id map; port=carries text; why=a declaration's predicate is stated over text and the crate takes no value type from a platform
+divergence|observation_seam|ref=called one adapter method per system and read an `exists` key off its dict; port=asks the caller's observe seam, which answers present, absent or unknown; why=the crate has no platform and no dictionary shape, and a missing answer is the unknown arm instead of a missing key

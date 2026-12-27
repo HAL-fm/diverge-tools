@@ -42,6 +42,7 @@ members = [
     "crates/fleet-mesh-plan",
     "crates/tenant-boundary",
     "crates/declared-vs-actual",
+    "crates/converge-kernel",
 ]
 
 [workspace.package]
