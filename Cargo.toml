@@ -60,6 +60,7 @@ members = [
     "crates/revision-identity",
     "crates/entitlement-derive",
     "crates/delegated-commission",
+    "crates/hash-chain-manifest",
 ]
 
 [workspace.package]
