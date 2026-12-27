@@ -50,6 +50,7 @@ members = [
     "crates/contract-validate",
     "crates/identifier-registry",
     "crates/feed-normalize",
+    "crates/fanout-ledger",
 ]
 
 [workspace.package]
