@@ -1,0 +1,11 @@
+[package]
+name = "proposal-record"
+version = "0.1.0"
+description = "One auditable record per proposal: parsed message, query, the run mode in force, advisory model fields, each call with an outcome derived from the call's own fields, a record-level no_proposal, and deterministic sorted-key JSON with no clock, I/O or model call"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
