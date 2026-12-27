@@ -46,6 +46,7 @@ members = [
     "crates/action-authorization",
     "crates/shadow-decision-ledger",
     "crates/publication-sanitize",
+    "crates/append-only-ledger",
     "crates/contract-validate",
 ]
 
