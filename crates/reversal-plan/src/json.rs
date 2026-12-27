@@ -70,7 +70,8 @@ fn write_text(out: &mut String, text: &str) {
                 let code = u32::from(other);
                 if code < 0x20 {
                     out.push_str("\\u00");
-                    out.push(hex_digit(code & 0xf));
+                    out.push(hex_digit(code >> 4));
+                    out.push(hex_digit(code));
                 } else {
                     out.push(other);
                 }
