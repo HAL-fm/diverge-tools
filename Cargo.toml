@@ -64,6 +64,7 @@ members = [
     "crates/placement-check",
     "crates/policy-index-resolve",
     "crates/request-template-classify",
+    "crates/proposal-record",
 ]
 
 [workspace.package]
