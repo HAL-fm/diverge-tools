@@ -46,6 +46,7 @@ members = [
     "crates/action-authorization",
     "crates/shadow-decision-ledger",
     "crates/publication-sanitize",
+    "crates/contract-validate",
 ]
 
 [workspace.package]
