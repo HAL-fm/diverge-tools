@@ -1,0 +1,13 @@
+[package]
+name = "retry-policy"
+version = "0.1.0"
+description = "Whether a failed request is worth repeating and how long to wait: only probably-transient outcomes retried, non-idempotent methods repeated only when the caller declares them safe, a capped and validated Retry-After or exponential backoff with a caller-supplied jitter sample, and per-operation-class timeouts and attempt budgets that can be tightened but never widened"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
