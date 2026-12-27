@@ -43,6 +43,7 @@ members = [
     "crates/tenant-boundary",
     "crates/declared-vs-actual",
     "crates/converge-kernel",
+    "crates/action-authorization",
 ]
 
 [workspace.package]

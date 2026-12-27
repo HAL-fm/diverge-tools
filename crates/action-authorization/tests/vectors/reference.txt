@@ -1,0 +1,128 @@
+# Vectors captured by RUNNING the reference implementation (commit 3b61189) over the condition
+# matrix the port must match, one assertion per line, format `section|key|value`.
+#
+# What was driven: the reference's authorization function, its policy-authority predicate and its
+# hourly counter loader. The flow module was loaded by path and the module it imports was registered
+# from the same tree; the router's two import-time dependencies were replaced by empty modules
+# because neither does work at import and nothing measured here reaches them. The judgment object
+# was the reference's own decision type, constructed with the action, reason code, availability flag
+# and fault class each scenario needs; the only collaborator replaced was the cooldown store, a stub
+# whose one method answers the boolean a scenario declares and records that it was asked.
+#
+# The reference's fixtures carry tenant, container and fault-class names of their own estate. Those
+# names are not reproduced here: a scenario that needs a scope uses the generic role `svc`, and the
+# answer does not depend on the name. What is pinned is the vocabulary-free part of each answer -
+# fire/no fire, the reason code, the action, the flags, the counts - plus the order rules.
+#
+# `ref=` marks what the reference answered and `port=` what this crate answers where the two differ,
+# and every such line says why. A further class of line is marked `port=unrepresentable`: the
+# reference checked at run time that a count was a non-negative integer that was not a boolean, and
+# this crate takes a `u64`, so those inputs cannot be constructed at all. That is a behaviour change
+# recorded on the line it applies to, not a silent one.
+#
+# The three deviations the story asked for, in one place:
+#   1. an unread budget count is refused as `budget_unread`, not collapsed into "exhausted";
+#   2. an unread cooldown count is refused as `cooldown_unread`, not read as "no recent action";
+#   3. the cap a policy never declared is `budget_cap_missing`, not folded into `budget_exhausted`.
+# The two code renames (`reported_below_floor`, `cooldown_active`) are vocabulary: the decision is
+# the reference's, the name is this crate's.
+
+hold|all.fire|True
+hold|all.reason|authorized
+hold|all.action|restart_container
+hold|all.policy_permitted|True
+hold|all.budget_ok|True
+hold|all.gate_ok|True
+hold|all.reported_ok|True
+hold|all.hysteresis_suppressed|False
+hold|all.restarts_this_hour|0
+hold|all.max_restarts_per_hour|3
+
+policy|remediation_disabled.fire|False
+policy|remediation_disabled.reason|policy_withheld
+policy|target_action_none.reason|policy_withheld
+policy|target_action_none.action|none
+policy|target_action_empty.reason|policy_withheld
+policy|target_action_absent.reason|policy_withheld
+policy|auto_remediation_absent.reason|policy_withheld
+policy|policy_none.reason|policy_withheld
+
+floor|reported_critical.fire|True
+floor|reported_critical.reason|authorized
+floor|reported_error.fire|False
+floor|reported_error.reason|ref=reported_severity_not_critical port=reported_below_floor (the story names the condition: the reported floor)
+floor|reported_warning.fire|False
+floor|reported_warning.reason|ref=reported_severity_not_critical port=reported_below_floor
+floor|reported_info.fire|False
+floor|reported_info.reason|ref=reported_severity_not_critical port=reported_below_floor
+floor|reported_null.fire|False
+floor|reported_null.reason|ref=reported_severity_not_critical port=reported_below_floor (a severity that is not there is not critical)
+
+gate|decision_none.fire|False
+gate|decision_none.reason|gate_withheld
+gate|action_none.reason|gate_withheld
+gate|threshold_failed.reason|gate_withheld
+gate|unavailable.reason|gate_withheld
+gate|other_action.reason|gate_withheld
+gate|other_action.action|none
+
+cooldown|suppressed.fire|False
+cooldown|suppressed.reason|ref=hysteresis_suppressed port=cooldown_active (the story's word for the condition)
+cooldown|clear.reason|authorized
+cooldown|no_store.reason|ref=authorized port=cooldown_unread (the reference read an absent store as not suppressed; the port refuses an unread count when a window is declared)
+cooldown|no_container.reason|ref=authorized port=cooldown_unread (with no scope the reference did not ask the store; the port has no reading for a scope it was not given, and no default)
+cooldown|no_fault_class.reason|ref=authorized port=not_applicable (the port's cooldown is judged from an instant per scope and does not key on a fault class)
+cooldown|store_consulted|ref=once, with tenant, container and fault class port=none (the count arrives as a reading and no store is called)
+
+budget|at_cap.fire|False
+budget|at_cap.reason|budget_exhausted
+budget|over_cap.reason|budget_exhausted
+budget|under_cap.reason|authorized
+budget|cap_0_count_0.reason|budget_exhausted
+budget|cap_0_count_1.reason|budget_exhausted
+budget|cap_1_count_0.reason|authorized
+budget|count_null.reason|ref=budget_exhausted port=budget_unread (unknown is never zero)
+budget|count_string.reason|ref=budget_exhausted port=unrepresentable
+budget|count_bool_true.reason|ref=budget_exhausted port=unrepresentable
+budget|count_bool_false.reason|ref=budget_exhausted port=unrepresentable
+budget|count_negative.reason|ref=budget_exhausted port=unrepresentable
+budget|count_float.reason|ref=budget_exhausted port=unrepresentable
+budget|cap_absent.reason|ref=budget_exhausted port=budget_cap_missing (a cap never named is not an exhausted budget; it is no budget at all)
+budget|cap_null.reason|ref=budget_exhausted port=budget_cap_missing
+budget|cap_string.reason|ref=budget_exhausted port=unrepresentable
+budget|cap_negative.reason|ref=budget_exhausted port=unrepresentable
+budget|cap_bool.reason|ref=budget_exhausted port=unrepresentable
+budget|cap_float.reason|ref=budget_exhausted port=unrepresentable
+
+order|all_four.reason|policy_withheld
+order|all_four.action|none
+order|floor_gate_budget.reason|ref=reported_severity_not_critical port=reported_below_floor
+order|gate_cooldown_budget.reason|gate_withheld
+order|cooldown_budget.reason|ref=hysteresis_suppressed port=cooldown_active
+order|budget_only.reason|budget_exhausted
+order|cooldown_only.reason|ref=hysteresis_suppressed port=cooldown_active
+order|floor_only.reason|ref=reported_severity_not_critical port=reported_below_floor
+order|gate_only.reason|gate_withheld
+
+# The order itself, which the port does not inherit but states: the cooldown is answered before the
+# budget, so an input whose cooldown is in force and whose budget is spent answers the cooldown.
+order|cooldown_before_budget|True
+
+authority|enforce_no_shadow|True
+authority|enforce_shadow|False
+authority|observe_no_shadow|False
+authority|shadow_mode|False
+authority|disabled_enforce|False
+authority|enforce_only|False
+authority|enabled_only|False
+authority|absent|False
+authority|policy_none|False
+
+counter|missing_directory|None
+counter|empty_env_directory|None
+counter|empty_directory|0
+counter|two_lines|2
+counter|empty_file|0
+counter|no_trailing_newline|1
+counter|unreadable_file|None
+counter|directory_is_a_file|None
