@@ -611,6 +611,13 @@ name = "retry-policy"
 version = "0.1.0"
 
 [[package]]
+name = "reversal-plan"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "revision-identity"
 version = "0.1.0"
 dependencies = [
