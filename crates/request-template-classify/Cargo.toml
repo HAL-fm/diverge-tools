@@ -1,0 +1,14 @@
+[package]
+name = "request-template-classify"
+version = "0.1.0"
+description = "Offline classification of request paths seen at a web edge: a raw path normalised to a template, and a template classified into a fixed vocabulary with a reason and a confidence, over deployment lists the caller supplies"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+regex = "1"

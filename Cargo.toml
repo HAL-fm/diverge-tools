@@ -63,6 +63,7 @@ members = [
     "crates/hash-chain-manifest",
     "crates/placement-check",
     "crates/policy-index-resolve",
+    "crates/request-template-classify",
 ]
 
 [workspace.package]
