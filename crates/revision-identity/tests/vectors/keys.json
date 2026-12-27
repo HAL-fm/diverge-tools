@@ -1,0 +1,72 @@
+{
+  "draws": [
+    {
+      "collection": "films-2026-11",
+      "digest": "ff4ee76116eab34168af5221aef237bf7eee24b6d248e6220ac41bc1d069012e",
+      "seed_hash": "abc",
+      "version": 1
+    },
+    {
+      "collection": "films-2026-11",
+      "digest": "6aea675b3f86cbdadad9ec93254578f11648468aa353909d85b095db54c4c9ca",
+      "seed_hash": "abd",
+      "version": 1
+    },
+    {
+      "collection": "films-2026-11",
+      "digest": "0e48c375845637579822b81e857f477ed32ee5457c96ec09c6f13b992c5b863b",
+      "seed_hash": "abc",
+      "version": 2
+    },
+    {
+      "collection": "films-2026-11",
+      "digest": "3ebceb245eb70151792f6d48b3f00602da20aa2be5fca0d5488abfdde3d5549c",
+      "seed_hash": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+      "version": 1
+    },
+    {
+      "collection": "a-b_c.d",
+      "digest": "d947c44215cc4c1c2b4ce7fe7eaa27b8f0b5d563695e3a19499408646d082a18",
+      "seed_hash": "9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e9c1e",
+      "version": 7
+    }
+  ],
+  "items": [
+    {
+      "item": 7,
+      "digest": "eb7e280426b953e897ca99fe87b1dc7fe768bd467e67f9f91e9a5caa669b030c",
+      "revision": 1
+    },
+    {
+      "item": 7,
+      "digest": "af61ac71bc599cfbee05e70c01e63866f9f36fc5a01616ee2023f132d2835a1b",
+      "revision": 2
+    },
+    {
+      "item": 8,
+      "digest": "51bbd61accdd524d4fad4273b77503507376a3d82f5ef8eb597e5c4d03328390",
+      "revision": 1
+    },
+    {
+      "item": 0,
+      "digest": "7285945457096b5e8a28c49169015ee66802422c4e3a29ec8b80fbf929255bb1",
+      "revision": 0
+    },
+    {
+      "item": 7,
+      "digest": "328377a1299d449dd79adcc879cef9f58d7182e158bae7a787f8cb41298d41f0",
+      "revision": 0
+    },
+    {
+      "item": 7,
+      "digest": "25b5980da66c88016398661c2f6e05a4587ff34412349602e5043813c8093863",
+      "revision": -1
+    },
+    {
+      "item": 9223372036854775807,
+      "digest": "04ae12b5a39da281e7b5ca9e5dc303fc66e4bac9eb6b1432b555999d599afef8",
+      "revision": 1
+    }
+  ],
+  "note": "Computed by the reference implementation from the same expressions this crate ports: sha256 over its domain-tagged encoding, rendered lowercase hex. Regenerate by running the reference's key functions; a digest here that disagrees with this crate is this crate's fault, not the vector's."
+}

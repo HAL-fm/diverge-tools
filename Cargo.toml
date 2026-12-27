@@ -55,6 +55,7 @@ members = [
     "crates/landing-evidence",
     "crates/shadow-ingest",
     "crates/hypothesis-canonize",
+    "crates/revision-identity",
 ]
 
 [workspace.package]
