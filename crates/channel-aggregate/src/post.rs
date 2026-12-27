@@ -20,9 +20,10 @@
 //!
 //! [`Post::render`] is one line carrying every field, absent optional parts written as `-`. It
 //! exists for two reasons: it is what an entry prints, and it is the last tie-break when two copies
-//! of one post are equally complete. Because it covers every field, two copies with equal renderings
-//! are the same bytes, so the choice between them cannot reach the output.
+//! of one post are equally complete. [`Post::canonical_cmp`] then decides between them over every
+//! field, absence included, so the choice is a function of the posts and never of the pool order.
 
+use std::cmp::Ordering;
 use std::fmt;
 
 use crate::instant::Instant;
@@ -323,8 +324,11 @@ impl Post {
     /// The canonical one-line rendering: every field, in a fixed order, absent optional parts
     /// written as `-`.
     ///
-    /// It is what a timeline entry prints, and it is the last tie-break between two copies of one
-    /// post. Because it covers every field, two posts with equal renderings are the same post.
+    /// It is what a timeline entry prints.
+    ///
+    /// It is **not** a total order over posts: an absent optional part is written as `-`, so a post
+    /// whose title is literally `-` renders exactly like one with no title and a `-` somewhere else.
+    /// [`Self::canonical_cmp`] is the comparison for deciding between two copies.
     #[must_use]
     pub fn render(&self) -> String {
         let tags = if self.tags.is_empty() {
@@ -353,5 +357,35 @@ impl Post {
             self.url.as_deref().unwrap_or("-"),
             self.content,
         )
+    }
+
+    /// A total order over every field, for choosing between two copies of one post.
+    ///
+    /// This is not a quality order: [`Self::completeness`] answers that, and the copy carrying more
+    /// optional parts wins before this is consulted. It exists to break an exact tie
+    /// deterministically, so it distinguishes any two posts that differ anywhere, and it compares
+    /// presence and absence of each optional part rather than rendering it.
+    ///
+    /// The rendering cannot do this job: it writes an absent part as `-`, so a post whose title is
+    /// literally `-` with no url renders identically to one with no title and a url of `-`. Those are
+    /// different posts. Bringing them through a string made the tie-break depend on which copy the
+    /// pool presented first, which is the one thing a merge must never do.
+    ///
+    /// The field order is fixed and stated here, and every field participates: identity, instant,
+    /// author, title, content, url, community, tags, score, bot, epistemic, bridge.
+    pub(crate) fn canonical_cmp(&self, other: &Self) -> Ordering {
+        self.dedupe_key()
+            .cmp(&other.dedupe_key())
+            .then_with(|| self.published_at.cmp(&other.published_at))
+            .then_with(|| self.author.cmp(&other.author))
+            .then_with(|| self.title.cmp(&other.title))
+            .then_with(|| self.content.cmp(&other.content))
+            .then_with(|| self.url.cmp(&other.url))
+            .then_with(|| self.community.cmp(&other.community))
+            .then_with(|| self.tags.cmp(&other.tags))
+            .then_with(|| self.score.cmp(&other.score))
+            .then_with(|| self.is_bot.cmp(&other.is_bot))
+            .then_with(|| self.epistemic.cmp(&other.epistemic))
+            .then_with(|| self.bridge.cmp(&other.bridge))
     }
 }

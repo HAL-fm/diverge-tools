@@ -51,6 +51,7 @@
 //! posts, and treating an unscoped one as a wildcard that admits every post would make a stream the
 //! widest source in the channel by accident.
 
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
@@ -378,14 +379,19 @@ impl Candidate {
 
 /// Whether the candidate copy displaces the current winner. Stated once, here.
 ///
-/// More of the optional parts first, then the canonical rendering, byte order. Two copies with the
-/// same rendering are the same post, so the answer is irrelevant for them and the current copy is
-/// kept.
+/// More of the optional parts first, then [`Post::canonical_cmp`]: a total order over every field,
+/// presence and absence included. Two copies that compare equal there are the same post, so the
+/// answer is irrelevant for them and the current copy is kept.
+///
+/// The comparison is deliberately not [`Post::render`]. The rendering writes an absent optional part
+/// as `-`, so a post whose title is literally `-` renders exactly like one with no title and a `-`
+/// elsewhere; two such copies tied on completeness and rendered identically, and the winner was
+/// whichever the pool happened to present first.
 fn candidate_wins(current: &Post, candidate: &Post) -> bool {
     let candidate_completeness = candidate.completeness();
     let current_completeness = current.completeness();
     if candidate_completeness != current_completeness {
         return candidate_completeness > current_completeness;
     }
-    candidate.render() < current.render()
+    candidate.canonical_cmp(current) == Ordering::Less
 }

@@ -12,7 +12,8 @@
 mod support;
 
 use channel_aggregate::{
-    BridgeState, Channel, Filters, OnUnavailable, Post, RoutePolicy, SourceType, Timeline,
+    BridgeState, Channel, Community, Filters, OnUnavailable, Post, RoutePolicy, SourceType,
+    Timeline,
 };
 use support::{backend, bridge, channel, community, post, reading, snapshot, source, tag};
 
@@ -248,4 +249,116 @@ fn the_dedupe_winner_and_the_sort_do_not_lean_on_the_pool_order() {
         assert_eq!(held.post().title(), Some("Full copy"));
         assert_eq!(held.post().content(), "d-1 body");
     }
+}
+
+// --------------------------------------------------------------------------- #
+// Two copies that render alike are not the same post
+// --------------------------------------------------------------------------- #
+
+/// One bridge-less, unfiltered source, so the pool is admitted whatever the health snapshot says.
+fn bare_channel() -> Channel {
+    channel(
+        "ch-tie",
+        vec![source(
+            "s-tie",
+            OnUnavailable::Annotate,
+            RoutePolicy::Refuse,
+        )],
+    )
+}
+
+/// Copies of one post whose optional parts differ only in which slot holds a literal `-`.
+///
+/// The rendering writes an absent part as `-`, so a title of `-` with no url renders exactly like no
+/// title with a url of `-`. A tie-break built on the rendering cannot separate those two and kept
+/// whichever copy the pool offered first, so the timeline followed pool order even though the copies
+/// are different posts. The comparison is on the fields now, presence and absence included.
+#[test]
+fn copies_that_render_alike_are_ordered_by_their_fields_not_by_the_pool() {
+    let health = snapshot(readings());
+    let channel = bare_channel();
+
+    // A title of "-" with no url, against no title with a url of "-".
+    let titled_dash = post("tie-1", 0).titled("-").expect("a title");
+    let linked_dash = post("tie-1", 0).linking("-").expect("a url");
+    assert_eq!(
+        titled_dash.completeness(),
+        linked_dash.completeness(),
+        "they tie on completeness, so the field comparison decides"
+    );
+    assert_eq!(
+        titled_dash.render(),
+        linked_dash.render(),
+        "and they render alike, which is the trap"
+    );
+
+    let forward = Timeline::aggregate(
+        &channel,
+        &health,
+        &[titled_dash.clone(), linked_dash.clone()],
+    );
+    let backward = Timeline::aggregate(&channel, &health, &[linked_dash, titled_dash]);
+    assert_eq!(
+        forward.entries().len(),
+        1,
+        "the copy is merged, so the test is not vacuous"
+    );
+    assert_eq!(
+        forward, backward,
+        "the winner is a function of the posts, not of pool order"
+    );
+}
+
+/// The same trap in the title-versus-community slots.
+#[test]
+fn a_title_of_dash_and_a_community_of_dash_are_still_ordered() {
+    let health = snapshot(readings());
+    let channel = bare_channel();
+
+    let titled_dash = post("tie-2", 0).titled("-").expect("a title");
+    let community_dash = post("tie-2", 0).in_community(Community::parse("-").expect("a community"));
+    assert_eq!(
+        titled_dash.completeness(),
+        community_dash.completeness(),
+        "one optional part each"
+    );
+    assert_eq!(
+        titled_dash.render(),
+        community_dash.render(),
+        "absent and present both render as -"
+    );
+
+    let forward = Timeline::aggregate(
+        &channel,
+        &health,
+        &[titled_dash.clone(), community_dash.clone()],
+    );
+    let backward = Timeline::aggregate(&channel, &health, &[community_dash, titled_dash]);
+    assert_eq!(forward.entries().len(), 1, "merged, not vacuous");
+    assert_eq!(forward, backward, "the winner does not follow pool order");
+}
+
+/// The control: a copy carrying strictly more optional parts still wins, in either order.
+#[test]
+fn a_more_complete_copy_still_wins_in_either_order() {
+    let health = snapshot(readings());
+    let channel = bare_channel();
+
+    let sparse = post("tie-3", 0);
+    let rich = post("tie-3", 0)
+        .titled("a title")
+        .expect("a title")
+        .linking("https://a.example/1")
+        .expect("a url");
+    assert!(rich.completeness() > sparse.completeness());
+
+    let forward = Timeline::aggregate(&channel, &health, &[sparse.clone(), rich.clone()]);
+    let backward = Timeline::aggregate(&channel, &health, &[rich, sparse]);
+    assert_eq!(forward.entries().len(), 1);
+    assert_eq!(forward, backward);
+    assert_eq!(
+        forward.entries()[0].post().title(),
+        Some("a title"),
+        "completeness decides before the field comparison does"
+    );
 }
