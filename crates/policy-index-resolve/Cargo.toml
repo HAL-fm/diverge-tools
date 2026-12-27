@@ -1,0 +1,13 @@
+[package]
+name = "policy-index-resolve"
+version = "0.1.0"
+description = "Policy documents indexed by the id each one declares, with an ambiguous index refused as a whole and a fallback that reports itself as a fallback"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
