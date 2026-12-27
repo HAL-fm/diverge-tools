@@ -1,0 +1,11 @@
+[package]
+name = "append-only-ledger"
+version = "0.1.0"
+description = "Idempotent, append-only permanent allocation of per-tenant subnets and uid/gid pairs: a released slot is burned rather than recycled, allocation is idempotent, adoption verifies and never renumbers, a conflict is a typed refusal, and exhaustion names the pool"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
