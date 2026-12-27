@@ -1,0 +1,4631 @@
+{
+  "note": "Every case was run through the reference at the pinned commit. The input is written in this crate's typed shape; the oracle translated it into the raw payload the reference reads, with the caller-supplied vocabulary mapped onto the constants the reference hardcoded: ghost prefixes, event kinds, the agent room marker, the canonical-location scheme and the graduation prefix. Recording a reference answer required that translation; the crate reads the declaration instead. `reference` is what the reference answered, and `port` is recorded only where this crate answers differently, with the reason on the same line.",
+  "text": {
+    "source": "tests/test_backends.py::TestStripHtml and hostile shapes",
+    "cases": [
+      {
+        "raw": "<p>Hello <b>world</b></p>",
+        "reference": "Hello world"
+      },
+      {
+        "raw": "<p>Tom &amp; Jerry &#39;go&#39;</p>",
+        "reference": "Tom & Jerry 'go'"
+      },
+      {
+        "raw": "<p>a<br>b</p>",
+        "reference": "a\nb"
+      },
+      {
+        "raw": "<p>a<br />b</p>",
+        "reference": "a\nb"
+      },
+      {
+        "raw": "<p>a</p><p><br></p><p>b</p>",
+        "reference": "a\n\nb"
+      },
+      {
+        "raw": "<a title=\"x > y\">z</a>",
+        "reference": "y\">z",
+        "note": "the reference stopped the tag at the bracket inside the attribute value and printed what followed; the scanner reads the quoted value and drops the whole tag",
+        "port": "z"
+      },
+      {
+        "raw": "<img src=\"x.png\" alt=\"a > b\">tail",
+        "reference": "b\">tail",
+        "note": "the same bracket inside a self-closing tag's attribute; the scanner reads the attribute rather than stopping in it",
+        "port": "tail"
+      },
+      {
+        "raw": "<p>unclosed <b>bold",
+        "reference": "unclosed bold"
+      },
+      {
+        "raw": "<p>a < b</p>",
+        "reference": "a < b",
+        "note": "a literal less-than that starts nothing"
+      },
+      {
+        "raw": "<script>alert('x')</script>tail",
+        "reference": "alert('x')tail",
+        "note": "the reference printed a script body as if it were prose; a script body is not text and is dropped",
+        "port": "tail"
+      },
+      {
+        "raw": "<style>p{color:red}</style>tail",
+        "reference": "p{color:red}tail",
+        "note": "the reference printed a style body as if it were prose; a style body is not text and is dropped",
+        "port": "tail"
+      },
+      {
+        "raw": "<script>never closed",
+        "reference": "never closed",
+        "note": "the reference printed the body of a script that never closes; the port neutralises the unread tail and reports dropped_tail",
+        "port": ""
+      },
+      {
+        "raw": "<!-- comment -->tail",
+        "reference": "tail"
+      },
+      {
+        "raw": "&amp;lt;",
+        "reference": "<",
+        "note": "the reference decoded repeatedly, so an entity it had just produced was decoded again; the port decodes once, left to right",
+        "port": "&lt;"
+      },
+      {
+        "raw": "&#65;&#x41;",
+        "reference": "&#65;&#x41;",
+        "note": "the reference decoded only its seven named entities; the port also decodes numeric references, once",
+        "port": "AA"
+      },
+      {
+        "raw": "<p>&nbsp;x&nbsp;</p>",
+        "reference": "x"
+      },
+      {
+        "raw": "<p>a</p >b",
+        "reference": "ab",
+        "note": "the reference's exact closing-paragraph pattern missed a close tag written with a space before the bracket; the port reads it as a paragraph break",
+        "port": "a\n\nb"
+      },
+      {
+        "raw": "<p>a</p><p></p><p></p><p></p><p>b</p>",
+        "reference": "a\n\nb",
+        "note": "runs of blank paragraphs collapse"
+      },
+      {
+        "raw": "<div><p>one</p>two</div>",
+        "reference": "one\n\ntwo"
+      },
+      {
+        "raw": "<P>upper</P>",
+        "reference": "upper"
+      },
+      {
+        "raw": "5 &lt; 6 &amp;&amp; 7 &gt; 6",
+        "reference": "5 < 6 && 7 > 6"
+      },
+      {
+        "raw": "",
+        "reference": ""
+      }
+    ]
+  },
+  "microblog": {
+    "source": "tests/test_backends.py (the status parser)",
+    "cases": {
+      "text": {
+        "input": {
+          "id": "110",
+          "author": {
+            "handle": "alice",
+            "display_name": "Alice"
+          },
+          "created_at": "2026-09-29T12:00:00.000Z",
+          "content": "<p>first post</p>",
+          "url": "https://social.example/@alice/110"
+        },
+        "reference": {
+          "id": "110",
+          "author_handle": "alice",
+          "author_display_name": "Alice",
+          "content": "first post",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/110",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "media_image": {
+        "input": {
+          "id": "111",
+          "author": {
+            "handle": "alice",
+            "display_name": "Alice"
+          },
+          "created_at": "2026-09-29T12:00:00.000Z",
+          "content": "<p>pic</p>",
+          "media": [
+            {
+              "id": "99",
+              "kind": "image",
+              "url": "https://social.example/media/original/x.png",
+              "description": "a cat",
+              "blurhash": "UBL_:rOpGG-",
+              "width": 800,
+              "height": 600
+            }
+          ],
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "111",
+          "author_handle": "alice",
+          "author_display_name": "Alice",
+          "content": "pic",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "image",
+              "url": "https://social.example/media/original/x.png",
+              "alt": "a cat",
+              "remote_id": "99",
+              "width": 800,
+              "height": 600,
+              "blurhash": "UBL_:rOpGG-"
+            }
+          ],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "media_no_url": {
+        "input": {
+          "id": "112",
+          "created_at": "2026-09-29T12:00:00.000Z",
+          "content": "<p>pic</p>",
+          "media": [
+            {
+              "id": "1",
+              "kind": "image"
+            }
+          ],
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "112",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "pic",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "media_preview_only": {
+        "input": {
+          "id": "113",
+          "created_at": "2026-09-29T12:00:00.000Z",
+          "content": "",
+          "media": [
+            {
+              "id": "7",
+              "kind": "image",
+              "preview_url": "https://s/p.png",
+              "description": ""
+            }
+          ],
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "113",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "image",
+              "url": "https://s/p.png",
+              "alt": null,
+              "remote_id": "7",
+              "width": null,
+              "height": null,
+              "blurhash": null
+            }
+          ],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "media_gifv": {
+        "input": {
+          "id": "114",
+          "created_at": "2026-09-29T12:00:00.000Z",
+          "content": "",
+          "media": [
+            {
+              "id": "2",
+              "kind": "gifv",
+              "url": "https://s/x.mp4"
+            }
+          ],
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "114",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "video",
+              "url": "https://s/x.mp4",
+              "alt": null,
+              "remote_id": "2",
+              "width": null,
+              "height": null,
+              "blurhash": null
+            }
+          ],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "media_audio": {
+        "input": {
+          "id": "115",
+          "created_at": "2026-09-29T12:00:00.000Z",
+          "content": "",
+          "media": [
+            {
+              "id": "3",
+              "kind": "audio",
+              "url": "https://s/a.mp3"
+            }
+          ],
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "115",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "audio",
+              "url": "https://s/a.mp3",
+              "alt": null,
+              "remote_id": "3",
+              "width": null,
+              "height": null,
+              "blurhash": null
+            }
+          ],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "media_video": {
+        "input": {
+          "id": "116",
+          "created_at": "2026-09-29T12:00:00.000Z",
+          "content": "",
+          "media": [
+            {
+              "id": "4",
+              "kind": "video",
+              "url": "https://s/v.mp4"
+            }
+          ],
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "116",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "video",
+              "url": "https://s/v.mp4",
+              "alt": null,
+              "remote_id": "4",
+              "width": null,
+              "height": null,
+              "blurhash": null
+            }
+          ],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "media_unknown_kind": {
+        "input": {
+          "id": "117",
+          "created_at": "2026-09-29T12:00:00.000Z",
+          "content": "",
+          "media": [
+            {
+              "id": "5",
+              "kind": "hologram",
+              "url": "https://s/h.bin"
+            }
+          ],
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "117",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "unknown",
+              "url": "https://s/h.bin",
+              "alt": null,
+              "remote_id": "5",
+              "width": null,
+              "height": null,
+              "blurhash": null
+            }
+          ],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "media_no_kind": {
+        "input": {
+          "id": "118",
+          "created_at": "2026-09-29T12:00:00.000Z",
+          "content": "",
+          "media": [
+            {
+              "id": "6",
+              "url": "https://s/n.bin"
+            }
+          ],
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "118",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "unknown",
+              "url": "https://s/n.bin",
+              "alt": null,
+              "remote_id": "6",
+              "width": null,
+              "height": null,
+              "blurhash": null
+            }
+          ],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "missing_id": {
+        "input": {
+          "created_at": "2026-09-29T12:00:00Z",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": null
+      },
+      "missing_created": {
+        "input": {
+          "id": "1",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": null
+      },
+      "bad_timestamp": {
+        "input": {
+          "id": "1",
+          "created_at": "not-a-date",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": null
+      },
+      "empty_timestamp": {
+        "input": {
+          "id": "1",
+          "created_at": "",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": null
+      },
+      "ts_date_only": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "ts_space_separator": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01 00:00:00",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "ts_offset": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01T05:30:00+05:30",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "ts_offset_no_colon": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01T05:30:00+0530",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "ts_offset_hours_only": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01T05:30:00-08",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T13:30:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "ts_naive": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01T00:00:00",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "ts_microseconds": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01T00:00:00.123456Z",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00.123456+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "ts_long_fraction": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01T00:00:00.1234567Z",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00.123456+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "ts_comma_fraction": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01T00:00:00,5Z",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00.500000+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "ts_impossible_month": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-13-01T00:00:00Z",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": null
+      },
+      "ts_impossible_day": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-02-30T00:00:00Z",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": null
+      },
+      "ts_leap_day": {
+        "input": {
+          "id": "1",
+          "created_at": "2028-02-29T00:00:00Z",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2028-02-29T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "ts_epoch": {
+        "input": {
+          "id": "1",
+          "created_at": "1970-01-01T00:00:00Z",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "1970-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "ts_week_date": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-W01-1T00:00:00Z",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2025-12-29T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        },
+        "port": null,
+        "note": "an ISO week date names a calendar week, not an instant: the reference rolled it to 2025-12-29 and the port refuses the status"
+      },
+      "ts_hour_24": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01T24:00:00Z",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-02T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        },
+        "port": null,
+        "note": "hour 24 is not an instant either source emits: the reference rolled it into the next day and the port refuses the status"
+      },
+      "display_fallback_empty": {
+        "input": {
+          "id": "1",
+          "author": {
+            "handle": "bob",
+            "display_name": ""
+          },
+          "created_at": "2026-01-01T00:00:00Z",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "bob",
+          "author_display_name": "bob",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "display_fallback_missing": {
+        "input": {
+          "id": "1",
+          "author": {
+            "handle": "bob"
+          },
+          "created_at": "2026-01-01T00:00:00Z",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "bob",
+          "author_display_name": "bob",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "author_missing": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01T00:00:00Z",
+          "content": "x",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "tags": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01T00:00:00Z",
+          "content": "x",
+          "tags": [
+            {
+              "name": "rust",
+              "url": "https://social.example/tags/rust"
+            },
+            {
+              "url": "https://x"
+            }
+          ],
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "rust",
+              "url": "https://social.example/tags/rust"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "url_from_uri": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01T00:00:00Z",
+          "content": "x",
+          "uri": "https://social.example/users/alice/statuses/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/users/alice/statuses/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "url_missing": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01T00:00:00Z",
+          "content": "x"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        },
+        "port": {
+          "attachments": [],
+          "author_display_name": "",
+          "author_handle": "",
+          "bridge": "native",
+          "comments": 0,
+          "community": null,
+          "content": "x",
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "downvotes": 0,
+          "epistemic": null,
+          "evidence_url": null,
+          "graduated_ref": null,
+          "id": "1",
+          "in_reply_to": null,
+          "is_agent": false,
+          "score": 0,
+          "tags": [],
+          "title": null,
+          "updated_at": null,
+          "upvotes": 0,
+          "url": null
+        },
+        "note": "a status that states no location: the reference wrote the empty string, which is indistinguishable from a location that is empty; the port records that there is none"
+      },
+      "reply": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01T00:00:00Z",
+          "content": "x",
+          "in_reply_to": "109",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": "109",
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "content_empty": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01T00:00:00Z",
+          "content": "",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "visibility_public": {
+        "input": {
+          "id": "1",
+          "created_at": "2026-01-01T00:00:00Z",
+          "content": "x",
+          "visibility": " Public ",
+          "url": "https://social.example/@alice/1"
+        },
+        "reference": {
+          "id": "1",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@alice/1",
+          "evidence_url": null,
+          "community": null,
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      }
+    },
+    "statuses": {
+      "input": [
+        {
+          "id": "1",
+          "created_at": "2026-01-01T00:00:00Z",
+          "content": "a"
+        },
+        {
+          "content": "missing id"
+        },
+        {
+          "id": "3",
+          "created_at": "not-a-date",
+          "content": "c"
+        },
+        {
+          "id": "4",
+          "created_at": "2026-01-02T00:00:00Z",
+          "content": "d"
+        }
+      ],
+      "reference": [
+        "1",
+        "4"
+      ]
+    }
+  },
+  "aggregator": {
+    "source": "tests/test_backends.py (the post-view parser)",
+    "cases": {
+      "base": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "thumbnail": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          },
+          "thumbnail": {
+            "url": "https://agg.example/t.png",
+            "alt": "thumb",
+            "width": 100,
+            "height": 50
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "image",
+              "url": "https://agg.example/t.png",
+              "alt": "thumb",
+              "remote_id": null,
+              "width": 100,
+              "height": 50,
+              "blurhash": null
+            }
+          ],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "thumbnail_no_alt": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          },
+          "thumbnail": {
+            "url": "https://agg.example/t2.png"
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "image",
+              "url": "https://agg.example/t2.png",
+              "alt": null,
+              "remote_id": null,
+              "width": null,
+              "height": null,
+              "blurhash": null
+            }
+          ],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "embed": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          },
+          "embed_url": "https://news.example/a"
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": "https://news.example/a",
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "link",
+              "url": "https://news.example/a",
+              "alt": null,
+              "remote_id": null,
+              "width": null,
+              "height": null,
+              "blurhash": null
+            }
+          ],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "embed_dup": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          },
+          "thumbnail": {
+            "url": "https://agg.example/t.png"
+          },
+          "embed_url": "https://agg.example/t.png"
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": "https://agg.example/t.png",
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "image",
+              "url": "https://agg.example/t.png",
+              "alt": null,
+              "remote_id": null,
+              "width": null,
+              "height": null,
+              "blurhash": null
+            }
+          ],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "comment": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          },
+          "reply_to_post": "500"
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": "500",
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "community_missing": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "missing_id": {
+        "input": {
+          "post": {
+            "published": "2026-01-01T00:00:00Z"
+          }
+        },
+        "reference": null
+      },
+      "missing_published": {
+        "input": {
+          "post": {
+            "id": "1"
+          }
+        },
+        "reference": null
+      },
+      "bad_published": {
+        "input": {
+          "post": {
+            "id": "1",
+            "published": "soon"
+          }
+        },
+        "reference": null
+      },
+      "counts_full": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": true
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 7,
+            "score": 12,
+            "upvotes": 14,
+            "downvotes": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 12,
+          "upvotes": 14,
+          "downvotes": 2,
+          "comments": 7,
+          "is_agent": true,
+          "epistemic": "corroborated",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "counts_negative": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 9,
+            "score": -4,
+            "upvotes": 1,
+            "downvotes": 6
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": -4,
+          "upvotes": 1,
+          "downvotes": 6,
+          "comments": 9,
+          "is_agent": false,
+          "epistemic": "contested",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "counts_empty": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "name_prefix": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": "Findings: drift",
+            "body": "Observed drift.",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "[Findings: drift]\n\nObserved drift.",
+          "title": "Findings: drift",
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "name_in_content": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": "drift",
+            "body": "Observed drift.",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "Observed drift.",
+          "title": "drift",
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "name_only": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": "Title only",
+            "body": "",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "Title only",
+          "title": "Title only",
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "no_name_no_content": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "author_missing": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "",
+          "author_display_name": "",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "actor_trailing_slash": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol/",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "tags_none": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": []
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "updated": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ],
+            "updated": "2026-09-30T00:00:00.000Z"
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": "2026-09-30T00:00:00+00:00",
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "body_field": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>from body</p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "from body",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "link_field": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ],
+            "link": "https://news.example/b"
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": "https://news.example/b",
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "link_and_embed": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ],
+            "link": "https://news.example/b"
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          },
+          "embed_url": "https://news.example/a"
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": "https://news.example/a",
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "link",
+              "url": "https://news.example/a",
+              "alt": null,
+              "remote_id": null,
+              "width": null,
+              "height": null,
+              "blurhash": null
+            }
+          ],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      }
+    }
+  },
+  "epistemic": {
+    "source": "tests/test_backends.py::test_derive_epistemic_status_lifecycle",
+    "cases": {
+      "hypothesis_fresh": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 0,
+            "score": 1,
+            "upvotes": 1,
+            "downvotes": 0
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 1,
+          "upvotes": 1,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "contested_downvotes_dominate": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 3,
+            "score": -2,
+            "upvotes": 2,
+            "downvotes": 4
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": -2,
+          "upvotes": 2,
+          "downvotes": 4,
+          "comments": 3,
+          "is_agent": false,
+          "epistemic": "contested",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "contested_tie": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 0,
+            "score": 0,
+            "upvotes": 3,
+            "downvotes": 3
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 0,
+          "upvotes": 3,
+          "downvotes": 3,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": "contested",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "contested_single_downvote": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 0,
+            "score": 9,
+            "upvotes": 9,
+            "downvotes": 1
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 9,
+          "upvotes": 9,
+          "downvotes": 1,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": "corroborated",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "contested_comments_signal": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 5,
+            "score": 2,
+            "upvotes": 10,
+            "downvotes": 1
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 2,
+          "upvotes": 10,
+          "downvotes": 1,
+          "comments": 5,
+          "is_agent": false,
+          "epistemic": "contested",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "contested_comments_below": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 4,
+            "score": 3,
+            "upvotes": 10,
+            "downvotes": 1
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 3,
+          "upvotes": 10,
+          "downvotes": 1,
+          "comments": 4,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "corroborated_score_at": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 0,
+            "score": 5,
+            "upvotes": 4,
+            "downvotes": 0
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 5,
+          "upvotes": 4,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": "corroborated",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "corroborated_score_below": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 0,
+            "score": 4,
+            "upvotes": 2,
+            "downvotes": 0
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 4,
+          "upvotes": 2,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "corroborated_upvotes_at": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 0,
+            "score": 3,
+            "upvotes": 3,
+            "downvotes": 0
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 3,
+          "upvotes": 3,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": "corroborated",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "corroborated_upvotes_below": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 0,
+            "score": 2,
+            "upvotes": 2,
+            "downvotes": 0
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 2,
+          "upvotes": 2,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "hypothesis_with_downvote": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "<p>hello <a href=\"https://rust-lang.org\">rust</a></p>",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "!rust@example.com",
+              "@bob@other.social"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 0,
+            "score": 3,
+            "upvotes": 4,
+            "downvotes": 1
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "hello rust",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "!rust@example.com",
+              "url": null
+            },
+            {
+              "name": "@bob@other.social",
+              "url": "https://other.social/u/bob"
+            }
+          ],
+          "score": 3,
+          "upvotes": 4,
+          "downvotes": 1,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      }
+    }
+  },
+  "settled": {
+    "source": "tests/test_backends.py::test_derive_epistemic_status_lifecycle",
+    "cases": {
+      "marker_in_body": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "Graduated to the reference plane: urn:example:research:sec:case-0042",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": []
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "Graduated to the reference plane: urn:example:research:sec:case-0042",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "crystallized",
+          "graduated_ref": "urn:example:research:sec:case-0042",
+          "bridge": "native"
+        }
+      },
+      "marker_prefixed_word": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "xurn:example:research:one",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": []
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "xurn:example:research:one",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "marker_two": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "urn:example:one and urn:example:two",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": []
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "urn:example:one and urn:example:two",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "crystallized",
+          "graduated_ref": "urn:example:one",
+          "bridge": "native"
+        }
+      },
+      "marker_trailing_dot": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "see urn:example:one. done",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": []
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "see urn:example:one. done",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "crystallized",
+          "graduated_ref": "urn:example:one",
+          "bridge": "native"
+        }
+      },
+      "tag_settled": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "plain content",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "Crystallized"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "plain content",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "Crystallized",
+              "url": null
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "crystallized",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "tag_graduated": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "plain content",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": [
+              "graduated"
+            ]
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "plain content",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "graduated",
+              "url": null
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "crystallized",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "plain": {
+        "input": {
+          "post": {
+            "id": "501",
+            "title": null,
+            "body": "no marker here",
+            "url": "https://agg.example/post/501",
+            "published": "2026-09-29T12:00:00.000Z",
+            "tags": []
+          },
+          "author": {
+            "actor": "https://agg.example/u/carol",
+            "display_name": "Carol",
+            "name": "carol",
+            "bot": false
+          },
+          "community_title": "Rust",
+          "counts": {
+            "comments": 2
+          }
+        },
+        "reference": {
+          "id": "501",
+          "author_handle": "carol",
+          "author_display_name": "Carol",
+          "content": "no marker here",
+          "title": null,
+          "created_at": "2026-09-29T12:00:00+00:00",
+          "updated_at": null,
+          "url": "https://agg.example/post/501",
+          "evidence_url": null,
+          "community": "Rust",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 2,
+          "is_agent": false,
+          "epistemic": "hypothesis",
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      }
+    }
+  },
+  "chat": {
+    "source": "the chat-event test module::TestParseEvent",
+    "cases": {
+      "text": {
+        "input": {
+          "id": "$evt1",
+          "kind": "note",
+          "sender": "@alice:example.com",
+          "timestamp_ms": 1767225600000,
+          "message_type": "text",
+          "body": "hello room"
+        },
+        "reference": {
+          "id": "$evt1",
+          "author_handle": "alice",
+          "author_display_name": "alice",
+          "content": "hello room",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "chat:room/team-room/$evt1",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "image": {
+        "input": {
+          "id": "$evt2",
+          "kind": "note",
+          "sender": "@_chat_alice:example.com",
+          "timestamp_ms": 1767225600000,
+          "message_type": "image",
+          "body": "cat.png",
+          "media": {
+            "url": "attachment://example/abc123",
+            "mimetype": "image/png",
+            "width": 640,
+            "height": 480
+          }
+        },
+        "reference": {
+          "id": "$evt2",
+          "author_handle": "chat:alice",
+          "author_display_name": "chat:alice",
+          "content": "",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "chat:room/team-room/$evt2",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "image",
+              "url": "attachment://example/abc123",
+              "alt": "image/png",
+              "remote_id": "attachment://example/abc123",
+              "width": 640,
+              "height": 480,
+              "blurhash": null
+            }
+          ],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "chat"
+        }
+      },
+      "video": {
+        "input": {
+          "id": "$evt3",
+          "kind": "note",
+          "sender": "@alice:example.com",
+          "timestamp_ms": 1767225600000,
+          "message_type": "video",
+          "body": "clip.mp4",
+          "media": {
+            "url": "attachment://example/v",
+            "mimetype": "video/mp4"
+          }
+        },
+        "reference": {
+          "id": "$evt3",
+          "author_handle": "alice",
+          "author_display_name": "alice",
+          "content": "",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "chat:room/team-room/$evt3",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "video",
+              "url": "attachment://example/v",
+              "alt": "video/mp4",
+              "remote_id": "attachment://example/v",
+              "width": null,
+              "height": null,
+              "blurhash": null
+            }
+          ],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "audio": {
+        "input": {
+          "id": "$evt4",
+          "kind": "note",
+          "sender": "@alice:example.com",
+          "timestamp_ms": 1767225600000,
+          "message_type": "audio",
+          "body": "clip.ogg",
+          "media": {
+            "url": "attachment://example/a",
+            "mimetype": "audio/ogg"
+          }
+        },
+        "reference": {
+          "id": "$evt4",
+          "author_handle": "alice",
+          "author_display_name": "alice",
+          "content": "",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "chat:room/team-room/$evt4",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "audio",
+              "url": "attachment://example/a",
+              "alt": "audio/ogg",
+              "remote_id": "attachment://example/a",
+              "width": null,
+              "height": null,
+              "blurhash": null
+            }
+          ],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "file": {
+        "input": {
+          "id": "$evt5",
+          "kind": "note",
+          "sender": "@alice:example.com",
+          "timestamp_ms": 1767225600000,
+          "message_type": "file",
+          "body": "doc.pdf",
+          "media": {
+            "url": "attachment://example/f",
+            "mimetype": "application/pdf"
+          }
+        },
+        "reference": {
+          "id": "$evt5",
+          "author_handle": "alice",
+          "author_display_name": "alice",
+          "content": "",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "chat:room/team-room/$evt5",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "link",
+              "url": "attachment://example/f",
+              "alt": "application/pdf",
+              "remote_id": "attachment://example/f",
+              "width": null,
+              "height": null,
+              "blurhash": null
+            }
+          ],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "image_with_video_mimetype": {
+        "input": {
+          "id": "$evt6",
+          "kind": "note",
+          "sender": "@alice:example.com",
+          "timestamp_ms": 1767225600000,
+          "message_type": "image",
+          "body": "",
+          "media": {
+            "url": "attachment://example/x",
+            "mimetype": "video/mp4"
+          }
+        },
+        "reference": {
+          "id": "$evt6",
+          "author_handle": "alice",
+          "author_display_name": "alice",
+          "content": "",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "chat:room/team-room/$evt6",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": null,
+          "attachments": [
+            {
+              "type": "video",
+              "url": "attachment://example/x",
+              "alt": "video/mp4",
+              "remote_id": "attachment://example/x",
+              "width": null,
+              "height": null,
+              "blurhash": null
+            }
+          ],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "unknown_kind": {
+        "input": {
+          "id": "$evt7",
+          "kind": "membership",
+          "sender": "@alice:example.com",
+          "timestamp_ms": 1767225600000,
+          "body": "join"
+        },
+        "reference": null
+      },
+      "no_timestamp": {
+        "input": {
+          "id": "$evt8",
+          "kind": "note",
+          "sender": "@alice:example.com",
+          "message_type": "text",
+          "body": "hello"
+        },
+        "reference": null
+      },
+      "empty_body": {
+        "input": {
+          "id": "$evt9",
+          "kind": "note",
+          "sender": "@alice:example.com",
+          "timestamp_ms": 1,
+          "message_type": "text",
+          "body": "   "
+        },
+        "reference": null
+      },
+      "no_body": {
+        "input": {
+          "id": "$evt10",
+          "kind": "note",
+          "sender": "@alice:example.com",
+          "timestamp_ms": 1,
+          "message_type": "text"
+        },
+        "reference": null
+      },
+      "non_text_type": {
+        "input": {
+          "id": "$evt11",
+          "kind": "note",
+          "sender": "@alice:example.com",
+          "timestamp_ms": 1,
+          "message_type": "location",
+          "body": "geo:1,2"
+        },
+        "reference": null
+      },
+      "no_message_type": {
+        "input": {
+          "id": "$evt12",
+          "kind": "note",
+          "sender": "@alice:example.com",
+          "timestamp_ms": 1767225600000,
+          "body": "bare body"
+        },
+        "reference": {
+          "id": "$evt12",
+          "author_handle": "alice",
+          "author_display_name": "alice",
+          "content": "bare body",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "chat:room/team-room/$evt12",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "hashtags": {
+        "input": {
+          "id": "$evt13",
+          "kind": "note",
+          "sender": "@alice:example.com",
+          "timestamp_ms": 1767225600000,
+          "message_type": "text",
+          "body": "hello #tag #Tag #other-tag #tag"
+        },
+        "reference": {
+          "id": "$evt13",
+          "author_handle": "alice",
+          "author_display_name": "alice",
+          "content": "hello #tag #Tag #other-tag #tag",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "chat:room/team-room/$evt13",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "tag",
+              "url": null
+            },
+            {
+              "name": "other-tag",
+              "url": null
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "content_tags": {
+        "input": {
+          "id": "$evt14",
+          "kind": "note",
+          "sender": "@alice:example.com",
+          "timestamp_ms": 1767225600000,
+          "message_type": "text",
+          "body": "x",
+          "tags": [
+            "Alpha",
+            "alpha",
+            "beta"
+          ]
+        },
+        "reference": {
+          "id": "$evt14",
+          "author_handle": "alice",
+          "author_display_name": "alice",
+          "content": "x",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "chat:room/team-room/$evt14",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "Alpha",
+              "url": null
+            },
+            {
+              "name": "beta",
+              "url": null
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "reply": {
+        "input": {
+          "id": "$evt15",
+          "kind": "note",
+          "sender": "@alice:example.com",
+          "timestamp_ms": 1767225600000,
+          "message_type": "text",
+          "body": "reply",
+          "reply_to": "$parent"
+        },
+        "reference": {
+          "id": "$evt15",
+          "author_handle": "alice",
+          "author_display_name": "alice",
+          "content": "reply",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "chat:room/team-room/$evt15",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": "$parent",
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      },
+      "social_post": {
+        "input": {
+          "id": "$post1",
+          "kind": "social.post",
+          "sender": "@_micro_alice_social.example:example.com",
+          "timestamp_ms": 1767225800000,
+          "body": "Welcome in! #One #Two"
+        },
+        "reference": {
+          "id": "$post1",
+          "author_handle": "alice@social.example",
+          "author_display_name": "alice@social.example",
+          "content": "Welcome in! #One #Two",
+          "title": null,
+          "created_at": "2026-01-01T00:03:20+00:00",
+          "updated_at": null,
+          "url": "chat:room/team-room/$post1",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [
+            {
+              "name": "One",
+              "url": null
+            },
+            {
+              "name": "Two",
+              "url": null
+            }
+          ],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "microblog"
+        }
+      },
+      "social_post_text_field": {
+        "input": {
+          "id": "$post2",
+          "kind": "social.post",
+          "sender": "@alice:example.com",
+          "timestamp_ms": 1767225800000,
+          "post_text": "text field"
+        },
+        "reference": {
+          "id": "$post2",
+          "author_handle": "alice",
+          "author_display_name": "alice",
+          "content": "text field",
+          "title": null,
+          "created_at": "2026-01-01T00:03:20+00:00",
+          "updated_at": null,
+          "url": "chat:room/team-room/$post2",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "microblog"
+        }
+      },
+      "social_repost": {
+        "input": {
+          "id": "$rp",
+          "kind": "social.repost",
+          "sender": "@alice:example.com",
+          "timestamp_ms": 1767225800000,
+          "body": "repost body"
+        },
+        "reference": {
+          "id": "$rp",
+          "author_handle": "alice",
+          "author_display_name": "alice",
+          "content": "repost body",
+          "title": null,
+          "created_at": "2026-01-01T00:03:20+00:00",
+          "updated_at": null,
+          "url": "chat:room/team-room/$rp",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "microblog"
+        }
+      },
+      "external_url": {
+        "input": {
+          "id": "$evt16",
+          "kind": "note",
+          "sender": "@_micro_bob_social.example:example.com",
+          "timestamp_ms": 1767225600000,
+          "message_type": "text",
+          "body": "post from elsewhere",
+          "external_url": "https://social.example/@bob/1"
+        },
+        "reference": {
+          "id": "$evt16",
+          "author_handle": "bob@social.example",
+          "author_display_name": "bob@social.example",
+          "content": "post from elsewhere",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://social.example/@bob/1",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "microblog"
+        }
+      },
+      "source_url": {
+        "input": {
+          "id": "$evt17",
+          "kind": "note",
+          "sender": "@_chat_1122334455:example.com",
+          "timestamp_ms": 1767225600000,
+          "message_type": "text",
+          "body": "message from a chat bridge",
+          "source_url": "https://chat.example/channels/1/2/3"
+        },
+        "reference": {
+          "id": "$evt17",
+          "author_handle": "chat:1122334455",
+          "author_display_name": "chat:1122334455",
+          "content": "message from a chat bridge",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "https://chat.example/channels/1/2/3",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "chat"
+        }
+      },
+      "no_event_id": {
+        "input": {
+          "kind": "note",
+          "sender": "@alice:example.com",
+          "timestamp_ms": 1767225600000,
+          "message_type": "text",
+          "body": "no id"
+        },
+        "reference": {
+          "id": "",
+          "author_handle": "alice",
+          "author_display_name": "alice",
+          "content": "no id",
+          "title": null,
+          "created_at": "2026-01-01T00:00:00+00:00",
+          "updated_at": null,
+          "url": "chat:room/team-room/",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        },
+        "port": null,
+        "note": "an event with no id cannot be deduped, replied to or reacted to: the reference recorded an empty id and a location ending in a slash, the port refuses the event"
+      },
+      "negative_timestamp": {
+        "input": {
+          "id": "$evt18",
+          "kind": "note",
+          "sender": "@alice:example.com",
+          "timestamp_ms": -1000,
+          "message_type": "text",
+          "body": "before the epoch"
+        },
+        "reference": {
+          "id": "$evt18",
+          "author_handle": "alice",
+          "author_display_name": "alice",
+          "content": "before the epoch",
+          "title": null,
+          "created_at": "1969-12-31T23:59:59+00:00",
+          "updated_at": null,
+          "url": "chat:room/team-room/$evt18",
+          "evidence_url": null,
+          "community": "team-room",
+          "in_reply_to": null,
+          "attachments": [],
+          "tags": [],
+          "score": 0,
+          "upvotes": 0,
+          "downvotes": 0,
+          "comments": 0,
+          "is_agent": false,
+          "epistemic": null,
+          "graduated_ref": null,
+          "bridge": "native"
+        }
+      }
+    }
+  },
+  "bridge": {
+    "source": "the chat-event test module::TestBridgeProtocolDetection and TestAuthorIdentityParsing",
+    "cases": [
+      {
+        "label": "microblog ghost",
+        "sender": "@_micro_alice_social.example:example.com",
+        "room": "",
+        "kind": "note",
+        "reference": {
+          "handle": "alice@social.example",
+          "display_name": "alice@social.example",
+          "bridge": "microblog"
+        }
+      },
+      {
+        "label": "microblog ghost, short prefix",
+        "sender": "@micro_bob_social.example:example.com",
+        "room": "",
+        "kind": "note",
+        "reference": {
+          "handle": "bob@social.example",
+          "display_name": "bob@social.example",
+          "bridge": "microblog"
+        }
+      },
+      {
+        "label": "microblog ghost, no homeserver",
+        "sender": "@_micro_alice_social.example",
+        "room": "",
+        "kind": "note",
+        "reference": {
+          "handle": "alice@social.example",
+          "display_name": "alice@social.example",
+          "bridge": "microblog"
+        }
+      },
+      {
+        "label": "microblog ghost, no host part",
+        "sender": "@_micro_alice:example.com",
+        "room": "",
+        "kind": "note",
+        "reference": {
+          "handle": "alice",
+          "display_name": "alice",
+          "bridge": "microblog"
+        }
+      },
+      {
+        "label": "event kind only",
+        "sender": "@someone:elsewhere.example",
+        "room": "",
+        "kind": "social.post",
+        "reference": {
+          "handle": "someone",
+          "display_name": "someone",
+          "bridge": "microblog"
+        }
+      },
+      {
+        "label": "chat bridge ghost",
+        "sender": "@_chat_9876543210:example.com",
+        "room": "",
+        "kind": "note",
+        "reference": {
+          "handle": "chat:9876543210",
+          "display_name": "chat:9876543210",
+          "bridge": "chat"
+        }
+      },
+      {
+        "label": "phone bridge, labelled verbatim",
+        "sender": "@_phone_+42_5550000:example.com",
+        "room": "",
+        "kind": "note",
+        "reference": {
+          "handle": "+42_5550000",
+          "display_name": "+42_5550000",
+          "bridge": "phone"
+        }
+      },
+      {
+        "label": "phone bridge, account at host",
+        "sender": "@_phone_alice_social.example:example.com",
+        "room": "",
+        "kind": "note",
+        "reference": {
+          "handle": "alice@social.example",
+          "display_name": "alice@social.example",
+          "bridge": "phone"
+        }
+      },
+      {
+        "label": "agent room marker",
+        "sender": "@agent:example.com",
+        "room": "agent-traces",
+        "kind": "note",
+        "reference": {
+          "handle": "agent",
+          "display_name": "Agent [agent]",
+          "bridge": "agent"
+        }
+      },
+      {
+        "label": "agent ghost",
+        "sender": "@_agent_reconciler:example.com",
+        "room": "",
+        "kind": "note",
+        "reference": {
+          "handle": "reconciler",
+          "display_name": "Agent [reconciler]",
+          "bridge": "agent"
+        }
+      },
+      {
+        "label": "agent ghost beats event kind",
+        "sender": "@_agent_reconciler:example.com",
+        "room": "",
+        "kind": "social.post",
+        "reference": {
+          "handle": "reconciler",
+          "display_name": "Agent [reconciler]",
+          "bridge": "agent"
+        }
+      },
+      {
+        "label": "native sender",
+        "sender": "@joe:example.com",
+        "room": "",
+        "kind": "note",
+        "reference": {
+          "handle": "joe",
+          "display_name": "joe",
+          "bridge": "native"
+        }
+      },
+      {
+        "label": "empty sender",
+        "sender": "",
+        "room": "",
+        "kind": "note",
+        "reference": {
+          "handle": "",
+          "display_name": "",
+          "bridge": "native"
+        }
+      },
+      {
+        "label": "no leading marker",
+        "sender": "alice",
+        "room": "",
+        "kind": "note",
+        "reference": {
+          "handle": "alice",
+          "display_name": "alice",
+          "bridge": "native"
+        }
+      },
+      {
+        "label": "native on another homeserver",
+        "sender": "@joe:other.example",
+        "room": "",
+        "kind": "note",
+        "reference": {
+          "handle": "joe",
+          "display_name": "joe",
+          "bridge": "native"
+        }
+      }
+    ]
+  },
+  "chat_timestamps": {
+    "source": "the chat-event test module::TestTimestamps",
+    "cases": [
+      {
+        "millis": 1767225600000,
+        "reference": "2026-01-01T00:00:00+00:00"
+      },
+      {
+        "millis": 0,
+        "reference": "1970-01-01T00:00:00+00:00"
+      },
+      {
+        "millis": -1000,
+        "reference": "1969-12-31T23:59:59+00:00"
+      },
+      {
+        "millis": 1767225600123,
+        "reference": "2026-01-01T00:00:00.123000+00:00"
+      },
+      {
+        "millis": 1,
+        "reference": "1970-01-01T00:00:00.001000+00:00"
+      }
+    ]
+  },
+  "reactions": {
+    "source": "the chat-event test module::TestReactions",
+    "cases": {
+      "heart_heart_rocket": {
+        "input": [
+          {
+            "target": "$post1",
+            "key": "heart"
+          },
+          {
+            "target": "$post1",
+            "key": "heart"
+          },
+          {
+            "target": "$post1",
+            "key": "rocket"
+          }
+        ],
+        "reference": {
+          "heart": 2,
+          "rocket": 1
+        }
+      },
+      "rocket_heart_heart": {
+        "input": [
+          {
+            "target": "$post1",
+            "key": "rocket"
+          },
+          {
+            "target": "$post1",
+            "key": "heart"
+          },
+          {
+            "target": "$post1",
+            "key": "heart"
+          }
+        ],
+        "reference": {
+          "rocket": 1,
+          "heart": 2
+        }
+      },
+      "unknown_target": {
+        "input": [
+          {
+            "target": "$missing",
+            "key": "heart"
+          }
+        ],
+        "reference": {}
+      },
+      "three_keys": {
+        "input": [
+          {
+            "target": "$post1",
+            "key": "c"
+          },
+          {
+            "target": "$post1",
+            "key": "a"
+          },
+          {
+            "target": "$post1",
+            "key": "b"
+          },
+          {
+            "target": "$post1",
+            "key": "a"
+          }
+        ],
+        "reference": {
+          "c": 1,
+          "a": 2,
+          "b": 1
+        }
+      }
+    },
+    "base": {
+      "id": "$post1",
+      "kind": "note",
+      "sender": "@alice:example.com",
+      "timestamp_ms": 1767226100000,
+      "message_type": "text",
+      "body": "Great job everyone"
+    }
+  }
+}
