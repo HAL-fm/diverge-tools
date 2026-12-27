@@ -62,6 +62,7 @@ members = [
     "crates/delegated-commission",
     "crates/hash-chain-manifest",
     "crates/placement-check",
+    "crates/policy-index-resolve",
 ]
 
 [workspace.package]
