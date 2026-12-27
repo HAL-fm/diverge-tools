@@ -13,6 +13,25 @@ use crate::{
     WriterSource,
 };
 
+/// What a row says when a writer reports a failure with no message.
+const BLANK_DETAIL: &str = "the writer reported a failure with no detail";
+
+/// A failure detail that is never blank.
+///
+/// [`TargetResult::refused`] and [`TargetResult::abandoned`] refuse a blank detail, because a row
+/// carrying no reason is not evidence. But a writer that reports an empty message has still failed a
+/// write, and letting that refusal escape the loop would discard every acceptance already recorded
+/// and skip every target after it: one bad message from one backend would erase the record of work
+/// that did happen. So the row is kept, with a stated placeholder, and the blank message is recorded
+/// as what it is rather than taking the whole submission down with it.
+fn detail_or_placeholder(detail: &str) -> &str {
+    if detail.trim().is_empty() {
+        BLANK_DETAIL
+    } else {
+        detail
+    }
+}
+
 /// Write one submission to every requested target, and answer the ledger of what happened.
 ///
 /// `payloads` maps a target to its already-normalised payload. A requested target with no payload is
@@ -95,11 +114,16 @@ where
                         break TargetResult::abandoned(
                             target.clone(),
                             stage,
-                            failure.detail(),
+                            detail_or_placeholder(failure.detail()),
                             attempt,
                         )?;
                     }
-                    break TargetResult::refused(target.clone(), stage, failure.detail(), attempt)?;
+                    break TargetResult::refused(
+                        target.clone(),
+                        stage,
+                        detail_or_placeholder(failure.detail()),
+                        attempt,
+                    )?;
                 }
             }
         };

@@ -158,28 +158,41 @@ impl Ledger {
     /// [`Refusal::UnexpectedResult`] when a row names a target that was not requested;
     /// [`Refusal::DuplicateResult`] when one target has two rows. Each of these is a question the
     /// aggregate could only answer by picking a winner, and a picked winner is not a ledger.
+    ///
+    /// When several faults are present at once, one is reported by a stated order rather than by
+    /// whichever the caller's iterator happened to produce first: the request is checked before the
+    /// rows, and within one kind the alphabetically first target wins. So the same faults handed over
+    /// in another order earn the same refusal and the same text.
     pub fn from_results(
         requested: &[Target],
         results: impl IntoIterator<Item = TargetResult>,
     ) -> Result<Self, Refusal> {
+        // Faults are collected rather than returned where they are found, so the answer cannot depend
+        // on the order the caller's iterator produced them in.
+        let mut faults: Vec<Refusal> = Vec::new();
         let mut wanted: Vec<Target> = Vec::with_capacity(requested.len());
         for target in requested {
             if wanted.contains(target) {
-                return Err(Refusal::DuplicateTarget(target.clone()));
+                faults.push(Refusal::DuplicateTarget(target.clone()));
+            } else {
+                wanted.push(target.clone());
             }
-            wanted.push(target.clone());
         }
         wanted.sort();
 
         let mut rows: BTreeMap<Target, TargetResult> = BTreeMap::new();
         for row in results {
             let target = row.target().clone();
-            if !wanted.binary_search(&target).is_ok() {
-                return Err(Refusal::UnexpectedResult(target));
+            if wanted.binary_search(&target).is_err() {
+                faults.push(Refusal::UnexpectedResult(target));
+                continue;
             }
             if rows.insert(target.clone(), row).is_some() {
-                return Err(Refusal::DuplicateResult(target));
+                faults.push(Refusal::DuplicateResult(target));
             }
+        }
+        if let Some(fault) = least_fault(faults) {
+            return Err(fault);
         }
         for target in &wanted {
             if !rows.contains_key(target) {
@@ -280,4 +293,40 @@ impl fmt::Display for Ledger {
         }
         Ok(())
     }
+}
+
+/// The order faults are reported in, whatever order the caller produced them in.
+///
+/// The request is checked before the rows because a request that names one target twice is a fault
+/// the caller can fix without knowing anything about what the writers did. Within one kind the
+/// alphabetically first target wins, so the answer does not depend on iteration order.
+fn fault_rank(code: &str) -> u8 {
+    match code {
+        "duplicate_target" => 0,
+        "unexpected_result" => 1,
+        "duplicate_result" => 2,
+        _ => 3,
+    }
+}
+
+/// The target a fault is about, used to break a tie between faults of one kind.
+fn fault_target(fault: &Refusal) -> &str {
+    match fault {
+        Refusal::DuplicateTarget(target)
+        | Refusal::DuplicateResult(target)
+        | Refusal::UnexpectedResult(target) => target.as_str(),
+        Refusal::InconsistentAttempts { target, .. } | Refusal::EmptyDetail(target) => {
+            target.as_str()
+        }
+        _ => "",
+    }
+}
+
+/// The one fault to report, chosen by the stated order rather than by arrival.
+fn least_fault(faults: Vec<Refusal>) -> Option<Refusal> {
+    faults.into_iter().min_by(|left, right| {
+        fault_rank(left.code())
+            .cmp(&fault_rank(right.code()))
+            .then_with(|| fault_target(left).cmp(fault_target(right)))
+    })
 }
