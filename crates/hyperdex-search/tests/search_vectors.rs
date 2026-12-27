@@ -68,10 +68,10 @@ fn tokens_drop_every_character_that_is_not_a_letter_a_digit_or_held_punctuation(
 fn tokens_lower_case_accented_letters_and_keep_two_digit_numbers() {
     let profile = profile();
     assert_eq!(
-        tokens("Über café", &profile)
+        tokens("\u{dc}ber caf\u{e9}", &profile)
             .into_iter()
             .collect::<Vec<String>>(),
-        vec!["café".to_string(), "über".to_string()]
+        vec!["caf\u{e9}".to_string(), "\u{fc}ber".to_string()]
     );
     assert_eq!(
         tokens("123 45", &profile)

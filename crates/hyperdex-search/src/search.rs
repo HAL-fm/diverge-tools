@@ -37,8 +37,8 @@ const TOKEN_PUNCTUATION: [char; 2] = ['-', '_'];
 ///
 /// The reference wrote it as `"".join(ch.lower() if (ch.isalnum() or ch in "-_") else " " ...)`.
 /// A letter and a digit are the Unicode properties, so an accented letter is a letter and a
-/// non-decimal numeral is a separator; the length test counts characters, not bytes, so `123` and
-/// `café` both survive.
+/// non-decimal numeral is a separator; the length test counts characters, not bytes, so a
+/// three-digit number and an accented four-character word both survive.
 pub fn tokens(text: &str, profile: &Profile) -> BTreeSet<String> {
     let mut cleaned = String::with_capacity(text.len());
     for character in text.chars() {

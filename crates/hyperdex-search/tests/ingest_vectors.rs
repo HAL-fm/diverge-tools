@@ -29,6 +29,19 @@ fn clip_cuts_at_the_limit_and_keeps_a_sentence_end() {
     assert!(clipped.ends_with('.'), "{clipped}");
 }
 
+/// The other fixture the clip vector was handed over as: an 880-character text built from the
+/// sentence `Sentence one is here.`, clipped at 700, measured at 681 characters ending at a
+/// sentence. Two fixtures are pinned because the boundary is the behaviour, and a hand-typed
+/// string that differs by a few characters moves the answer.
+#[test]
+fn clip_on_the_longer_fixture_lands_at_681() {
+    let text = "Sentence one is here. ".repeat(40);
+    assert_eq!(text.chars().count(), 880);
+    let clipped = clip(&text, 700);
+    assert_eq!(clipped.chars().count(), 681);
+    assert!(clipped.ends_with('.'), "{clipped}");
+}
+
 #[test]
 fn clip_appends_one_ellipsis_when_no_sentence_end_is_far_enough() {
     let text = sentences();
@@ -49,7 +62,7 @@ fn clip_of_a_text_with_no_sentence_end_is_the_cut_and_an_ellipsis() {
 
 #[test]
 fn clip_counts_characters_the_way_python_counts_code_points() {
-    let clipped = clip(&"é".repeat(800), 700);
+    let clipped = clip(&"\u{e9}".repeat(800), 700);
     assert_eq!(clipped.chars().count(), 701);
     assert_eq!(
         clipped.len(),
