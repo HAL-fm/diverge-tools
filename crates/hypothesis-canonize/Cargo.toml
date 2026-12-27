@@ -1,0 +1,17 @@
+[package]
+name = "hypothesis-canonize"
+version = "0.1.0"
+description = "Forum deliberation turned into one settled knowledge document: a hypothesis, a Laplace-smoothed consensus confidence that rounds the way the reference's decimal rounding did, citations grouped by kind for extraction and sorted for the document, a deterministic slug with no random fallback, and frontmatter that parses - with every prefix, scheme, repository, label and default supplied by the caller"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# Zero runtime dependencies: every input is a typed view and every decision is a pure function.
+[dependencies]
+
+[dev-dependencies]
+serde_json = "1"
