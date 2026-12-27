@@ -1,0 +1,2150 @@
+{
+  "driven_by": "a script kept outside this repository that builds each case below, hands it to the reference channel module, and records the answer it produced; the same case table is handed to this crate by tests/vectors.rs, and the port side of each row is what the crate answered. Nothing here is transcribed by hand from the reference's source.",
+  "case_count": 40,
+  "cases": [
+    {
+      "case": "empty_channel",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-empty_channel",
+        "name": "Channel empty_channel",
+        "sources": []
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "f-1",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "f-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/f-1",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "tag_filter_admits",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-tag_filter_admits",
+        "name": "Channel tag_filter_admits",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [
+              "alpha"
+            ],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "f-1",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "f-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/f-1",
+          "community": null,
+          "tags": [
+            "alpha"
+          ],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        },
+        {
+          "id": "f-2",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "f-2 body",
+          "at": 1774000860,
+          "url": "https://example.test/f-2",
+          "community": null,
+          "tags": [
+            "beta"
+          ],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "tag_filter_case_insensitive",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-tag_filter_case_insensitive",
+        "name": "Channel tag_filter_case_insensitive",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [
+              "ALPHA"
+            ],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "f-1",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "f-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/f-1",
+          "community": null,
+          "tags": [
+            "alpha"
+          ],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "score_at_threshold",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-score_at_threshold",
+        "name": "Channel score_at_threshold",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [],
+            "min_score": 5,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "l-1",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "l-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/l-1",
+          "community": null,
+          "tags": [],
+          "score": 1,
+          "bot": false,
+          "epistemic": null
+        },
+        {
+          "id": "l-5",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "l-5 body",
+          "at": 1774000860,
+          "url": "https://example.test/l-5",
+          "community": null,
+          "tags": [],
+          "score": 5,
+          "bot": false,
+          "epistemic": null
+        },
+        {
+          "id": "l-8",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "l-8 body",
+          "at": 1774000920,
+          "url": "https://example.test/l-8",
+          "community": null,
+          "tags": [],
+          "score": 8,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "score_negative_threshold",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-score_negative_threshold",
+        "name": "Channel score_negative_threshold",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [],
+            "min_score": -1,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "l-neg",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "l-neg body",
+          "at": 1774000800,
+          "url": "https://example.test/l-neg",
+          "community": null,
+          "tags": [],
+          "score": -3,
+          "bot": false,
+          "epistemic": null
+        },
+        {
+          "id": "l-zero",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "l-zero body",
+          "at": 1774000860,
+          "url": "https://example.test/l-zero",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "epistemic_filter",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-epistemic_filter",
+        "name": "Channel epistemic_filter",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [
+              "corroborated"
+            ],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "e-1",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "e-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/e-1",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": "hypothesis"
+        },
+        {
+          "id": "e-2",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "e-2 body",
+          "at": 1774000860,
+          "url": "https://example.test/e-2",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": "corroborated"
+        },
+        {
+          "id": "e-3",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "e-3 body",
+          "at": 1774000920,
+          "url": "https://example.test/e-3",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "epistemic_empty_means_all",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-epistemic_empty_means_all",
+        "name": "Channel epistemic_empty_means_all",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "e-1",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "e-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/e-1",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": "hypothesis"
+        },
+        {
+          "id": "e-2",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "e-2 body",
+          "at": 1774000860,
+          "url": "https://example.test/e-2",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": "corroborated"
+        },
+        {
+          "id": "e-3",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "e-3 body",
+          "at": 1774000920,
+          "url": "https://example.test/e-3",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "bots_only",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-bots_only",
+        "name": "Channel bots_only",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": true,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "e-2",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "e-2 body",
+          "at": 1774000800,
+          "url": "https://example.test/e-2",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": true,
+          "epistemic": null
+        },
+        {
+          "id": "e-4",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "e-4 body",
+          "at": 1774000860,
+          "url": "https://example.test/e-4",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "all_four_combined",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-all_four_combined",
+        "name": "Channel all_four_combined",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "linkfeed",
+            "bridge": null,
+            "community": null,
+            "tags": [
+              "alpha"
+            ],
+            "min_score": 5,
+            "epistemic": [
+              "corroborated",
+              "crystallized"
+            ],
+            "bots_only": true,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "b-2",
+          "backend": "linkfeed",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "b-2 body",
+          "at": 1774000800,
+          "url": "https://example.test/b-2",
+          "community": null,
+          "tags": [],
+          "score": 1,
+          "bot": true,
+          "epistemic": "corroborated"
+        },
+        {
+          "id": "b-1",
+          "backend": "linkfeed",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "b-1 body",
+          "at": 1774000860,
+          "url": "https://example.test/b-1",
+          "community": null,
+          "tags": [
+            "alpha"
+          ],
+          "score": 8,
+          "bot": true,
+          "epistemic": "corroborated"
+        },
+        {
+          "id": "b-3",
+          "backend": "linkfeed",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "b-3 body",
+          "at": 1774000920,
+          "url": "https://example.test/b-3",
+          "community": null,
+          "tags": [
+            "alpha"
+          ],
+          "score": 9,
+          "bot": false,
+          "epistemic": "corroborated"
+        },
+        {
+          "id": "b-4",
+          "backend": "linkfeed",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "b-4 body",
+          "at": 1774000980,
+          "url": "https://example.test/b-4",
+          "community": null,
+          "tags": [
+            "beta"
+          ],
+          "score": 9,
+          "bot": true,
+          "epistemic": "corroborated"
+        },
+        {
+          "id": "b-5",
+          "backend": "linkfeed",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "b-5 body",
+          "at": 1774001040,
+          "url": "https://example.test/b-5",
+          "community": null,
+          "tags": [
+            "alpha"
+          ],
+          "score": 9,
+          "bot": true,
+          "epistemic": "hypothesis"
+        }
+      ]
+    },
+    {
+      "case": "backend_scope",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-backend_scope",
+        "name": "Channel backend_scope",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "f-1",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "f-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/f-1",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        },
+        {
+          "id": "r-1",
+          "backend": "room",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "r-1 body",
+          "at": 1774000860,
+          "url": "https://example.test/r-1",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "bridge_scope",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-bridge_scope",
+        "name": "Channel bridge_scope",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [
+        {
+          "bridge": "bridge-a",
+          "state": "healthy",
+          "note": null
+        }
+      ],
+      "posts": [
+        {
+          "id": "f-1",
+          "backend": "microblog",
+          "bridge": "bridge-a",
+          "author": "ana@node-a",
+          "title": null,
+          "content": "f-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/f-1",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        },
+        {
+          "id": "f-2",
+          "backend": "microblog",
+          "bridge": "bridge-b",
+          "author": "ana@node-a",
+          "title": null,
+          "content": "f-2 body",
+          "at": 1774000860,
+          "url": "https://example.test/f-2",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "community_scope",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-community_scope",
+        "name": "Channel community_scope",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": "room-1",
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "f-1",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "f-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/f-1",
+          "community": "room-1",
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        },
+        {
+          "id": "f-2",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "f-2 body",
+          "at": 1774000860,
+          "url": "https://example.test/f-2",
+          "community": "room-2",
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "dedupe_sparse_copy_first",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-dedupe_sparse_copy_first",
+        "name": "Channel dedupe_sparse_copy_first",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [
+              "alpha"
+            ],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          },
+          {
+            "id": "s-b",
+            "name": "Source s-b",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [
+              "ops"
+            ],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "d-1",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "sparse copy",
+          "at": 1774000800,
+          "url": "https://example.test/d-1",
+          "community": null,
+          "tags": [
+            "alpha",
+            "ops"
+          ],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        },
+        {
+          "id": "d-1",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": "Full copy",
+          "content": "full copy body with more in it",
+          "at": 1774000800,
+          "url": "https://example.test/d-1",
+          "community": null,
+          "tags": [
+            "alpha",
+            "ops"
+          ],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "dedupe_complete_copy_first",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-dedupe_complete_copy_first",
+        "name": "Channel dedupe_complete_copy_first",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [
+              "alpha"
+            ],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          },
+          {
+            "id": "s-b",
+            "name": "Source s-b",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [
+              "ops"
+            ],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "d-1",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": "Full copy",
+          "content": "full copy body with more in it",
+          "at": 1774000800,
+          "url": "https://example.test/d-1",
+          "community": null,
+          "tags": [
+            "alpha",
+            "ops"
+          ],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        },
+        {
+          "id": "d-1",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "sparse copy",
+          "at": 1774000800,
+          "url": "https://example.test/d-1",
+          "community": null,
+          "tags": [
+            "alpha",
+            "ops"
+          ],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "dedupe_one_source_two_copies",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-dedupe_one_source_two_copies",
+        "name": "Channel dedupe_one_source_two_copies",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "d-1",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "sparse copy",
+          "at": 1774000800,
+          "url": "https://example.test/d-1",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        },
+        {
+          "id": "d-1",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": "Full copy",
+          "content": "full copy body with more in it",
+          "at": 1774000800,
+          "url": "https://example.test/d-1",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "sort_tie_break",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-sort_tie_break",
+        "name": "Channel sort_tie_break",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "t-z",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "t-z body",
+          "at": 1774000800,
+          "url": "https://example.test/t-z",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        },
+        {
+          "id": "t-a",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "t-a body",
+          "at": 1774000800,
+          "url": "https://example.test/t-a",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "sort_newest_first",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-sort_newest_first",
+        "name": "Channel sort_newest_first",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "n-1",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "n-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/n-1",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        },
+        {
+          "id": "n-2",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "n-2 body",
+          "at": 1774000860,
+          "url": "https://example.test/n-2",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        },
+        {
+          "id": "n-3",
+          "backend": "microblog",
+          "bridge": null,
+          "author": "ana@node-a",
+          "title": null,
+          "content": "n-3 body",
+          "at": 1774000920,
+          "url": "https://example.test/n-3",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "offline_bridge_annotate",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-offline_bridge_annotate",
+        "name": "Channel offline_bridge_annotate",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [
+        {
+          "bridge": "bridge-a",
+          "state": "offline",
+          "note": "upstream answered 503"
+        }
+      ],
+      "posts": [
+        {
+          "id": "f-1",
+          "backend": "microblog",
+          "bridge": "bridge-a",
+          "author": "ana@node-a",
+          "title": null,
+          "content": "f-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/f-1",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "offline_bridge_drop",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-offline_bridge_drop",
+        "name": "Channel offline_bridge_drop",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "drop",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [
+        {
+          "bridge": "bridge-a",
+          "state": "offline",
+          "note": "upstream answered 503"
+        }
+      ],
+      "posts": [
+        {
+          "id": "f-1",
+          "backend": "microblog",
+          "bridge": "bridge-a",
+          "author": "ana@node-a",
+          "title": null,
+          "content": "f-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/f-1",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "degraded_bridge_annotate",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-degraded_bridge_annotate",
+        "name": "Channel degraded_bridge_annotate",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [
+        {
+          "bridge": "bridge-a",
+          "state": "degraded",
+          "note": "latency 1400ms"
+        }
+      ],
+      "posts": [
+        {
+          "id": "f-1",
+          "backend": "microblog",
+          "bridge": "bridge-a",
+          "author": "ana@node-a",
+          "title": null,
+          "content": "f-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/f-1",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "degraded_bridge_drop",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-degraded_bridge_drop",
+        "name": "Channel degraded_bridge_drop",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "drop",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [
+        {
+          "bridge": "bridge-a",
+          "state": "degraded",
+          "note": "latency 1400ms"
+        }
+      ],
+      "posts": [
+        {
+          "id": "f-1",
+          "backend": "microblog",
+          "bridge": "bridge-a",
+          "author": "ana@node-a",
+          "title": null,
+          "content": "f-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/f-1",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "unmeasured_bridge_annotate",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-unmeasured_bridge_annotate",
+        "name": "Channel unmeasured_bridge_annotate",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "f-1",
+          "backend": "microblog",
+          "bridge": "bridge-a",
+          "author": "ana@node-a",
+          "title": null,
+          "content": "f-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/f-1",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "unmeasured_bridge_drop",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-unmeasured_bridge_drop",
+        "name": "Channel unmeasured_bridge_drop",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "drop",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": [
+        {
+          "id": "f-1",
+          "backend": "microblog",
+          "bridge": "bridge-a",
+          "author": "ana@node-a",
+          "title": null,
+          "content": "f-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/f-1",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "two_sources_one_annotated",
+      "kind": "aggregate",
+      "channel": {
+        "id": "ch-two_sources_one_annotated",
+        "name": "Channel two_sources_one_annotated",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          },
+          {
+            "id": "s-b",
+            "name": "Source s-b",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [
+        {
+          "bridge": "bridge-a",
+          "state": "offline",
+          "note": "upstream answered 503"
+        }
+      ],
+      "posts": [
+        {
+          "id": "d-1",
+          "backend": "microblog",
+          "bridge": "bridge-a",
+          "author": "ana@node-a",
+          "title": null,
+          "content": "d-1 body",
+          "at": 1774000800,
+          "url": "https://example.test/d-1",
+          "community": null,
+          "tags": [],
+          "score": 0,
+          "bot": false,
+          "epistemic": null
+        }
+      ]
+    },
+    {
+      "case": "dispatch_healthy",
+      "kind": "dispatch",
+      "channel": {
+        "id": "ch-dispatch_healthy",
+        "name": "Channel dispatch_healthy",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "reroute",
+              "native": "native-a"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [
+        {
+          "bridge": "bridge-a",
+          "state": "healthy",
+          "note": null
+        }
+      ],
+      "posts": []
+    },
+    {
+      "case": "dispatch_no_bridge",
+      "kind": "dispatch",
+      "channel": {
+        "id": "ch-dispatch_no_bridge",
+        "name": "Channel dispatch_no_bridge",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": []
+    },
+    {
+      "case": "dispatch_degraded",
+      "kind": "dispatch",
+      "channel": {
+        "id": "ch-dispatch_degraded",
+        "name": "Channel dispatch_degraded",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "reroute",
+              "native": "native-a"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [
+        {
+          "bridge": "bridge-a",
+          "state": "degraded",
+          "note": "latency 1400ms"
+        }
+      ],
+      "posts": []
+    },
+    {
+      "case": "dispatch_offline_reroute",
+      "kind": "dispatch",
+      "channel": {
+        "id": "ch-dispatch_offline_reroute",
+        "name": "Channel dispatch_offline_reroute",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "reroute",
+              "native": "native-a"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [
+        {
+          "bridge": "bridge-a",
+          "state": "offline",
+          "note": "upstream answered 503"
+        }
+      ],
+      "posts": []
+    },
+    {
+      "case": "dispatch_offline_refuse",
+      "kind": "dispatch",
+      "channel": {
+        "id": "ch-dispatch_offline_refuse",
+        "name": "Channel dispatch_offline_refuse",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [
+        {
+          "bridge": "bridge-a",
+          "state": "offline",
+          "note": "upstream answered 503"
+        }
+      ],
+      "posts": []
+    },
+    {
+      "case": "dispatch_unmeasured_reroute",
+      "kind": "dispatch",
+      "channel": {
+        "id": "ch-dispatch_unmeasured_reroute",
+        "name": "Channel dispatch_unmeasured_reroute",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "reroute",
+              "native": "native-a"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": []
+    },
+    {
+      "case": "dispatch_unmeasured_refuse",
+      "kind": "dispatch",
+      "channel": {
+        "id": "ch-dispatch_unmeasured_refuse",
+        "name": "Channel dispatch_unmeasured_refuse",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": []
+    },
+    {
+      "case": "dispatch_stream_excluded",
+      "kind": "dispatch",
+      "channel": {
+        "id": "ch-dispatch_stream_excluded",
+        "name": "Channel dispatch_stream_excluded",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "stream",
+            "backend": null,
+            "bridge": null,
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": []
+    },
+    {
+      "case": "dispatch_inactive_excluded",
+      "kind": "dispatch",
+      "channel": {
+        "id": "ch-dispatch_inactive_excluded",
+        "name": "Channel dispatch_inactive_excluded",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": false
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": []
+    },
+    {
+      "case": "dispatch_mixed",
+      "kind": "dispatch",
+      "channel": {
+        "id": "ch-dispatch_mixed",
+        "name": "Channel dispatch_mixed",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "reroute",
+              "native": "native-a"
+            },
+            "active": true
+          },
+          {
+            "id": "s-b",
+            "name": "Source s-b",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-b",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "reroute",
+              "native": "native-a"
+            },
+            "active": true
+          },
+          {
+            "id": "s-c",
+            "name": "Source s-c",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "reroute",
+              "native": "native-a"
+            },
+            "active": true
+          },
+          {
+            "id": "s-d",
+            "name": "Source s-d",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-c",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          },
+          {
+            "id": "s-e",
+            "name": "Source s-e",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-d",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "reroute",
+              "native": "native-a"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [
+        {
+          "bridge": "bridge-a",
+          "state": "healthy",
+          "note": null
+        },
+        {
+          "bridge": "bridge-b",
+          "state": "degraded",
+          "note": "latency 1400ms"
+        },
+        {
+          "bridge": "bridge-c",
+          "state": "offline",
+          "note": "upstream answered 503"
+        }
+      ],
+      "posts": []
+    },
+    {
+      "case": "health_all_healthy",
+      "kind": "health",
+      "channel": {
+        "id": "ch-health_all_healthy",
+        "name": "Channel health_all_healthy",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          },
+          {
+            "id": "s-b",
+            "name": "Source s-b",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": null,
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [
+        {
+          "bridge": "bridge-a",
+          "state": "healthy",
+          "note": null
+        }
+      ],
+      "posts": []
+    },
+    {
+      "case": "health_degraded",
+      "kind": "health",
+      "channel": {
+        "id": "ch-health_degraded",
+        "name": "Channel health_degraded",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [
+        {
+          "bridge": "bridge-a",
+          "state": "degraded",
+          "note": "latency 1400ms"
+        }
+      ],
+      "posts": []
+    },
+    {
+      "case": "health_offline",
+      "kind": "health",
+      "channel": {
+        "id": "ch-health_offline",
+        "name": "Channel health_offline",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [
+        {
+          "bridge": "bridge-a",
+          "state": "offline",
+          "note": "upstream answered 503"
+        }
+      ],
+      "posts": []
+    },
+    {
+      "case": "health_unmeasured",
+      "kind": "health",
+      "channel": {
+        "id": "ch-health_unmeasured",
+        "name": "Channel health_unmeasured",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [],
+      "posts": []
+    },
+    {
+      "case": "health_empty_channel",
+      "kind": "health",
+      "channel": {
+        "id": "ch-health_empty_channel",
+        "name": "Channel health_empty_channel",
+        "sources": []
+      },
+      "snapshot": [],
+      "posts": []
+    },
+    {
+      "case": "health_offline_and_unmeasured",
+      "kind": "health",
+      "channel": {
+        "id": "ch-health_offline_and_unmeasured",
+        "name": "Channel health_offline_and_unmeasured",
+        "sources": [
+          {
+            "id": "s-a",
+            "name": "Source s-a",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-a",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          },
+          {
+            "id": "s-b",
+            "name": "Source s-b",
+            "kind": "federated",
+            "backend": "microblog",
+            "bridge": "bridge-c",
+            "community": null,
+            "tags": [],
+            "min_score": null,
+            "epistemic": [],
+            "bots_only": false,
+            "on_unavailable": "annotate",
+            "route": {
+              "policy": "refuse"
+            },
+            "active": true
+          }
+        ]
+      },
+      "snapshot": [
+        {
+          "bridge": "bridge-a",
+          "state": "offline",
+          "note": "upstream answered 503"
+        }
+      ],
+      "posts": []
+    }
+  ]
+}

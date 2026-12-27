@@ -1,0 +1,14 @@
+[package]
+name = "channel-aggregate"
+version = "0.1.0"
+description = "Compound channel timeline aggregation over caller-supplied sources: per-source tag, score, epistemic and bot filters, a declared drop-or-annotate policy for a bridge that is offline or unmeasured, a determinate dedupe winner and sort, and outbound dispatch routing that falls back to a native backend or refuses with a code"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde_json = "1"
