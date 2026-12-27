@@ -1,0 +1,141 @@
+{
+  "source": "the reference's own line for one decision, and its answer for the cases a port can decide differently; recorded by driving the reference shadow ledger module directly at the pinned reference commit 3b61189. Every port answer below is asserted against the port's output.",
+  "reference_record": {
+    "agreement": true,
+    "answers": [
+      {
+        "choice": "critical",
+        "question": "severity"
+      }
+    ],
+    "archive_source": "tenant",
+    "class_confidence": 0.98,
+    "container": "api-7",
+    "decision_id": "dec-0001",
+    "decision_unavailable": false,
+    "disagreement_type": null,
+    "escalated": false,
+    "evaluated": true,
+    "failed_checks": [
+      "restart_discards_state"
+    ],
+    "fault_class": "memory_ceiling",
+    "latency_ms": 412,
+    "model_version": "m-1.0.0",
+    "organization": "org-a",
+    "policy_source": "tenant-policy",
+    "questions_version": "q-1.0.0",
+    "reason_code": "severity_gate",
+    "reason_detail_full": "the long prose the summary truncated",
+    "reason_detail_ref": "detail/dec-0001",
+    "reason_summary": "severity is critical",
+    "rule_outcome": {
+      "dispatched_to": [
+        "triggered_remediation_restart"
+      ],
+      "remediation_actions": [
+        "triggered_remediation_restart"
+      ],
+      "remediation_triggered": true
+    },
+    "severity": "critical",
+    "severity_confidence": 0.95,
+    "state_fingerprint": "fp-0001",
+    "state_mode": "full",
+    "tenant_id": "tenant-a",
+    "thresholds_applied": {
+      "severity": 0.8
+    },
+    "ts": "2026-12-26T00:00:00Z",
+    "usage": {
+      "input_tokens": 985,
+      "output_tokens": 180
+    },
+    "would_be_action": "restart",
+    "would_be_code": "restart"
+  },
+  "reference_record_order": [
+    "ts",
+    "tenant_id",
+    "organization",
+    "container",
+    "archive_source",
+    "policy_source",
+    "state_mode",
+    "decision_id",
+    "state_fingerprint",
+    "model_version",
+    "questions_version",
+    "reason_code",
+    "reason_summary",
+    "reason_detail_ref",
+    "failed_checks",
+    "thresholds_applied",
+    "would_be_action",
+    "would_be_code",
+    "evaluated",
+    "escalated",
+    "decision_unavailable",
+    "severity",
+    "fault_class",
+    "severity_confidence",
+    "class_confidence",
+    "answers",
+    "latency_ms",
+    "usage",
+    "rule_outcome",
+    "agreement",
+    "disagreement_type",
+    "reason_detail_full"
+  ],
+  "cases": [
+    {
+      "case": "agrees_rule_acted",
+      "reference": "32 keys, agreement=true, reason_detail_full present, on-disk order sorted",
+      "port": "{\"ts\":\"2026-12-26T00:00:00Z\",\"tenant_id\":\"tenant-a\",\"organization\":\"org-a\",\"container\":\"api-7\",\"state_mode\":\"full\",\"decision_id\":\"dec-0001\",\"state_fingerprint\":\"fp-0001\",\"model_version\":\"m-1.0.0\",\"questions_version\":\"q-1.0.0\",\"reason_code\":\"severity_gate\",\"reason_summary\":\"severity is critical\",\"reason_detail_ref\":\"detail/dec-0001\",\"failed_checks\":[\"restart_discards_state\"],\"thresholds_applied\":{\"severity\":0.8},\"would_be_action\":\"restart\",\"would_be_code\":\"restart\",\"evaluated\":true,\"escalated\":false,\"decision_unavailable\":false,\"severity\":\"critical\",\"fault_class\":\"memory_ceiling\",\"severity_confidence\":0.95,\"class_confidence\":0.98,\"answers\":[{\"question\":\"severity\",\"choice\":\"critical\",\"confidence\":null}],\"latency_ms\":412,\"usage\":{\"input_tokens\":985,\"output_tokens\":180},\"rule_outcome\":{\"dispatched_to\":[\"triggered_remediation_restart\"],\"remediation_triggered\":true,\"remediation_actions\":[\"triggered_remediation_restart\"]},\"agreement\":true,\"disagreement_type\":null,\"policy_source\":\"tenant-policy\",\"archive_source\":\"tenant\"}",
+      "note": "the same decision, the same values, one declared field order. The port carries 31 fields: the reference's thirty-second is the one described in the next case"
+    },
+    {
+      "case": "platform_fallback_keeps_no_prose",
+      "reference": "archive_source=platform_fallback, 31 keys, no reason_detail_full",
+      "port": "archive_source=platform_fallback, no reason_detail_full",
+      "note": "a tenant without its own prefix files to the platform's, and the line says so"
+    },
+    {
+      "case": "tenant_keeps_the_prose",
+      "reference": "reason_detail_full=the long prose the summary truncated",
+      "port": "absent",
+      "note": "the reference appended one field outside its own allow-list, for a tenant archive only. A line here carries the declared fields and nothing else, so there is no slot for it: what a line says about reasoning is the bounded summary plus a reference to the fuller prose the caller keeps"
+    },
+    {
+      "case": "dispatch_order",
+      "reference": "dispatched_to=[triggered_remediation_zulu,triggered_remediation_alpha]",
+      "port": "dispatched_to=[triggered_remediation_alpha,triggered_remediation_zulu]",
+      "note": "the reference kept the router's order. The dispatch order is not evidence of anything a calibration reads, and keeping it would make the same outcome render as two different lines, so the port holds destinations sorted and duplicate-free"
+    },
+    {
+      "case": "blank_action",
+      "reference": "would_be_action='', agreement=false, disagreement_type=gate_withholds",
+      "port": "refused:malformed_value",
+      "note": "the reference's 'or none' fallback made a blank label read as a withhold while writing the blank into the line; the port refuses a blank action label, so a verdict cannot be both"
+    },
+    {
+      "case": "action_label_none",
+      "reference": "would_be_action='none', agreement=false, disagreement_type=gate_withholds",
+      "port": "refused:malformed_value",
+      "note": "a label of 'none' is a withhold spelled as an action; the port spells it Verdict::withhold()"
+    },
+    {
+      "case": "decision_unavailable",
+      "reference": "would_be_action=null, agreement=false, disagreement_type=gate_withholds",
+      "port": "would_be_action=null, decision_unavailable=true, agreement=null/null",
+      "note": "a gate that could not answer recorded nothing to agree with. The reference booked it as an over-activity; the port says the verdict is missing and why, and leaves the agreement absent rather than false"
+    },
+    {
+      "case": "line_over_bound",
+      "reference": "answers dropped, answers_omitted=line exceeded MAX_LINE_CHARS, 32 keys, line_chars=1061 after the drop",
+      "port": "refused:line_over_bound",
+      "note": "the reference kept the line by dropping the answer set and adding a field saying so. A field outside the allow-list is what this format cannot carry, so the port refuses the line and the caller drops what does not fit (Decision::without_answers) and builds again"
+    }
+  ]
+}

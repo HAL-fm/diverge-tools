@@ -44,6 +44,7 @@ members = [
     "crates/declared-vs-actual",
     "crates/converge-kernel",
     "crates/action-authorization",
+    "crates/shadow-decision-ledger",
     "crates/publication-sanitize",
 ]
 
