@@ -1,0 +1,14 @@
+[package]
+name = "seeded-draw"
+version = "0.1.0"
+description = "A reproducible seeded selection: a draw is a pure function of collection, seed and algorithm version, the pool is put in canonical id order first, duplicates are refused unless a slot declares them, and verification re-derives the draw and voids it on any disagreement"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sha2 = "0.10"

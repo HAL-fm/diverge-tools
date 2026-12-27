@@ -55,6 +55,8 @@ members = [
     "crates/landing-evidence",
     "crates/shadow-ingest",
     "crates/hypothesis-canonize",
+    "crates/lineage-acyclic",
+    "crates/seeded-draw",
     "crates/revision-identity",
 ]
 
