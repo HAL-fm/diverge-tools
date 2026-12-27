@@ -1,0 +1,47 @@
+{
+  "source": "answers recorded by driving the reference shadow ledger module directly at the pinned reference commit 3b61189; the driver is described rather than shipped because the reference is not public.",
+  "cases": [
+    {
+      "case": "agree_rule_acted_gate_would_act",
+      "reference": "true/null",
+      "port": "true/null",
+      "note": "the gate would have acted and the rule acted: the over-activity a threshold is raised to stop is not present"
+    },
+    {
+      "case": "agree_rule_idle_gate_would_not_act",
+      "reference": "true/null",
+      "port": "true/null",
+      "note": "the gate would have withheld and the rule idled"
+    },
+    {
+      "case": "disagree_rule_idle_gate_would_act",
+      "reference": "false/gate_would_act",
+      "port": "false/gate_would_act",
+      "note": "the missed incident a threshold is lowered to catch"
+    },
+    {
+      "case": "disagree_rule_acted_gate_would_not_act",
+      "reference": "false/gate_withholds",
+      "port": "false/gate_withholds",
+      "note": "the over-activity bucket; the rule acted on nothing the gate would have acted on"
+    },
+    {
+      "case": "empty_action_reads_as_none",
+      "reference": "false/gate_withholds",
+      "port": "refused:malformed_value",
+      "note": "the reference read a blank action label as 'none' and booked the rule's action as an over-activity; the port refuses the label at construction, because a blank label is no verdict and the reference's fallback made it indistinguishable from one"
+    },
+    {
+      "case": "literal_none_reads_as_none",
+      "reference": "false/gate_withholds",
+      "port": "refused:malformed_value",
+      "note": "the same fact is spelled Verdict::withhold() in the port, which with the same rule yields false/gate_withholds -- the reference's answer; what is refused is stating a withhold as an action label"
+    },
+    {
+      "case": "decision_unavailable_rule_acted",
+      "reference": "false/gate_withholds",
+      "port": "null/null",
+      "note": "the gate produced no verdict. The reference booked that as gate_withholds, putting a failure in the same bucket as over-activity; the port records no agreement at all, because a gate that did not answer did not decide the rule was wrong"
+    }
+  ]
+}

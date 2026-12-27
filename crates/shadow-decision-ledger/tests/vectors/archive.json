@@ -1,0 +1,29 @@
+{
+  "source": "answers recorded by driving the reference shadow ledger module directly at the pinned reference commit 3b61189; the driver is described rather than shipped because the reference is not public.",
+  "cases": [
+    {
+      "case": "tenant_declared_a_prefix",
+      "reference": "tenant bucket-a/shadow/",
+      "port": "tenant bucket-a/shadow/",
+      "note": "the tenant's own prefix wins over the platform's"
+    },
+    {
+      "case": "tenant_declared_nothing",
+      "reference": "platform_fallback bucket-platform/shadow/",
+      "port": "platform_fallback bucket-platform/shadow/",
+      "note": "the platform's prefix stands in, and the line says it was a fallback"
+    },
+    {
+      "case": "nobody_declared_a_prefix",
+      "reference": "unassigned s3://unassigned/shadow/",
+      "port": "unassigned -",
+      "note": "the reference substituted a placeholder location for a deployment that declared nothing; the port resolves no prefix at all, because a placeholder is a location somebody might file to and an absent prefix is not"
+    },
+    {
+      "case": "no_policies_at_all",
+      "reference": "unassigned s3://unassigned/shadow/",
+      "port": "unassigned -",
+      "note": "the same resolution with neither policy present"
+    }
+  ]
+}
