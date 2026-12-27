@@ -546,6 +546,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "receipt-projection"
+version = "0.1.0"
+
+[[package]]
 name = "record-join"
 version = "0.1.0"
 dependencies = [
@@ -782,6 +786,10 @@ dependencies = [
  "rusqlite",
  "serde_json",
 ]
+
+[[package]]
+name = "stream-session-ledger"
+version = "0.1.0"
 
 [[package]]
 name = "subnet-ipam"

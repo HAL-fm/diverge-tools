@@ -11,7 +11,7 @@
 
 mod support;
 
-use reversal_plan::{IsolationRequest, Operation, StoreOutcome, StepOutcome};
+use reversal_plan::{IsolationRequest, Operation, StepOutcome, StoreOutcome};
 
 /// The C0 code points that take the `\u00xx` branch: everything below U+0020 except the five that
 /// have a short escape (`\n`, `\r`, `\t`, `\b`, `\f`).
@@ -33,7 +33,11 @@ fn receipt_with_reason(reason: &str) -> String {
     )
     .expect("a reason was supplied");
     let applied = request
-        .apply(Operation::Isolate, &support::done(4), &StoreOutcome::Written)
+        .apply(
+            Operation::Isolate,
+            &support::done(4),
+            &StoreOutcome::Written,
+        )
         .expect("four paths, four outcomes");
     applied.receipt().render()
 }
@@ -56,10 +60,9 @@ fn every_escaped_control_character_keeps_four_digits_and_survives_a_parser() {
             "U+{code:04X} must render as {escape}, got {rendered}"
         );
 
-        let parsed: serde_json::Value =
-            serde_json::from_str(&rendered).unwrap_or_else(|error| {
-                panic!("U+{code:04X} produced invalid JSON ({error}): {rendered}")
-            });
+        let parsed: serde_json::Value = serde_json::from_str(&rendered).unwrap_or_else(|error| {
+            panic!("U+{code:04X} produced invalid JSON ({error}): {rendered}")
+        });
         assert_eq!(
             parsed.get("reason").and_then(serde_json::Value::as_str),
             Some(reason.as_str()),
@@ -79,7 +82,9 @@ fn the_reported_code_points_render_as_four_hex_digits() {
     assert!(rendered.contains("\\u0010"), "U+0010: {rendered}");
     assert!(rendered.contains("\\u001f"), "U+001F: {rendered}");
     assert!(
-        !rendered.contains("\\u00f\"") && !rendered.contains("\\u000\"") && !rendered.contains("\\u001\""),
+        !rendered.contains("\\u00f\"")
+            && !rendered.contains("\\u000\"")
+            && !rendered.contains("\\u001\""),
         "no escape may end at three digits: {rendered}"
     );
     let parsed: serde_json::Value = serde_json::from_str(&rendered).expect("valid JSON");
@@ -93,9 +98,7 @@ fn the_reported_code_points_render_as_four_hex_digits() {
 /// readable line whatever the caller's text contains.
 #[test]
 fn a_rendered_receipt_carries_no_raw_control_character() {
-    let reason = escaped_as_four_digits()
-        .into_iter()
-        .collect::<String>();
+    let reason = escaped_as_four_digits().into_iter().collect::<String>();
     let rendered = receipt_with_reason(&reason);
     for character in rendered.chars() {
         let code = u32::from(character);
