@@ -1,0 +1,14 @@
+[package]
+name = "lineage-acyclic"
+version = "0.1.0"
+description = "A parent-chain check that runs before a write: refuse a parent link that would make a node its own ancestor, refuse a chain deeper than a declared maximum, and count a node's ancestors, over a chain the caller supplies"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# Zero runtime dependencies: the chain is an argument and every answer is a pure function of it.
+[dependencies]
