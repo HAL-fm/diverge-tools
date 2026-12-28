@@ -1,0 +1,11 @@
+[package]
+name = "config-render"
+version = "0.1.0"
+description = "Three pure renderers for resolver, identity-plane and proxy configuration, three drift gates that compare rendered records against a live surface, and a fallback resolver that names the source of every answer: no clock, no filesystem, no sockets, and no side effects of any kind"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true

@@ -136,6 +136,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "config-render"
+version = "0.1.0"
+
+[[package]]
 name = "context-compile"
 version = "0.1.0"
 

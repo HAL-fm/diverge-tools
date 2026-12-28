@@ -1,0 +1,98 @@
+{
+  "http": {
+    "middlewares": {
+      "internal-only": {
+        "ipAllowList": {
+          "sourceRange": [
+            "198.51.100.0/24"
+          ]
+        }
+      },
+      "proxy-headers": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-Forwarded-Proto": "https"
+          }
+        }
+      },
+      "web-to-websecure": {
+        "redirectScheme": {
+          "permanent": true,
+          "port": 443,
+          "scheme": "https"
+        }
+      }
+    },
+    "routers": {
+      "health": {
+        "entryPoints": [
+          "websecure"
+        ],
+        "middlewares": [
+          "proxy-headers"
+        ],
+        "priority": 100,
+        "rule": "Host(`edge.example.net`) && Path(`/health`)",
+        "service": "portal",
+        "tls": {}
+      },
+      "portal": {
+        "entryPoints": [
+          "websecure"
+        ],
+        "middlewares": [
+          "proxy-headers",
+          "internal-only"
+        ],
+        "priority": 10,
+        "rule": "Host(`edge.example.net`) || Host(`www.example.net`)",
+        "service": "portal",
+        "tls": {}
+      }
+    },
+    "services": {
+      "portal": {
+        "loadBalancer": {
+          "passHostHeader": true,
+          "servers": [
+            {
+              "url": "http://192.0.2.3:8010"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "tls": {
+    "certificates": [
+      {
+        "certFile": "/etc/proxy/certs/fullchain.pem",
+        "keyFile": "/etc/proxy/certs/example.net.key",
+        "stores": [
+          "default"
+        ]
+      },
+      {
+        "certFile": "/etc/proxy/certs/other.pem",
+        "keyFile": "/etc/proxy/certs/other.key",
+        "stores": [
+          "default"
+        ]
+      }
+    ],
+    "options": {
+      "modern": {
+        "minVersion": "VersionTLS12",
+        "sniStrict": true
+      }
+    },
+    "stores": {
+      "default": {
+        "defaultCertificate": {
+          "certFile": "/etc/proxy/certs/fullchain.pem",
+          "keyFile": "/etc/proxy/certs/example.net.key"
+        }
+      }
+    }
+  }
+}

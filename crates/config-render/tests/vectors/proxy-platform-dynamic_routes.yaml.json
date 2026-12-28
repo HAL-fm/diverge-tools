@@ -1,0 +1,93 @@
+{
+  "http": {
+    "routers": {
+      "code": {
+        "entryPoints": [
+          "websecure"
+        ],
+        "rule": "Host(`code.overlay.example`) || Host(`code.lan.example`)",
+        "service": "code",
+        "tls": {}
+      },
+      "console": {
+        "entryPoints": [
+          "websecure"
+        ],
+        "rule": "Host(`console.overlay.example`) || Host(`console.lan.example`)",
+        "service": "console",
+        "tls": {}
+      },
+      "docs": {
+        "entryPoints": [
+          "websecure"
+        ],
+        "rule": "Host(`docs.overlay.example`) || Host(`docs.lan.example`)",
+        "service": "docs",
+        "tls": {}
+      },
+      "identity": {
+        "entryPoints": [
+          "websecure"
+        ],
+        "rule": "Host(`identity.overlay.example`) || Host(`identity.lan.example`)",
+        "service": "identity",
+        "tls": {}
+      },
+      "workflow": {
+        "entryPoints": [
+          "websecure"
+        ],
+        "rule": "Host(`workflow.overlay.example`) || Host(`workflow.lan.example`)",
+        "service": "workflow",
+        "tls": {}
+      }
+    },
+    "services": {
+      "code": {
+        "loadBalancer": {
+          "servers": [
+            {
+              "url": "http://198.51.100.157:8001"
+            }
+          ]
+        }
+      },
+      "console": {
+        "loadBalancer": {
+          "servers": [
+            {
+              "url": "http://198.51.100.157:8003"
+            }
+          ]
+        }
+      },
+      "docs": {
+        "loadBalancer": {
+          "servers": [
+            {
+              "url": "http://198.51.100.157:8005"
+            }
+          ]
+        }
+      },
+      "identity": {
+        "loadBalancer": {
+          "servers": [
+            {
+              "url": "http://198.51.100.157:8002"
+            }
+          ]
+        }
+      },
+      "workflow": {
+        "loadBalancer": {
+          "servers": [
+            {
+              "url": "http://198.51.100.157:8004"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

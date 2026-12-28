@@ -1,0 +1,34 @@
+{
+  "note": "The reference's measurements, taken by running its renderers over a fixture of the same shape as this crate's. A count or a line of text here is a claim the port can be checked against; the digest is the reference's own byte output and is recorded, not reproduced - see the resolver section.",
+  "resolver": {
+    "fixture": "six hosts and fifteen aliases, two views, three declared zones",
+    "reference_lines": 80,
+    "reference_bytes": 3410,
+    "digest": "5d475f3b87eed86ebe0fea34d60dd7ec86edad185afea88ee8f7ce562141d70b",
+    "rendered_lines": 80,
+    "rendered_bytes": 3519,
+    "overlay_records": 21,
+    "overlay_reverse_records": 5,
+    "lan_records": 17,
+    "lan_reverse_records": 3,
+    "default_ttl": 300,
+    "overlay_zone": "overlay.example.",
+    "lan_zone": "lan.example."
+  },
+  "identity": {
+    "service_record": "_identity._tcp.example.test. 300 IN SRV 0 5 443 relay.example.test.",
+    "version_tag": "v1",
+    "identities": [
+      {
+        "name": "alpha",
+        "public_key": "9e6a0087d01a9e17a7b8b7ef98428d13d437517d4a1127b990fba9b85707efa2",
+        "base64": "nmoAh9AanhenuLfvmEKNE9Q3UX1KESe5kPupuFcH76I="
+      },
+      {
+        "name": "beta",
+        "public_key": "3150b4cc82e79f0fe69c281f56603f8fbe96398bdd2e64961d833fd085266413",
+        "base64": "MVC0zILnnw/mnCgfVmA/j76WOYvdLmSWHYM/0IUmZBM="
+      }
+    ]
+  }
+}

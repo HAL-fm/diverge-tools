@@ -73,6 +73,7 @@ members = [
     "crates/core-models",
     "crates/hyperdex-search",
     "crates/ingress-spool",
+    "crates/config-render",
     "crates/request-queue",
 ]
 
