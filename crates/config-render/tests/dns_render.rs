@@ -744,3 +744,87 @@ fn a_deployment_without_interfaces_or_views_is_refused() {
         "missing-field"
     );
 }
+
+// The collision check is judged on the DNS name, not on the spelling it was declared with. A DNS
+// name is case-insensitive, so two hosts differing only by ASCII letter case are one name; letting
+// both publish would put two records for that name in the view, pointing at different addresses,
+// with neither a refusal nor a finding. Compare the emitted text as written and that is what
+// happens.
+#[test]
+fn a_name_that_differs_only_by_letter_case_is_a_collision() {
+    let deployment = deployment_with_one_view();
+    let refused = dns::render(
+        &deployment,
+        &common::profile(),
+        &[
+            host("host:one", "Gateway.overlay.example.", "192.0.2.4"),
+            host("host:two", "gateway.overlay.example.", "192.0.2.5"),
+        ],
+        &[],
+    )
+    .expect_err("one name, two addresses");
+    assert_eq!(refused.code(), "name-collision");
+}
+
+// A trailing root dot is notation rather than part of the name, so `gateway.overlay.example.` and
+// `gateway.overlay.example` are the same name and the same collision.
+#[test]
+fn a_name_that_differs_only_by_a_trailing_dot_is_a_collision() {
+    let deployment = deployment_with_one_view();
+    let refused = dns::render(
+        &deployment,
+        &common::profile(),
+        &[
+            host("host:one", "gateway.overlay.example.", "192.0.2.4"),
+            host("host:two", "gateway.overlay.example", "192.0.2.5"),
+        ],
+        &[],
+    )
+    .expect_err("one name, two addresses");
+    assert_eq!(refused.code(), "name-collision");
+}
+
+// The same name twice with the same address is not a collision: the view would answer one address
+// either way, so it is reported rather than refused.
+#[test]
+fn the_same_name_and_address_twice_is_reported_not_refused() {
+    let deployment = deployment_with_one_view();
+    let rendered = dns::render(
+        &deployment,
+        &common::profile(),
+        &[
+            host("host:one", "Gateway.overlay.example.", "192.0.2.4"),
+            host("host:two", "gateway.overlay.example", "192.0.2.4"),
+        ],
+        &[],
+    )
+    .expect("one name, one address");
+    assert!(
+        rendered
+            .findings
+            .iter()
+            .any(|finding| finding.code == "duplicate-name")
+    );
+}
+
+// A quote in the chroot or the working directory would end the quoted value early, leaving the rest
+// of it outside the quotes as configuration of its own.
+#[test]
+fn a_quote_in_the_chroot_or_the_directory_is_refused() {
+    for (chroot, directory) in [
+        ("/etc/\"resolver\"", "/etc/resolver"),
+        ("/etc/resolver", "/etc/\"resolver"),
+    ] {
+        let mut profile = common::profile();
+        profile.dns.chroot = chroot.to_owned();
+        profile.dns.directory = directory.to_owned();
+        let refused = dns::render(
+            &deployment_with_one_view(),
+            &profile,
+            &[host("host:one", "gateway.overlay.example.", "192.0.2.4")],
+            &[],
+        )
+        .expect_err("a quote ends the value");
+        assert_eq!(refused.code(), "unsafe-field", "{chroot} / {directory}");
+    }
+}

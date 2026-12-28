@@ -36,7 +36,7 @@ use crate::error::{Error, Finding};
 use crate::profile::Profile;
 use crate::text::{
     address_order, address_text, dns_name, parse_address, parse_network, record_type, safe_line,
-    safe_token, under_zone,
+    safe_quoted, safe_token, under_zone,
 };
 use crate::units::{Port, Ttl};
 
@@ -217,8 +217,8 @@ pub fn render(
         lines.push(format!("  access-control-view: {network} \"{view}\""));
     }
     safe_token(&dns.username, "username")?;
-    safe_line(&dns.chroot, "chroot")?;
-    safe_line(&dns.directory, "directory")?;
+    safe_quoted(&dns.chroot, "chroot")?;
+    safe_quoted(&dns.directory, "directory")?;
     lines.push(format!("  username: \"{}\"", dns.username));
     lines.push(format!("  chroot: \"{}\"", dns.chroot));
     lines.push(format!("  directory: \"{}\"", dns.directory));
@@ -426,6 +426,17 @@ fn emit_names(
     Ok((emitted, findings))
 }
 
+/// The name a collision is judged on.
+///
+/// A DNS name is case-insensitive and a trailing root dot is notation rather than part of the name,
+/// so `Host.example`, `host.example` and `host.example.` all resolve to one name. Comparing the
+/// emitted text as written would let two hosts publish two records for that one name, pointing at
+/// different addresses, with neither a refusal nor a finding. The record keeps the spelling it was
+/// declared with; only the comparison is normalised.
+fn collision_key(name: &str) -> String {
+    name.trim_end_matches('.').to_ascii_lowercase()
+}
+
 fn push_name(
     seen: &mut BTreeMap<String, IpAddr>,
     emitted: &mut Vec<(String, String)>,
@@ -435,9 +446,10 @@ fn push_name(
     view: &str,
     ttl: Ttl,
 ) -> Result<(), Error> {
-    match seen.get(&name) {
+    let key = collision_key(&name);
+    match seen.get(&key) {
         None => {
-            seen.insert(name.clone(), address);
+            seen.insert(key, address);
             emitted.push((
                 name.clone(),
                 format!(

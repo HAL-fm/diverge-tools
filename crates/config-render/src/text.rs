@@ -36,6 +36,25 @@ pub fn safe_line(value: &str, field: &'static str) -> Result<(), Error> {
     Ok(())
 }
 
+/// Refuse a value that is emitted inside double quotes.
+///
+/// A line-ending would end the directive, and a `"` would end the quoted string early, so the rest
+/// of the value would land outside the quotes as configuration of its own.
+///
+/// # Errors
+///
+/// [`Error::UnsafeField`].
+pub fn safe_quoted(value: &str, field: &'static str) -> Result<(), Error> {
+    safe_line(value, field)?;
+    if value.contains('"') {
+        return Err(Error::UnsafeField {
+            field,
+            value: value.to_owned(),
+        });
+    }
+    Ok(())
+}
+
 /// Refuse a value that would leave the one slot it is interpolated into.
 ///
 /// Empty is [`Error::EmptyField`]; a quote, whitespace, a `#`, or any control character is
