@@ -71,6 +71,7 @@ members = [
     "crates/stream-session-ledger",
     "crates/receipt-projection",
     "crates/core-models",
+    "crates/hyperdex-search",
     "crates/ingress-spool",
 ]
 
