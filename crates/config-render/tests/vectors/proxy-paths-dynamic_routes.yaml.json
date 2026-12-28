@@ -1,0 +1,110 @@
+{
+  "http": {
+    "middlewares": {
+      "inbox-rate": {
+        "rateLimit": {
+          "average": 30,
+          "burst": 10,
+          "period": "1m"
+        }
+      },
+      "internal-only": {
+        "ipAllowList": {
+          "sourceRange": [
+            "198.51.100.0/24",
+            "192.0.2.0/24"
+          ]
+        }
+      },
+      "proxy-headers": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-Forwarded-Proto": "https"
+          }
+        }
+      },
+      "secure-headers": {
+        "headers": {
+          "contentTypeNosniff": true,
+          "customFrameOptionsValue": "SAMEORIGIN",
+          "referrerPolicy": "strict-origin-when-cross-origin",
+          "stsIncludeSubdomains": true,
+          "stsPreload": true,
+          "stsSeconds": 31536000
+        }
+      }
+    },
+    "routers": {
+      "feed-activity": {
+        "entryPoints": [
+          "websecure"
+        ],
+        "middlewares": [
+          "proxy-headers",
+          "secure-headers"
+        ],
+        "rule": "(Host(`feed.overlay.example`) || Host(`feed.lan.example`)) && PathPrefix(`/activity`)",
+        "service": "feed-activity-service",
+        "tls": {}
+      },
+      "feed-api": {
+        "entryPoints": [
+          "websecure"
+        ],
+        "middlewares": [
+          "proxy-headers",
+          "secure-headers",
+          "internal-only"
+        ],
+        "priority": 10,
+        "rule": "(Host(`feed.overlay.example`) || Host(`feed.lan.example`)) && PathPrefix(`/api`)",
+        "service": "feed-api-service",
+        "tls": {}
+      },
+      "feed-stream": {
+        "entryPoints": [
+          "websecure"
+        ],
+        "middlewares": [
+          "proxy-headers"
+        ],
+        "priority": 20,
+        "rule": "(Host(`feed.overlay.example`) || Host(`feed.lan.example`)) && PathPrefix(`/stream`)",
+        "service": "feed-stream-service",
+        "tls": {}
+      }
+    },
+    "services": {
+      "feed-activity-service": {
+        "loadBalancer": {
+          "passHostHeader": true,
+          "servers": [
+            {
+              "url": "http://192.0.2.3:8011"
+            }
+          ]
+        }
+      },
+      "feed-api-service": {
+        "loadBalancer": {
+          "passHostHeader": true,
+          "servers": [
+            {
+              "url": "http://192.0.2.3:8012"
+            }
+          ]
+        }
+      },
+      "feed-stream-service": {
+        "loadBalancer": {
+          "passHostHeader": true,
+          "servers": [
+            {
+              "url": "http://192.0.2.3:8010"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
