@@ -1,0 +1,178 @@
+{
+  "cases": [
+    {
+      "canonical": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"attributedTo\":\"@ops:hub.example\",\"id\":\"urn:diverge:core.state:record:app.prod\",\"spec\":{\"dependencies\":[],\"parameters\":{}},\"status\":{},\"type\":\"Object\"}",
+      "case": "minimal",
+      "document": {
+        "@context": "https://www.w3.org/ns/activitystreams",
+        "attributedTo": "@ops:hub.example",
+        "id": "urn:diverge:core.state:record:app.prod",
+        "locator": null,
+        "name": null,
+        "published": null,
+        "signature": null,
+        "spec": {
+          "artifact_repo": null,
+          "assumable_role": null,
+          "dependencies": [],
+          "parameters": {},
+          "signing_key": null,
+          "source_repo": null
+        },
+        "status": {},
+        "summary": null,
+        "type": "Object",
+        "updated": null
+      }
+    },
+    {
+      "canonical": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"attributedTo\":\"@ops:hub.example\",\"id\":\"urn:diverge:core.state:record:app.prod\",\"locator\":\"diverge://hub.example/room/!room:hub.example/state/diverge.node/k8s::deployment::prod\",\"name\":\"\u00dcn\u00efcode n\u00e4me\",\"published\":\"2026-09-01T12:00:00+02:00\",\"spec\":{\"artifact_repo\":\"oci://registry.example/artifacts\",\"assumable_role\":\"realm:deployer\",\"dependencies\":[\"x\",\"y\"],\"parameters\":{\"a\":[true,null,{\"b\":null}],\"z\":1.5},\"signing_key\":\"signing-key-1\"},\"status\":{\"nested\":{\"f\":2.0,\"none\":null},\"phase\":\"ready\"},\"summary\":\"one line\",\"type\":\"Object\",\"updated\":\"2026-09-01T12:00:00\",\"zextra\":1}",
+      "case": "rich",
+      "document": {
+        "@context": "https://www.w3.org/ns/activitystreams",
+        "attributedTo": "@ops:hub.example",
+        "id": "urn:diverge:core.state:record:app.prod",
+        "locator": "diverge://hub.example/room/!room:hub.example/state/diverge.node/k8s::deployment::prod",
+        "name": "\u00dcn\u00efcode n\u00e4me",
+        "published": "2026-09-01T12:00:00+02:00",
+        "signature": null,
+        "spec": {
+          "artifact_repo": "oci://registry.example/artifacts",
+          "assumable_role": "realm:deployer",
+          "dependencies": [
+            "x",
+            "y"
+          ],
+          "parameters": {
+            "a": [
+              true,
+              null,
+              {
+                "b": null
+              }
+            ],
+            "z": 1.5
+          },
+          "signing_key": "signing-key-1",
+          "source_repo": null
+        },
+        "status": {
+          "nested": {
+            "f": 2.0,
+            "none": null
+          },
+          "phase": "ready"
+        },
+        "summary": "one line",
+        "type": "Object",
+        "updated": "2026-09-01T12:00:00",
+        "zextra": 1
+      }
+    },
+    {
+      "canonical": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"attributedTo\":\"@ops:hub.example\",\"id\":\"urn:diverge:core.state:record:app.prod\",\"spec\":{\"dependencies\":[],\"parameters\":{}},\"status\":{},\"type\":\"Object\"}",
+      "case": "signed",
+      "document": {
+        "@context": "https://www.w3.org/ns/activitystreams",
+        "attributedTo": "@ops:hub.example",
+        "id": "urn:diverge:core.state:record:app.prod",
+        "locator": null,
+        "name": null,
+        "published": null,
+        "signature": {
+          "key_id": "signing-key-1",
+          "key_version": 2,
+          "timestamp": "2026-09-01T12:00:00Z",
+          "type": "DivergeSignature2026",
+          "value": "sig:v1:placeholder"
+        },
+        "spec": {
+          "artifact_repo": null,
+          "assumable_role": null,
+          "dependencies": [],
+          "parameters": {},
+          "signing_key": null,
+          "source_repo": null
+        },
+        "status": {},
+        "summary": null,
+        "type": "Object",
+        "updated": null
+      }
+    },
+    {
+      "canonical": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"attributedTo\":\"@ops:hub.example\",\"id\":\"urn:diverge:core.state:record:app.prod\",\"spec\":{\"dependencies\":[],\"parameters\":{\"big\":1e+30,\"boundary\":0.0001,\"count\":7,\"exact\":3.25,\"large\":1000000000000000.0,\"list\":[1,2.5],\"negative_zero\":-0.0,\"small\":1e-05,\"sum\":0.30000000000000004,\"whole\":2.0}},\"status\":{},\"type\":\"Object\"}",
+      "case": "numbers",
+      "document": {
+        "@context": "https://www.w3.org/ns/activitystreams",
+        "attributedTo": "@ops:hub.example",
+        "id": "urn:diverge:core.state:record:app.prod",
+        "locator": null,
+        "name": null,
+        "published": null,
+        "signature": null,
+        "spec": {
+          "artifact_repo": null,
+          "assumable_role": null,
+          "dependencies": [],
+          "parameters": {
+            "big": 1e+30,
+            "boundary": 0.0001,
+            "count": 7,
+            "exact": 3.25,
+            "large": 1000000000000000.0,
+            "list": [
+              1,
+              2.5
+            ],
+            "negative_zero": -0.0,
+            "small": 1e-05,
+            "sum": 0.30000000000000004,
+            "whole": 2.0
+          },
+          "signing_key": null,
+          "source_repo": null
+        },
+        "status": {},
+        "summary": null,
+        "type": "Object",
+        "updated": null
+      }
+    },
+    {
+      "canonical": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"attributedTo\":\"@ops:hub.example\",\"id\":\"urn:diverge:core.state:record:app.prod\",\"spec\":{\"dependencies\":[],\"parameters\":{\"drop\":null,\"keep\":2}},\"status\":{\"drop\":null,\"keep\":1,\"list\":[null]},\"type\":\"Object\"}",
+      "case": "nulls",
+      "document": {
+        "@context": "https://www.w3.org/ns/activitystreams",
+        "attributedTo": "@ops:hub.example",
+        "id": "urn:diverge:core.state:record:app.prod",
+        "locator": null,
+        "name": null,
+        "published": null,
+        "signature": null,
+        "spec": {
+          "artifact_repo": null,
+          "assumable_role": null,
+          "dependencies": [],
+          "parameters": {
+            "drop": null,
+            "keep": 2
+          },
+          "signing_key": null,
+          "source_repo": null
+        },
+        "status": {
+          "drop": null,
+          "keep": 1,
+          "list": [
+            null
+          ]
+        },
+        "summary": null,
+        "type": "Object",
+        "updated": null
+      }
+    }
+  ],
+  "note": "Generated from the reference's canonical rule (models.py L333-353: model_dump with the signature excluded and absent fields elided, then the datetime normaliser, then json.dumps with sorted keys, compact separators and ensure_ascii=False). The neutral profile's vocabulary was substituted for the deployment's after generation, and each case was checked against the reference's own canonical_json() first. The file itself is written with escapes so it stays ASCII; the strings decode to UTF-8."
+}
