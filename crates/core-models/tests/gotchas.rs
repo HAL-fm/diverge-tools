@@ -347,25 +347,31 @@ fn gotcha_9_nothing_reads_a_clock() {
     );
 }
 
-// GOTCHA 10. `{"a": 1}` to `{"a": true}` is not a change, because Python compares `True == 1`
-// (models.py L404).
+// GOTCHA 10. Python compares `True == 1`, so the reference calls `{"a": 1}` to `{"a": true}` no
+// change at all (models.py L404). The port compares by type and reports a change. That is a
+// deliberate difference, so the reference's answer is pinned beside it rather than left implicit.
 #[test]
-fn gotcha_10_a_boolean_and_an_integer_of_the_same_value_are_not_a_change() {
+fn gotcha_10_a_boolean_and_an_integer_of_the_same_value_are_a_change_here() {
     let previous = object(vec![("a", Value::Int(1))]);
     let current = object(vec![("a", Value::Bool(true))]);
     let diff = StateTransitionDiff::compute(Some(&previous), Some(&current));
-    assert!(!diff.is_updated);
-    assert!(!diff.is_created);
-    assert!(diff.modified_keys.is_empty());
+    assert!(diff.is_updated);
+    assert_eq!(diff.modified_keys, vec!["a".to_string()]);
+
+    // reference: not updated, modified_keys [] - `True == 1` under Python equality (measured).
+    assert!(!Value::Bool(true).equals(&Value::Int(1)));
+    assert!(!Value::Bool(false).equals(&Value::Int(0)));
 
     // A different number is a change, and so is a float that is not equal to the integer.
     let other = object(vec![("a", Value::Int(2))]);
     assert!(StateTransitionDiff::compute(Some(&previous), Some(&other)).is_updated);
     let float = object(vec![("a", Value::Float(1.5))]);
     assert!(StateTransitionDiff::compute(Some(&previous), Some(&float)).is_updated);
-    // `1.0` and `1` are the same number, as in Python.
+    // `1.0` and `1` are the same number, as in Python: numbers still compare across their forms.
     let whole = object(vec![("a", Value::Float(1.0))]);
     assert!(!StateTransitionDiff::compute(Some(&previous), Some(&whole)).is_updated);
+    assert!(Value::Bool(true).equals(&Value::Bool(true)));
+    assert!(!Value::Bool(true).equals(&Value::Text("true".to_string())));
 }
 
 // GOTCHA 11. The reference appends a handler's name outside the lifecycle branches

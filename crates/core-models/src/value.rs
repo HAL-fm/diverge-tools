@@ -85,6 +85,12 @@ impl Value {
                 left.len() == right.len() && left.iter().zip(right.iter()).all(|(a, b)| a.equals(b))
             }
             (Self::Object(left), Self::Object(right)) => left == right,
+            (Self::Bool(left), Self::Bool(right)) => left == right,
+            (Self::Int(left), Self::Int(right)) => left == right,
+            (Self::UInt(left), Self::UInt(right)) => left == right,
+            // A number is a number across the signed, unsigned and float forms, so `1` equals
+            // `1.0`; a boolean is not a number, so `true` and `1` differ here even though they
+            // compare equal in the reference.
             _ => match (self.numeric(), other.numeric()) {
                 (Some(left), Some(right)) => numeric_eq(left, right),
                 _ => false,
@@ -94,12 +100,10 @@ impl Value {
 
     fn numeric(&self) -> Option<Numeric> {
         match self {
-            Self::Bool(true) => Some(Numeric::Integer(1)),
-            Self::Bool(false) => Some(Numeric::Integer(0)),
             Self::Int(value) => Some(Numeric::Integer(i128::from(*value))),
             Self::UInt(value) => Some(Numeric::Integer(i128::from(*value))),
             Self::Float(value) => Some(Numeric::Float(*value)),
-            _ => None,
+            Self::Bool(_) | Self::Null | Self::Text(_) | Self::Array(_) | Self::Object(_) => None,
         }
     }
 }

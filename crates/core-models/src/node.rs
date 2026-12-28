@@ -649,10 +649,12 @@ impl Node {
     /// present and from the identity when it is not (a record written before identities were urns
     /// carries its locator there).
     pub fn parse_locator(&self, profile: &Profile) -> Result<(String, String, String), Error> {
-        let locator = self
-            .locator
-            .as_deref()
-            .map_or(self.id.as_str(), |value| value);
+        // `self.matrixUri or self.id` in the reference (models.py L453): an empty string is falsy
+        // there, so a locator of `""` falls back to the identity rather than being parsed as one.
+        let locator = match self.locator.as_deref() {
+            Some(value) if !value.is_empty() => value,
+            _ => self.id.as_str(),
+        };
         split_locator(locator, profile)
     }
 

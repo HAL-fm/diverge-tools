@@ -157,6 +157,28 @@ fn parse_id() {
     assert_eq!(state_key, "k8s::cluster::prod");
 }
 
+// The reference reads `self.matrixUri or self.id` (models.py L453). An empty string is falsy there,
+// so a record that carries `locator: ""` parses its identity rather than being parsed as a locator.
+#[test]
+fn an_empty_locator_falls_back_to_the_identity() {
+    let identity =
+        "diverge://hub.example/room/!room_abc:hub.example/state/diverge.node/k8s::cluster::prod";
+    let node = Node::new(identity, "@ops:hub.example", &profile())
+        .expect("built")
+        .with_locator("");
+    let (server, room, state_key) = node.parse_locator(&profile()).expect("parses");
+    assert_eq!(server, "hub.example");
+    assert_eq!(room, "!room_abc:hub.example");
+    assert_eq!(state_key, "k8s::cluster::prod");
+
+    // A locator that is not empty is used as given, not replaced by the identity.
+    let other = Node::new(identity, "@ops:hub.example", &profile())
+        .expect("built")
+        .with_locator("diverge://other.example/room/!r2/state/diverge.node/k::n");
+    let (server, _, _) = other.parse_locator(&profile()).expect("parses");
+    assert_eq!(server, "other.example");
+}
+
 // ported: test_models.py::TestStateTransitionDiff::test_diff_created (compute, L370)
 #[test]
 fn diff_created() {
