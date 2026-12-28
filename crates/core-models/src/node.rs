@@ -649,8 +649,8 @@ impl Node {
     /// present and from the identity when it is not (a record written before identities were urns
     /// carries its locator there).
     pub fn parse_locator(&self, profile: &Profile) -> Result<(String, String, String), Error> {
-        // `self.matrixUri or self.id` in the reference (models.py L453): an empty string is falsy
-        // there, so a locator of `""` falls back to the identity rather than being parsed as one.
+        // The reference falls back to the identity when its locator field is falsy (models.py
+        // L453), and an empty string is falsy there, so `locator: ""` parses the identity.
         let locator = match self.locator.as_deref() {
             Some(value) if !value.is_empty() => value,
             _ => self.id.as_str(),

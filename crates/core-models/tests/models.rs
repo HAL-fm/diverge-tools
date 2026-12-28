@@ -157,8 +157,8 @@ fn parse_id() {
     assert_eq!(state_key, "k8s::cluster::prod");
 }
 
-// The reference reads `self.matrixUri or self.id` (models.py L453). An empty string is falsy there,
-// so a record that carries `locator: ""` parses its identity rather than being parsed as a locator.
+// The reference falls back to the identity when its locator field is falsy (models.py L453). An
+// empty string is falsy there, so a record carrying `locator: ""` parses its identity.
 #[test]
 fn an_empty_locator_falls_back_to_the_identity() {
     let identity =
