@@ -74,8 +74,9 @@ impl Value {
         }
     }
 
-    /// Two values are equal when they are the same JSON value, with Python's rule that a number
-    /// and a boolean compare by numeric value: `true == 1`, and `1 == 1.0` (gotcha 10).
+    /// Two values are equal when they are the same JSON value. A boolean equals only a boolean, so
+    /// `true != 1`, unlike the reference, where Python compares a boolean and a number by numeric
+    /// value. Numeric forms still compare across each other, so `1 == 1.0` (gotcha 10).
     #[must_use]
     pub fn equals(&self, other: &Self) -> bool {
         match (self, other) {
@@ -177,7 +178,7 @@ impl From<Vec<Value>> for Value {
     }
 }
 
-/// A number as Python compares it, so a boolean and an integer of the same value are one thing.
+/// A number, compared across the signed, unsigned and float forms. Booleans are not numbers here.
 enum Numeric {
     Integer(i128),
     Float(f64),

@@ -44,9 +44,12 @@ impl StateTransitionDiff {
     /// 1. **Added and removed names keep input order**, because the reference takes them from
     ///    `list(dict.keys())` (models.py L380-392). A set-like answer would be tidier and would not
     ///    be this port; `modified` is sorted, because the reference sorts it (L400-404).
-    /// 2. **A boolean and an integer of the same value are not a change**: `{"a": 1}` to
-    ///    `{"a": true}` has `is_updated == false`, because Python compares `True == 1` (gotcha 10).
-    ///    That lives in [`Value`]'s equality, not here, so every comparison in the record agrees.
+    /// 2. **A boolean and an integer are a change here**: `{"a": 1}` to `{"a": true}` has
+    ///    `is_updated == true`, because [`Value`] compares by type and a boolean equals only a
+    ///    boolean. The reference calls it no change, because Python compares `True == 1`
+    ///    (gotcha 10); that answer is pinned beside the port's in the test. Numeric forms still
+    ///    compare equal, so `1` to `1.0` is not a change. The comparison lives in [`Value`]'s
+    ///    equality, not here, so every comparison in the record agrees.
     /// 3. **The two flags read the top-level name through `dict.get`**, so a name that is absent and
     ///    a name that holds `null` are the same answer (`prev.get("spec")`, L406-407).
     /// 4. An empty content on both sides is no change at all, not a delete.

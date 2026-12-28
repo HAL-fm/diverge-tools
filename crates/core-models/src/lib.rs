@@ -110,8 +110,10 @@
 //!    (L310, L327). Kept, deliberately, in [`Node::parse_record_urn`] and [`Node::parse_locator`].
 //! 8. **The canonical form is not the shared signed-bytes rule.** Documented above, not claimed.
 //! 9. **No clock.** See the seams.
-//! 10. **`true` and `1` are not a change** (models.py L404). Kept: [`Value`] compares a boolean and
-//!     a number by numeric value, as Python does.
+//! 10. **`true` and `1` are not a change** in the reference (models.py L404), because Python
+//!     compares a boolean and a number by numeric value. Not kept: [`Value`] compares by type, so a
+//!     boolean equals only a boolean and `true != 1`, while numeric forms such as `1 == 1.0` still
+//!     compare equal. The reference's answer is pinned beside the port's in the test.
 //! 11. **A handler is recorded even when it received no hook** (factory.py L196), because the
 //!     reference appends the name outside the lifecycle branches. Kept: [`Routing::recorded`] is
 //!     every handler that matched and was not skipped, and a test pins the create-with-unparsable-
