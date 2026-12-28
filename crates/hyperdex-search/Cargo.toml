@@ -1,0 +1,11 @@
+[package]
+name = "hyperdex-search"
+version = "0.1.0"
+description = "Search over a knowledge corpus merged from several stores: providers load in priority order, the first copy of a key wins, a failing provider is isolated and reported, the merged corpus is cached for a TTL measured from a supplied instant, and queries are tokenised, scored, ranked by (score, key) and walked through declared links to a bounded depth"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
