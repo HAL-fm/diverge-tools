@@ -71,6 +71,7 @@ members = [
     "crates/stream-session-ledger",
     "crates/receipt-projection",
     "crates/hyperdex-search",
+    "crates/ingress-spool",
 ]
 
 [workspace.package]
