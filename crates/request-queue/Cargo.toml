@@ -1,0 +1,17 @@
+[package]
+name = "request-queue"
+version = "0.1.0"
+description = "A pending-request queue with attributed answers and the gates on speaking: the relay's arrival, duplicate and capacity rules, an answer that names one request by id and is recorded with the client and subject that gave it, expiry judged from a supplied instant, an allowlisted room, a text bound and a sliding-minute send limit, or a typed refusal"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# Zero runtime dependencies: the queue, the answered and relayed lists, the send log, the actor, the
+# policy and the instant all arrive as values, and every operation is a pure state transition.
+[dependencies]
+
+[dev-dependencies]
