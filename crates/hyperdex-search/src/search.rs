@@ -178,8 +178,7 @@ pub fn retrieve(
         });
         if level < depth {
             for dependency in &entry.links {
-                if corpus.contains_key(dependency) && out.len().saturating_add(frontier.len()) < cap
-                {
+                if corpus.contains_key(dependency) {
                     frontier.push_back((dependency.clone(), level.saturating_add(1)));
                 }
             }

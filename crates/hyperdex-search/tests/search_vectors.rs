@@ -8,6 +8,8 @@
 
 mod support;
 
+use std::collections::BTreeMap;
+
 use hyperdex_search::{
     AnswerError, Broker, Corpus, Entry, MAX_RETRIEVE_LIMIT, Retrieved, answer, rank, retrieve,
     score, search_reply, tokens,
@@ -173,6 +175,82 @@ fn depth_zero_and_below_show_nothing() {
     let profile = profile();
     assert!(retrieve(&corpus(), "lease", 0, 6, &profile).is_empty());
     assert!(retrieve(&corpus(), "lease", -1, 6, &profile).is_empty());
+}
+
+// --- the frontier budget ----------------------------------------------------------------
+//
+// The walk enqueues every link it can reach and stops once it has enough rows; it must not count
+// what is already queued against that budget, because a link that has already been seen, or one
+// declared twice, would then push a reachable unseen link out of the walk. Both corpora below are
+// measured against the reference, which has no budget of its own.
+
+fn linked(question: &str, links: &[&str]) -> Entry {
+    Entry::content(
+        question,
+        "a body",
+        links.iter().map(|link| (*link).to_string()).collect(),
+        Vec::new(),
+        BTreeMap::new(),
+    )
+}
+
+#[test]
+fn a_self_link_does_not_spend_the_budget_of_a_link_after_it() {
+    let profile = profile();
+    let mut corpus = Corpus::new();
+    corpus.insert(
+        "entry::spec::alpha".to_string(),
+        linked("alpha", &["entry::spec::alpha", "entry::spec::beta"]),
+    );
+    corpus.insert(
+        "entry::spec::beta".to_string(),
+        Entry::new("beta", "a body"),
+    );
+    corpus.insert(
+        "entry::spec::gamma".to_string(),
+        Entry::new("gamma", "a body"),
+    );
+
+    let rows = retrieve(&corpus, "alpha", 3, 2, &profile);
+    assert_eq!(
+        keys(&rows),
+        pairs(&[("entry::spec::alpha", 1), ("entry::spec::beta", 2)])
+    );
+}
+
+#[test]
+fn a_duplicate_link_does_not_spend_the_budget_of_the_link_after_it() {
+    let profile = profile();
+    let mut corpus = Corpus::new();
+    corpus.insert(
+        "entry::spec::alpha".to_string(),
+        linked(
+            "alpha",
+            &[
+                "entry::spec::beta",
+                "entry::spec::beta",
+                "entry::spec::gamma",
+            ],
+        ),
+    );
+    corpus.insert(
+        "entry::spec::beta".to_string(),
+        Entry::new("beta", "a body"),
+    );
+    corpus.insert(
+        "entry::spec::gamma".to_string(),
+        Entry::new("gamma", "a body"),
+    );
+
+    let rows = retrieve(&corpus, "alpha", 2, 3, &profile);
+    assert_eq!(
+        keys(&rows),
+        pairs(&[
+            ("entry::spec::alpha", 1),
+            ("entry::spec::beta", 2),
+            ("entry::spec::gamma", 2),
+        ])
+    );
 }
 
 #[test]
