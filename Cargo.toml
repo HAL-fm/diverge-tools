@@ -75,6 +75,7 @@ members = [
     "crates/ingress-spool",
     "crates/config-render",
     "crates/request-queue",
+    "crates/diverge-tools-server",
 ]
 
 [workspace.package]

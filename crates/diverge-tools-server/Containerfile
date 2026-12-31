@@ -1,0 +1,34 @@
+# The diverge-tools image: the workspace's pure transforms, served over MCP.
+#
+# There is nothing beside the binary. Every tool is a value in and a value out, so the image needs no
+# database, no mounts, no network and no configuration: it is correct the moment it starts.
+#
+# Build from the REPOSITORY ROOT (the workspace), since the crate is a workspace member:
+#
+#     podman build -f crates/diverge-tools-server/Containerfile .
+
+# The toolchain the repository pins, on the musl line, so one static-ish binary needs no libc package.
+FROM docker.io/library/rust:1.100.1-alpine AS build
+
+# `ring` and `aws-lc-sys` (through the TLS stack the SDK already uses) compile C; build-base is the
+# musl C toolchain.
+RUN apk add --no-cache build-base
+
+WORKDIR /build
+COPY Cargo.toml Cargo.lock ./
+COPY crates crates
+RUN cargo build --release --locked -p diverge-tools-server
+
+FROM docker.io/library/alpine:latest
+
+# CA certificates: the program itself makes no outbound call, but a container that cannot verify a
+# certificate the day someone adds one is a trap rather than a saving.
+RUN apk add --no-cache ca-certificates
+
+COPY --from=build /build/target/release/diverge-tools-server /usr/local/bin/diverge-tools-server
+
+# The image's arguments schema and description, read by the proxy. This is the registration.
+COPY crates/diverge-tools-server/.diverge /.diverge
+
+# The program serves on the loopback port the proxy dials. Nothing is exposed.
+ENTRYPOINT ["/usr/local/bin/diverge-tools-server"]
