@@ -17,26 +17,26 @@ leases that expired, the stories requeued and the sessions reconciled against th
 
 ## Refusal codes
 
-This crate has no `code` method. A refused command is `Error::Refused(Refusal)`, and the stable
-handle is the variant; `Display` is the operator's wire text. The variants:
+A refused command is `Error::Refused(Refusal)`, and `Refusal::code` is the stable handle: route on the
+code, log `Display` beside it. Codes are `snake_case` of the variant and are never renamed.
 
-| variant | wire text | meaning |
-|---|---|---|
-| `MissingSession` | `missing session` | no session for that story |
-| `NotClaimable` | `not claimable (state ..)` | the session exists but is not `pending` |
-| `NotClaimed` | `not claimed (state ..)` | `start` needs a claimed session |
-| `NotWorking` | `not working (state ..)` | `heartbeat` needs a session holding a lease |
-| `NotTerminalState` | `'..' is not a terminal state` | the requested state does not end a turn |
-| `ClosureRequiresReason` | `a closure requires a reason` | a closure with no reason |
-| `AlreadyClosed` | `already closed (state ..)` | the session already ended |
-| `RedirectRequiresGuidance` | `a redirect requires guidance` | a redirect with nothing to act on |
-| `NoTurnToRedirect` | `no turn to redirect (state ..)` | nothing has been done yet |
-| `ClosedForTarget` | `session closed for ..` | closed somewhere other than review, so it cannot be reopened |
-| `LeaseLost` | `the lease is held by ..` | another owner holds it, or it was reclaimed at a later attempt |
-| `LeaseExpired` | `the lease expired at ..` | the lease lapsed before the owner acted |
-| `LeaseRequired` | `a .. session may only be closed by its owner` | a leased session closed without its token |
-| `WriteConflict` | `the row moved: expected ..` | the row changed between the read and the write |
-| `MissingOutbox` | `no outbox row for '..'` | `outbox_mark` for a key that is not there |
+| code | variant | wire text | meaning |
+|---|---|---|---|
+| `missing_session` | `MissingSession` | `missing session` | no session for that story |
+| `not_claimable` | `NotClaimable` | `not claimable (state ..)` | the session exists but is not `pending` |
+| `not_claimed` | `NotClaimed` | `not claimed (state ..)` | `start` needs a claimed session |
+| `not_working` | `NotWorking` | `not working (state ..)` | `heartbeat` needs a session holding a lease |
+| `not_terminal_state` | `NotTerminalState` | `'..' is not a terminal state` | the requested state does not end a turn |
+| `closure_requires_reason` | `ClosureRequiresReason` | `a closure requires a reason` | a closure with no reason |
+| `already_closed` | `AlreadyClosed` | `already closed (state ..)` | the session already ended |
+| `redirect_requires_guidance` | `RedirectRequiresGuidance` | `a redirect requires guidance` | a redirect with nothing to act on |
+| `no_turn_to_redirect` | `NoTurnToRedirect` | `no turn to redirect (state ..)` | nothing has been done yet |
+| `closed_for_target` | `ClosedForTarget` | `session closed for ..` | closed somewhere other than review, so it cannot be reopened |
+| `lease_lost` | `LeaseLost` | `the lease is held by ..` | another owner holds it, or it was reclaimed at a later attempt |
+| `lease_expired` | `LeaseExpired` | `the lease expired at ..` | the lease lapsed before the owner acted |
+| `lease_required` | `LeaseRequired` | `a .. session may only be closed by its owner` | a leased session closed without its token |
+| `write_conflict` | `WriteConflict` | `the row moved: expected ..` | the row changed between the read and the write |
+| `missing_outbox` | `MissingOutbox` | `no outbox row for '..'` | `outbox_mark` for a key that is not there |
 
 `Error` also carries `Store`, `Profile` (the profile cannot mint what the crate needs) and `Receipt`
 (a receipt could not be canonicalised).

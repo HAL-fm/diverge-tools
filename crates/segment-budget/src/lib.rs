@@ -1,6 +1,6 @@
 //! `segment-budget` — how much work a story gets before the wall clock decides.
 //!
-//! Port of the estate's segmenter (`infradom/segment.py`). It does not schedule, queue or kill
+//! Port of the estate's segmenter. It does not schedule, queue or kill
 //! anything: it answers one question at admission and at a checkpoint — *is the next slice worth
 //! paying for, and how big is it?* The supervisor still owns the timer; it takes the number from here
 //! instead of guessing.

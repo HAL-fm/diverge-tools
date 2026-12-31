@@ -80,7 +80,8 @@
 //! Every refusal carries a stable [`code`](Refusal::code): `empty_field`, `invalid_name`,
 //! `unknown_operation`, `invalid_manifest`, `duplicate_record`. Every finding carries a stable
 //! [`code`](Finding::code): `system_key_mismatch`, `undeclared_procedure`, `empty_field_name`,
-//! `procedure_key_mismatch`, `undeclared_chain_target`, `empty_announcement`. A new reason gets a
+//! `procedure_key_mismatch`, `undeclared_chain_target`, `empty_announcement`, `duplicate_system`,
+//! `duplicate_procedure`. A new reason gets a
 //! new code; none is renamed.
 //!
 //! # No ambient authority

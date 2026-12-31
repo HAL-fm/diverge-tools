@@ -576,6 +576,30 @@ pub enum Refusal {
     },
 }
 
+impl Refusal {
+    /// The stable code for this refusal. The wire form of a refusal is its code, not its prose: a
+    /// caller routes on this and logs the [`Display`] text beside it.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::MissingSession => "missing_session",
+            Self::NotClaimable { .. } => "not_claimable",
+            Self::NotClaimed { .. } => "not_claimed",
+            Self::NotWorking { .. } => "not_working",
+            Self::NotTerminalState { .. } => "not_terminal_state",
+            Self::ClosureRequiresReason => "closure_requires_reason",
+            Self::AlreadyClosed { .. } => "already_closed",
+            Self::RedirectRequiresGuidance => "redirect_requires_guidance",
+            Self::NoTurnToRedirect { .. } => "no_turn_to_redirect",
+            Self::ClosedForTarget { .. } => "closed_for_target",
+            Self::LeaseLost { .. } => "lease_lost",
+            Self::LeaseExpired { .. } => "lease_expired",
+            Self::LeaseRequired { .. } => "lease_required",
+            Self::WriteConflict { .. } => "write_conflict",
+            Self::MissingOutbox { .. } => "missing_outbox",
+        }
+    }
+}
+
 impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

@@ -2,10 +2,10 @@
 //!
 //! Two things live here, and they are deliberately separate:
 //!
-//! * [`Registry`] is a **port** of the estate's identifier classifier (`Registry`, `classify`,
-//!   `match_prefix`, `in_scope`, `dialect_error` in loom `scripts/validate_identifiers.py`). Its
-//!   behaviour is graded against `scripts/ref-identifiers.py`, which carries that implementation
-//!   unchanged, over the vectors in `tests/vectors/`.
+//! * [`Registry`] is a **port** of the estate's identifier classifier: the same `Registry`,
+//!   `classify`, `match_prefix`, `in_scope` and `dialect_error` behaviour, graded against
+//!   `scripts/ref-identifiers.py`, which carries that implementation unchanged, over the vectors in
+//!   `tests/vectors/`.
 //! * [`Profile`] is the layer that makes the same classifier usable by operators who do not share the
 //!   estate's vocabulary: roles map to prefixes, and the default profile uses
 //!   `diverge:<role>:<id>`.

@@ -154,6 +154,18 @@ pub enum Error {
     },
 }
 
+impl Error {
+    /// The stable code for this refusal. Every other crate in this workspace returns one, so a
+    /// caller can route a refusal without parsing prose; these two are the whole of what this crate
+    /// can refuse.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::UnknownMode { .. } => "unknown_mode",
+            Self::Malformed { .. } => "malformed",
+        }
+    }
+}
+
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

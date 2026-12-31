@@ -104,7 +104,8 @@ pub mod time;
 pub use enforcer::{Enforcer, MetricCheck};
 pub use time::{TimeError, Timestamp};
 
-/// The default staleness bound, used when a caller passes zero or a negative duration.
+/// The default staleness bound, used when a caller passes zero. A negative bound is not expressible:
+/// [`Duration`] cannot be negative, and a zero bound is the one value that means "use the default".
 pub const DEFAULT_MAX_STALENESS: Duration = Duration::from_secs(300);
 
 /// The tier an empty tier name falls back to.

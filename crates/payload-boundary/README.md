@@ -17,14 +17,13 @@ lists the allow-listed keys for a mode.
 
 ## Refusal codes
 
-This crate has no stable string codes: `Error` is `UnknownMode { mode }` or `Malformed { detail }`,
-and there is no `code` method to route on. A caller matches the variant, which means adding a variant
-is a breaking change and no refusal can be renamed underneath a routing table.
+`Error::code` returns a stable string, so a caller can route a refusal without parsing prose. There
+are two, because two things can be refused.
 
-| variant | meaning |
-|---|---|
-| `UnknownMode` | the mode text is neither `structured_only` nor `sanitized_content`; never read as the narrower one |
-| `Malformed` | the envelope is not an object, a nested section is not an object, or a field the state reads has the wrong type |
+| code | variant | meaning |
+|---|---|---|
+| `unknown_mode` | `UnknownMode` | the mode text is neither `structured_only` nor `sanitized_content`; never read as the narrower one |
+| `malformed` | `Malformed` | the envelope is not an object, a nested section is not an object, or a field the state reads has the wrong type |
 
 `Mode::parse` returns `None` rather than a fallback, so an unrecognised mode name in a policy is a
 refusal and not a silent widening.

@@ -48,10 +48,11 @@
 //! - A file that cannot be parsed, a route with no handler, a route whose type or field names are empty, or
 //!   two routes for one type in one document, is a [`LoadError`]. Nothing falls back to a default table: a
 //!   deployment that has not configured a map gets an empty one, and every lookup then refuses.
-//! - Two sources that define the same type with the *same* handler are not a conflict (two files agreeing);
-//!   two that disagree are [`LoadError::ConflictingRoute`]. The reference let the later file win silently,
-//!   which is the failure this refuses — see [`EventMap::load`] for how to opt into replacement where a
-//!   deployment really is re-pointing a route.
+//! - Two sources that declare one type with byte-identical routes are not a conflict (two files agreeing);
+//!   anything else is [`LoadError::ConflictingRoute`]. The comparison is of the whole route, not of its
+//!   handler: two entries naming the same handler while differing in a field or an action still conflict.
+//!   The reference let the later file win silently, which is the failure this refuses; see
+//!   [`EventMap::load`] for how to opt into replacement where a deployment really is re-pointing a route.
 //!
 //! # What the reference did that is kept
 //!

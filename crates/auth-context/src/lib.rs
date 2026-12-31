@@ -114,7 +114,8 @@ pub const CONTRACT_VERSION: u32 = 1;
 /// The scope identifier this crate writes when a caller does not name one.
 pub const DEFAULT_SCOPE: &str = "auth-context.canonical/v1";
 
-/// The default validity window, in seconds.
+/// A suggested validity window, in seconds. Nothing applies it: [`Claims::new`] starts at `0`/`0`
+/// and a caller that wants a window passes this to [`Claims::with_validity`], or a number of its own.
 pub const DEFAULT_TTL_S: i64 = 120;
 
 /// The default clock skew allowance, in seconds.
