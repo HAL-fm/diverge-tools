@@ -1,0 +1,40 @@
+[package]
+name = "diverge-tools-server"
+version = "0.1.0"
+description = "A Diverge tool container: the workspace's pure transforms, served over MCP"
+publish = false
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "diverge-tools-server"
+path = "src/main.rs"
+
+[dependencies]
+# One exact version: the release workflow reads it as the version of Diverge the image is built for.
+diverge-sdk = "1.1.2"
+axum = "0.8.9"
+rmcp = { version = "3.11.0", default-features = false, features = [
+    "server",
+    "transport-streamable-http-server",
+] }
+schemars = "1.2.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = [
+    "macros",
+    "net",
+    "rt-multi-thread",
+    "sync",
+    "time",
+] }
+
+# The transforms this image serves. Every one of them is pure: no clock, no store, no socket.
+canonical-json = { path = "../canonical-json" }
+naming-profile = { path = "../naming-profile" }
+redact = { path = "../redact" }

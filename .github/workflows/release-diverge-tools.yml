@@ -1,0 +1,27 @@
+# Releases this repository's tool image to registry.diverge.network, by hand: Actions, this
+# workflow, Run workflow.
+#
+# The image is `release-image.yml`'s work; this file only names the image. The build's context is the
+# repository's root, because the crate is a member of the workspace there.
+
+name: release diverge-tools
+
+on:
+  workflow_dispatch:
+
+# One release of this image at a time, and none cut short.
+concurrency:
+  group: release-diverge-tools
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write   # GitHub signs the run the token it publishes by
+
+jobs:
+  release:
+    uses: ./.github/workflows/release-image.yml
+    with:
+      image: diverge-tools
+      folder: crates/diverge-tools-server
+      namespace: joeberg

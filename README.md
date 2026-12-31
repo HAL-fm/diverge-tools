@@ -90,6 +90,21 @@ implementation and gets the same behaviour.
 | [`ingress-spool`](crates/ingress-spool) | One inbound message handed to a watcher atomically: the server's headers, the sender's headers and the contents serialised as RFC 822 text (CRLF between header lines, a blank line, then the contents exactly as they arrived), a deterministic file name of `<seconds>.M<pid>P<microseconds>[S<suffix>].<host>` built from caller-supplied values, and a write plan naming a staging file and a destination file - or a typed refusal. The clock, the process id, the hostname, the two directories, the write and the rename stay with the caller, so the same payload and the same parts give the same bytes and the same plan every time. A name that is already present is refused instead of overwritten, a header value carrying a bare line break or a name that is not an RFC 822 field name is refused rather than written as a second header, a body over the caller's limit is refused rather than truncated, a malformed body is a coded refusal rather than an exception, and an accepted outcome is reachable only after the rename returned success - so a lost message is never reported as delivered. |
 | [`config-render`](crates/config-render) | Three pure renderers and three drift gates for the configuration a set of records produces: a resolver configuration with one view per scope built from host records and alias intent (ordered by address then id, a name that would resolve to two addresses refused, IPv6 as `AAAA`, every interpolated field validated against a quote, a space or a line break), an identity plane's well-known document and zone fragment built from agent records joined to purpose records, and a proxy's static, routes and TLS documents built from a purpose record's typed ingress block. Each gate renders from the records and compares against the live surface as directives or as parsed documents, never as bytes; the fallback resolver answers an identity name from DNS, then the published document, then the last-known-good cache, and names the source of every answer. No clock, no filesystem, no socket: loading, querying, storing, installing, reloading, probing and notifying stay with the caller. |
 | [`request-queue`](crates/request-queue) | A pending-request queue with attributed answers, and the gates on speaking: the relay's arrival, duplicate, capacity and withdrawal rules, an answer that names one request by explicit id and is recorded with the request, the client and the subject that gave it, expiry judged from an instant the caller supplies, and a send into the one allowlisted room gated on a verified client, a trimmed text bound and a sliding-minute limit, with the dropped requests and the retry wait returned rather than swallowed. Claims arrive as values a verifier checked, so an unverified, anonymous or unnamed caller may list and is refused for both acts; a corrupt snapshot, a repeated id, a zero limit and an unrepresentable instant are coded refusals; every operation is a pure transition with no clock, no file, no socket and no runtime dependency. |
+| [`diverge-tools-server`](crates/diverge-tools-server) | The one crate here that is not a library: a Diverge tool image serving three of these transforms over MCP - canonical bytes and their digest, redaction of a text, and the classification of one identifier against a registry supplied as data. Every tool is a value in and a value out, so the image holds no store, needs no mount and reaches nothing. See [its README](crates/diverge-tools-server/README.md). |
+
+## The tool image
+
+`crates/diverge-tools-server` serves a subset of this workspace as one container,
+`registry.diverge.network/joeberg/diverge-tools`, so an agent can call these transforms without a
+Rust program of its own. The libraries stay pure and stay the contract; the server is glue, and it
+carries the runtime dependencies (the Diverge SDK, the HTTP and MCP stacks) so that no library
+crate gains one.
+
+Which transforms it exposes, and why those: see [its README](crates/diverge-tools-server/README.md).
+The short version is that a tool here has to be a value in and a value out, with no record dialect
+to restate - a crate whose input is a rich record would need its types republished as a JSON schema,
+and that schema would be a contract free to drift from the crate it describes.
+
 
 ## Quick start
 
