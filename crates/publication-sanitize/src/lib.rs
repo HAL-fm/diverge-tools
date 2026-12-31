@@ -30,7 +30,7 @@
 //! A [`StandIn`] is a literal (`text:primary-node`) or a template over capture groups
 //! (`template:192.0.2.\1`). It counts nothing and remembers nothing, so the same private token becomes
 //! the same public token on every page, in every file, and on every run: a public tree diffs cleanly
-//! against the last one, and an address that keeps its host octet (`10.30.40.7` becoming `192.0.2.7`)
+//! against the last one, and an address that keeps its host octet (`198.51.100.7` becoming `192.0.2.7`)
 //! still describes a coherent system instead of a smear of placeholders. An address that maps into
 //! RFC 5737 documentation space points at nothing real, which is the point.
 //!
@@ -98,6 +98,56 @@
 //! Every decision is taken on a [`Tree`], which is a map of path to text. [`TreeSource`] is the seam
 //! for a caller reading one off a disk or a store; the crate ships only the in-memory implementation,
 //! and no decision needs it.
+//!
+//! # Example
+//!
+//! ```
+//! use publication_sanitize::{
+//!     AllowList, Forbidden, Publication, Rule, RuleSet, Tree, TreePath,
+//! };
+//!
+//! fn main() -> Result<(), Box<dyn std::error::Error>> {
+//!     // The private tree, as data. One file is listed, one is excluded, one is never mentioned.
+//!     let private = Tree::from_files([
+//!         ("docs/guide.md", "Run this on node-7 at 198.51.100.7.\n"),
+//!         ("docs/internal.md", "Notes about node-7.\n"),
+//!         ("build.key", "not for publication\n"),
+//!     ])?;
+//!
+//!     // The list decides what is read: `docs/internal.md` is excluded and `build.key` is unlisted.
+//!     let allow = AllowList::new()
+//!         .include("docs")?
+//!         .exclude("docs/internal.md")?;
+//!
+//!     // Every forbidden pattern is covered by a rewrite rule, or the set is refused.
+//!     let rules = RuleSet::new(
+//!         vec![
+//!             Rule::new("host", "word:node-7", "text:primary-node")?,
+//!             Rule::new("address", "address:198.51.100", "template:192.0.2.\\1")?,
+//!         ],
+//!         vec![
+//!             Forbidden::new("host", "word:node-7", "a private host name")?,
+//!             Forbidden::new("address", "address:198.51.100", "a private address")?,
+//!         ],
+//!     )?;
+//!
+//!     let published = Publication::new(allow, rules)?.run(&private)?;
+//!     assert!(published.is_clean());
+//!     assert_eq!(published.exit_code(), 0);
+//!
+//!     // The stand-in is stable: the host octet survives, the network does not.
+//!     let guide = TreePath::parse("docs/guide.md")?;
+//!     assert_eq!(
+//!         published.tree().get(&guide),
+//!         Some("Run this on primary-node at 192.0.2.7.\n")
+//!     );
+//!
+//!     // Nothing the list did not name reached the public tree.
+//!     assert_eq!(published.tree().len(), 1);
+//!     assert!(published.render().contains("verified clean"));
+//!     Ok(())
+//! }
+//! ```
 
 #![deny(missing_docs)]
 

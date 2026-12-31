@@ -144,6 +144,52 @@
 //! environment variable, opens no file or socket, consults no clock and keeps no state, so two runs
 //! of a replay produce the same rows and a test cannot flake on a second boundary. Ordering, where
 //! it exists, compares fields; no rendered string is ever an identity or a tie-break.
+//!
+//! # Example
+//!
+//! ```rust
+//! use retry_policy::{
+//!     Attempt, ErrorKind, JitterSample, Method, OperationClass, RetryPolicy, StopReason,
+//! };
+//!
+//! let policy = RetryPolicy::new(0.5, 30.0, 3).expect("a finite base, a finite cap and a budget");
+//!
+//! let unhealthy = Attempt::new(1, Method::new("GET"))
+//!     .expect("an attempt is 1-based")
+//!     .with_status(503);
+//! assert!(policy.should_retry(&unhealthy));
+//!
+//! // Full jitter is a caller's draw, not this crate's.
+//! let decision = policy
+//!     .decide(&unhealthy, None, JitterSample::FULL)
+//!     .expect("attempt 1 is 1-based");
+//! assert_eq!(
+//!     decision.after().expect("a retry carries a delay").as_secs_f64(),
+//!     0.5
+//! );
+//!
+//! // A method nobody declared safe is not repeated, whatever the status says.
+//! let post = Attempt::new(2, Method::new("POST"))
+//!     .expect("an attempt")
+//!     .with_status(503);
+//! let stopped = policy
+//!     .decide(&post, None, JitterSample::FULL)
+//!     .expect("a decision");
+//! assert_eq!(stopped.reason(), Some(StopReason::NotIdempotent));
+//!
+//! // A 404 beside a connect error is repeated: the error alone is transient.
+//! let mixed = Attempt::new(2, Method::new("GET"))
+//!     .expect("an attempt")
+//!     .with_status(404)
+//!     .with_error(ErrorKind::Connect);
+//! assert!(policy.should_retry(&mixed));
+//!
+//! // The class budget tightens the caller's policy and never widens it.
+//! let tightened = OperationClass::Teardown.resolve(policy);
+//! assert_eq!(tightened.policy().max_attempts(), 2);
+//! assert_eq!(tightened.timeout().as_secs(), 120);
+//! assert_eq!(policy.max_attempts(), 3);
+//! ```
 
 #![deny(missing_docs)]
 

@@ -47,6 +47,79 @@
 //! The network calls, the ledger comment, the prompt text, the merge/review API, and the sweep's queue
 //! query. Those are the deployment: this crate takes the session as a value ([`SessionView`]) and returns
 //! what should happen to it.
+//!
+//! # Example
+//!
+//! ```
+//! use artifact_review_gate::{
+//!     ArtifactRef, ChangeSetSource, ChangedFile, Gate, Outcome, Pull, PullState, Refusal,
+//!     SkipReason, SourceError, VerdictOutcome, parse_verdict,
+//! };
+//!
+//! /// A change set the gate can read without a network.
+//! struct Fixture {
+//!     commits: Vec<String>,
+//! }
+//!
+//! impl ChangeSetSource for Fixture {
+//!     fn pull(&self, _: &ArtifactRef) -> Result<Option<Pull>, SourceError> {
+//!         Ok(Some(Pull {
+//!             state: PullState::Open,
+//!             head_sha: "0f1e2d".to_owned(),
+//!         }))
+//!     }
+//!
+//!     fn files(&self, _: &ArtifactRef) -> Result<Vec<ChangedFile>, SourceError> {
+//!         Ok(vec![ChangedFile::with_patch(
+//!             "records/px-1.json",
+//!             "+ a line of the change",
+//!         )])
+//!     }
+//!
+//!     fn commits(&self, _: &ArtifactRef) -> Result<Vec<String>, SourceError> {
+//!         Ok(self.commits.clone())
+//!     }
+//!
+//!     fn blob_head(&self, _: &ArtifactRef, _: &str) -> Result<Option<Vec<u8>>, SourceError> {
+//!         Ok(None)
+//!     }
+//! }
+//!
+//! let reference = ArtifactRef::parse("owner/repo#7").expect("a reference");
+//!
+//! // A provisioned branch is a place to put work, not evidence of it.
+//! let empty = Fixture { commits: Vec::new() };
+//! match Gate::new(&empty).screen(&reference).expect("a source that answers") {
+//!     Outcome::Refused(refusal) => assert_eq!(refusal.code(), "no_commits_ahead"),
+//!     other => panic!("expected a refusal: {other:?}"),
+//! }
+//!
+//! // With a commit and a readable diff, the change set is reviewable.
+//! let landed = Fixture {
+//!     commits: vec!["c1".to_owned()],
+//! };
+//! match Gate::new(&landed)
+//!     .screen(&reference)
+//!     .expect("a source that answers")
+//! {
+//!     Outcome::Review(packet) => {
+//!         assert_eq!(packet.files, 1);
+//!         assert_eq!(packet.commits, 1);
+//!     }
+//!     other => panic!("expected a packet: {other:?}"),
+//! }
+//!
+//! // The verdict contract: a negated keyword is not an approval, and two keywords decline.
+//! assert!(matches!(
+//!     parse_verdict("cannot approve: the diff is empty"),
+//!     VerdictOutcome::Skip(SkipReason::Negated)
+//! ));
+//! assert!(matches!(
+//!     parse_verdict("approve"),
+//!     VerdictOutcome::Skip(SkipReason::NoReason)
+//! ));
+//! let _ = Refusal::NoArtifact.code();
+//! ```
 
 use std::fmt;
 use std::sync::LazyLock;

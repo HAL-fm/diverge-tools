@@ -33,6 +33,35 @@
 //! empty required attribute, a `specversion` other than `1.0`, a `time` this crate would not have
 //! written, a payload that cannot be canonicalised (a float, a non-ASCII key) — each is a refusal with
 //! a reason. None of them produces a signature, and none produces a `Record` a caller could deliver.
+//!
+//! # Example
+//!
+//! ```
+//! use cloudevent_sign::envelope::{Counter, FixedClock, Spec};
+//! use cloudevent_sign::sign::HmacSha256;
+//! use cloudevent_sign::{Event, Outcome, Record};
+//!
+//! let spec = Spec::new("/events/").expect("an absolute prefix");
+//! let event = Event::new(
+//!     "procedure.finished",
+//!     Outcome::Ok,
+//!     "tenant-a",
+//!     "system-a",
+//!     "diverge:procedure:deploy",
+//! );
+//! let clock = FixedClock(1_767_225_600);
+//! let ids = Counter::new("evt");
+//! let signer = HmacSha256::new(b"a key the caller already holds").expect("a non-empty key");
+//!
+//! let record = Record::sign(&event, &spec, &clock, &ids, &signer).expect("a signed record");
+//! assert_eq!(record.envelope.source, "/events/tenant-a/system-a");
+//! record.verify(&signer).expect("the tag covers these bytes");
+//!
+//! // The line is canonical, so the same record renders the same bytes.
+//! let line = record.to_json().expect("canonical bytes");
+//! let parsed = Record::from_json(&line).expect("a feed line");
+//! parsed.verify(&signer).expect("recomputed from the envelope, not the text");
+//! ```
 
 #![deny(missing_docs)]
 

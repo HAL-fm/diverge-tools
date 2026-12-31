@@ -104,6 +104,37 @@
 //!
 //! No I/O, no clock, no environment, no socket, no shell, no randomness, and no dependency beyond a
 //! SHA-256 implementation. The seed is the caller's, and so is everything a draw is made of.
+//!
+//! # Example
+//!
+//! ```
+//! use seeded_draw::{hash_seed, Drawer, Item, Odds, Refusal, Slot, TierSet};
+//!
+//! fn main() -> Result<(), Refusal> {
+//!     let drawer = Drawer::new(TierSet::new(&["common", "rare"])?);
+//!     let odds = Odds::new(None, vec![Slot::new("common", 2), Slot::new("rare", 1)]);
+//!     let pool = vec![
+//!         Item::new(3, "rare", 4),
+//!         Item::new(1, "common", 1),
+//!         Item::new(2, "common", 1),
+//!     ];
+//!
+//!     let draw = drawer.generate("films-2026-11", &odds, &pool, "deadbeef")?;
+//!     assert_eq!(draw.picks().len(), 3);
+//!     assert_eq!(draw.seed_hash(), hash_seed("deadbeef"));
+//!     assert!(drawer.verify(&draw, &odds, &pool));
+//!
+//!     // A draw without a seed is refused rather than taken from ambient randomness.
+//!     assert_eq!(
+//!         drawer
+//!             .generate("films-2026-11", &odds, &pool, "")
+//!             .unwrap_err()
+//!             .code(),
+//!         "no-seed"
+//!     );
+//!     Ok(())
+//! }
+//! ```
 
 #![deny(missing_docs)]
 

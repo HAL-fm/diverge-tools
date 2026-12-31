@@ -135,6 +135,57 @@
 //! comments, the version tag, service and suffix labels, planes, roles, fixed server lines, default
 //! TTL, port and verbosity, and output paths all arrive in a [`Profile`] with neutral defaults that
 //! name no product and no estate.
+//!
+//! # Example
+//!
+//! ```
+//! use std::collections::BTreeMap;
+//!
+//! use config_render::{
+//!     dns, dns_drift, DnsDeployment, HostRecord, Profile, Scope, ServerWiring, Verdict,
+//! };
+//!
+//! fn main() -> Result<(), config_render::Error> {
+//!     let mut addresses = BTreeMap::new();
+//!     addresses.insert("lan".to_owned(), "192.0.2.10".to_owned());
+//!     let mut scopes = BTreeMap::new();
+//!     scopes.insert(
+//!         "lan".to_owned(),
+//!         Scope {
+//!             publish: true,
+//!             ptr: None,
+//!         },
+//!     );
+//!     let host = HostRecord {
+//!         id: "host-a".to_owned(),
+//!         fqdn: "host-a.example.com".to_owned(),
+//!         lan_name: Some("host-a.example.com".to_owned()),
+//!         zone: "example.com".to_owned(),
+//!         addresses,
+//!         scopes,
+//!     };
+//!     let deployment = DnsDeployment {
+//!         server: ServerWiring {
+//!             interfaces: vec!["192.0.2.53".to_owned()],
+//!             ..ServerWiring::default()
+//!         },
+//!         views: vec!["lan".to_owned()],
+//!         local_zones: vec!["example.com".to_owned()],
+//!         ..DnsDeployment::default()
+//!     };
+//!
+//!     let render = dns::render(&deployment, &Profile::default(), &[host], &[])?;
+//!     assert!(render.text.contains("local-data: \"host-a.example.com 300 IN A 192.0.2.10\""));
+//!     assert!(render.findings.is_empty());
+//!
+//!     // The gate compares the surface it renders with the surface the caller read.
+//!     let report = dns_drift(&render.text, &render.text);
+//!     assert_eq!(report.verdict(), Verdict::InSync);
+//!     let drift = dns_drift(&render.text.replace("192.0.2.10", "192.0.2.11"), &render.text);
+//!     assert!(drift.is_drift());
+//!     Ok(())
+//! }
+//! ```
 
 #![deny(missing_docs)]
 

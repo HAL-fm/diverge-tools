@@ -71,6 +71,53 @@
 //! parameter ([`Request::now`]), the registry, the attestation source, the commission table and the
 //! confirmer are traits declared in this crate with in-memory implementations for tests, and the crate
 //! depends on nothing outside the standard library.
+//!
+//! # Example
+//!
+//! ```
+//! use authority_check::{
+//!     AttributeMatch, Conditions, Gate, InMemoryAttestation, InMemoryRegistry, Instant, Participant,
+//!     Refusal, Request, ResolutionRules, Rule, Signals,
+//! };
+//!
+//! fn main() -> Result<(), Refusal> {
+//!     // The instant is a parameter, so the same call replays to the same answer.
+//!     let now = Instant::from_seconds(1_800_000_000);
+//!
+//!     // What the host attests, and the rule that reads it.
+//!     let signals = Signals::new()
+//!         .with_capability("host-root")
+//!         .with_attribute("worker_group", "Builders");
+//!     let conditions = Conditions::any()
+//!         .with_signal(
+//!             "worker_group",
+//!             AttributeMatch::ExactIgnoreCase("builders".to_owned()),
+//!         )
+//!         .requiring(authority_check::CapabilityRequirement::One(
+//!             "host-root".to_owned(),
+//!         ));
+//!     let rules =
+//!         ResolutionRules::unique([Rule::new("builder-flow", "actor:builder").when(conditions)])?;
+//!
+//!     // Who may run it, and what the host says about itself.
+//!     let registry = InMemoryRegistry::new([Participant::active("participant:builder")
+//!         .with_grants(["repos:write"])]);
+//!     let attestation = InMemoryAttestation::new(signals);
+//!
+//!     let gate = Gate::new(&registry, &attestation, &rules);
+//!     let verdict = gate.check(&Request::new("participant:builder", "repos:write", now))?;
+//!     assert_eq!(verdict.grant, "repos:write");
+//!     assert_eq!(verdict.actor_id(), "actor:builder");
+//!     assert_eq!(verdict.actor.rule, "builder-flow");
+//!
+//!     // A producer the registry does not know is refused by name, not by a false.
+//!     let refusal = gate
+//!         .check(&Request::new("participant:stranger", "repos:write", now))
+//!         .expect_err("a producer with no record");
+//!     assert_eq!(refusal.code(), "unknown_participant");
+//!     Ok(())
+//! }
+//! ```
 
 #![deny(missing_docs)]
 

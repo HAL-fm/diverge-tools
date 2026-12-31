@@ -168,6 +168,59 @@
 //! a [`Refusal`], never a default. Nothing under `src/` touches the environment, the filesystem, the
 //! network, a process or a clock, which is what lets the same tests run under emulated `aarch64` with
 //! no network and no fixtures on disk.
+//!
+//! # Example
+//!
+//! ```
+//! use fleet_mesh_plan::{
+//!     DeprovisionPolicy, Host, Node, PlanConfig, Snapshot, Subnet, plan,
+//! };
+//!
+//! fn main() -> Result<(), fleet_mesh_plan::Refusal> {
+//!     // Every value the plan consults is declared here; nothing is read from the environment.
+//!     let config = PlanConfig::new(
+//!         Subnet::new("10.200.0.0/24", 4)?,
+//!         "env-staging",
+//!         "managed",
+//!         DeprovisionPolicy::Quarantine,
+//!         "net-core",
+//!     )
+//!     .with_peer_routes(["net-edge"], ["10.201.0.0/24"], true);
+//!
+//!     let drifted = Node {
+//!         id: "node-1".to_owned(),
+//!         name: "alpha-old".to_owned(),
+//!         serial: Some("SN-1".to_owned()),
+//!         groups: vec!["stale".to_owned()],
+//!         ..Node::new("node-1", "alpha-old")
+//!     };
+//!     let snapshot = Snapshot::new(
+//!         vec![Host::new(1, "alpha", "SN-1"), Host::new(2, "beta", "SN-2")],
+//!         vec![drifted, Node::new("node-9", "ghost")],
+//!         Vec::new(),
+//!     );
+//!
+//!     let diff = plan(&config, &snapshot)?;
+//!
+//!     // The unmatched host gets the first address above the declared reserved head.
+//!     assert_eq!(diff.hosts_to_provision.len(), 1);
+//!     assert_eq!(diff.hosts_to_provision[0].hostname, "beta");
+//!     assert_eq!(diff.hosts_to_provision[0].assigned_address, "10.200.0.5");
+//!
+//!     // A node whose name disagrees with its host is an update, not a reprovision.
+//!     assert_eq!(diff.nodes_to_update[0].node_id, "node-1");
+//!     assert_eq!(diff.nodes_to_update[0].target_name, "alpha");
+//!
+//!     // Nothing managed accounts for the second node, and the declared policy travels with it.
+//!     assert_eq!(diff.unmanaged_nodes[0].node_id, "node-9");
+//!     assert_eq!(diff.nodes_to_deprovision[0].policy, DeprovisionPolicy::Quarantine);
+//!
+//!     // The declared peer has no observed route, so the plan asks for one.
+//!     assert_eq!(diff.missing_peerings[0].peer_network_id, "net-edge");
+//!     assert_eq!(diff.summary().total_changes(), 4);
+//!     Ok(())
+//! }
+//! ```
 
 #![deny(missing_docs)]
 

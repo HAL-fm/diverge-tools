@@ -1,6 +1,6 @@
 //! `segment-budget` — how much work a story gets before the wall clock decides.
 //!
-//! Port of the estate's segmenter (`infradom/segment.py`). It does not schedule, queue or kill
+//! Port of the estate's segmenter. It does not schedule, queue or kill
 //! anything: it answers one question at admission and at a checkpoint — *is the next slice worth
 //! paying for, and how big is it?* The supervisor still owns the timer; it takes the number from here
 //! instead of guessing.
@@ -41,6 +41,57 @@
 //!
 //! Everything else — verdict order, the `chars/4 x1.10` estimate, the packet's shape, the
 //! `resume_from` on a split, refusing unknown contract fields — is the reference's behaviour.
+//!
+//! # Example
+//!
+//! ```rust
+//! use naming_profile::Profile;
+//! use segment_budget::{
+//!     MapStories, Policy, ReasonCode, SegmentPlan, SegmentRequest, StorySnapshot, Verdict, decide,
+//! };
+//!
+//! let registry = Profile::default_profile()
+//!     .to_role_registry()
+//!     .expect("the default profile renders");
+//!
+//! let mut stories = MapStories::new();
+//! stories.insert(StorySnapshot {
+//!     id: "story-1".to_owned(),
+//!     subject: "Pass the context cap into the dispatch payload".to_owned(),
+//!     state: "Running".to_owned(),
+//!     attempt: 1,
+//!     branch: Some("feat/context-cap".to_owned()),
+//!     description: "The cap has to reach the payload.".to_owned(),
+//!     acceptance: vec!["the cap is passed".to_owned()],
+//!     remaining_work: vec!["write the payload field".to_owned()],
+//!     checkpoint_sha: None,
+//! });
+//!
+//! let plan = SegmentPlan {
+//!     agent: "diverge:participant:bob".to_owned(),
+//!     ward: "surgical".to_owned(),
+//!     context_cap_tokens: 26_000,
+//!     consumed_tokens: 400,
+//!     elapsed_s: 300,
+//!     ..SegmentPlan::default()
+//! };
+//!
+//! let request =
+//!     SegmentRequest::from_source(&stories, "story-1", plan).expect("the story is in the source");
+//! let decision = decide(&request, &Policy::default(), &registry).expect("a paid segment decides");
+//!
+//! assert_eq!(decision.verdict, Verdict::Continue);
+//! assert_eq!(decision.reason_code, ReasonCode::BudgetGranted);
+//! assert_eq!(decision.budget.seconds, 1_800);
+//! assert_eq!(decision.cost.payer, "diverge:participant:bob");
+//! assert!(!decision.cost.priced);
+//!
+//! // A segment with no attributed payer never executes.
+//! let mut unpaid = request.clone();
+//! unpaid.plan.agent = String::new();
+//! let refused = decide(&unpaid, &Policy::default(), &registry).expect_err("no payer, no segment");
+//! assert_eq!(refused.kind(), segment_budget::ErrorKind::Unattributed);
+//! ```
 
 use canonical_json::Value;
 use naming_profile::Registry;

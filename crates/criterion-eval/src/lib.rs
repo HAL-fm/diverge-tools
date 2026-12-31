@@ -87,6 +87,42 @@
 //! ([`Observed`], [`Library`]) exist so a test can wire them without one. The crate declares a failure
 //! action and never performs it: stopping a subject, escalating to a human or flagging a record is a
 //! side effect, and side effects belong to the caller that has them.
+//!
+//! # Example
+//!
+//! ```
+//! use canonical_json::Value;
+//! use criterion_eval::{
+//!     Check, Criterion, Expectation, FailureAction, Library, Observed, Rules, Verdict, Version,
+//! };
+//! use naming_profile::Profile;
+//!
+//! fn main() -> Result<(), criterion_eval::Error> {
+//!     let rules = Rules::new(Profile::default_profile())?;
+//!     let reference = rules.mint("latency ceiling", Version::of(1)?)?;
+//!     let criterion = Criterion::new(
+//!         &rules,
+//!         reference,
+//!         Some(1),
+//!         [Check::new("latency_ms", Expectation::AtMost(250))],
+//!         FailureAction::Deny,
+//!     )?;
+//!
+//!     let mut library = Library::new(rules);
+//!     library.publish(criterion)?;
+//!
+//!     let readings = Observed::new().with("latency_ms", Value::Integer(120));
+//!     let judged = library.judge(
+//!         "diverge:criterion:latency-ceiling@v1",
+//!         "2026-12-26T10:00:00Z",
+//!         "diverge:participant:ana",
+//!         &readings,
+//!     )?;
+//!     assert_eq!(judged.evaluation.verdict, Verdict::Satisfied);
+//!     assert_eq!(judged.receipt.cites(), "diverge:criterion:latency-ceiling@v1");
+//!     Ok(())
+//! }
+//! ```
 
 #![deny(missing_docs)]
 

@@ -72,6 +72,52 @@
 //!   constant.
 //! * **`build_scoped_urn` is not ported.** It composes a tenant URN from a topology this crate does
 //!   not know; it belongs with whoever owns the identity layout.
+//!
+//! # Example
+//!
+//! ```
+//! use rar_authority::{
+//!     AuthorityError, Grantor, RoleCatalog, RoleEntry, ScopeBand, Vocabulary, check_grant,
+//! };
+//! use naming_profile::Registry;
+//!
+//! let mut catalog = RoleCatalog::new();
+//! catalog.declare("member", RoleEntry::new(ScopeBand::Member, &[], &["read"]));
+//! catalog.declare(
+//!     "operator",
+//!     RoleEntry::new(ScopeBand::Operator, &[], &["read", "restart"]),
+//! );
+//! catalog.declare(
+//!     "custodian",
+//!     RoleEntry::new(ScopeBand::Custodian, &[], &["read", "restart", "rebind"]),
+//! );
+//! let vocabulary = Vocabulary::new(catalog);
+//! let registry = Registry::from_json("{}").expect("a registry with no prefixes");
+//!
+//! // A grantor may confer at most what it holds.
+//! let held = vec!["operator".to_owned()];
+//! let grant = check_grant(
+//!     &vocabulary,
+//!     &registry,
+//!     Grantor::Roles(&held),
+//!     &["operator".to_owned()],
+//! )
+//! .expect("a grant inside the grantor's band");
+//! assert_eq!(grant.band, ScopeBand::Operator);
+//!
+//! // A custodian role is above an operator, so the same grantor cannot confer it.
+//! let refused = check_grant(
+//!     &vocabulary,
+//!     &registry,
+//!     Grantor::Roles(&held),
+//!     &["custodian".to_owned()],
+//! )
+//! .expect_err("an escalation is refused");
+//! assert!(matches!(refused, AuthorityError::Escalation { .. }));
+//!
+//! // A band this build does not know is not a band.
+//! assert!(ScopeBand::parse("superuser").is_err());
+//! ```
 
 use naming_profile::{Registry, Verdict};
 use std::collections::{BTreeMap, BTreeSet};

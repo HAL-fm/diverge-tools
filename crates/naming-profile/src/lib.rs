@@ -2,10 +2,10 @@
 //!
 //! Two things live here, and they are deliberately separate:
 //!
-//! * [`Registry`] is a **port** of the estate's identifier classifier (`Registry`, `classify`,
-//!   `match_prefix`, `in_scope`, `dialect_error` in loom `scripts/validate_identifiers.py`). Its
-//!   behaviour is graded against `scripts/ref-identifiers.py`, which carries that implementation
-//!   unchanged, over the vectors in `tests/vectors/`.
+//! * [`Registry`] is a **port** of the estate's identifier classifier: the same `Registry`,
+//!   `classify`, `match_prefix`, `in_scope` and `dialect_error` behaviour, graded against
+//!   `scripts/ref-identifiers.py`, which carries that implementation unchanged, over the vectors in
+//!   `tests/vectors/`.
 //! * [`Profile`] is the layer that makes the same classifier usable by operators who do not share the
 //!   estate's vocabulary: roles map to prefixes, and the default profile uses
 //!   `diverge:<role>:<id>`.
@@ -48,6 +48,34 @@
 //! pattern means the same thing here as it does there. One difference survives that: Python's `$`
 //! also matches before a trailing newline, while Rust's matches only at the end of the text, so the
 //! port is stricter about a token that carries a trailing `\n` — strip input before classifying it.
+//!
+//! # Example
+//!
+//! ```
+//! use naming_profile::{Profile, role_of};
+//!
+//! fn main() -> Result<(), Box<dyn std::error::Error>> {
+//!     // The default profile maps generic roles to prefixes; it declares no estate vocabulary.
+//!     let profile = Profile::default_profile();
+//!     assert_eq!(profile.prefix_for("participant"), Some("diverge:participant:"));
+//!
+//!     // A profile renders as a role-only registry, so the classifier reads it as data.
+//!     let registry = profile.to_role_registry()?;
+//!     let verdict = registry.classify("diverge:participant:alpha");
+//!     assert!(verdict.is_ok());
+//!     assert_eq!(
+//!         role_of(&registry, "diverge:participant:alpha").as_deref(),
+//!         Some("participant")
+//!     );
+//!
+//!     // A token no registered prefix covers is refused with the reference's code.
+//!     assert_eq!(
+//!         registry.classify("urn:other:thing:1:2").code(),
+//!         Some("I6/UNREGISTERED")
+//!     );
+//!     Ok(())
+//! }
+//! ```
 
 use regex::Regex;
 use serde_json::Value as Json;

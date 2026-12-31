@@ -65,6 +65,49 @@
 //!
 //! No environment, no filesystem, no network, no process, no clock, and no runtime dependency of any
 //! kind.
+//!
+//! # Example
+//!
+//! ```
+//! use request_play::{
+//!     Answer, AnswerRequirement, Direction, Evidence, Instant, Request, RequestDraft, Role, RoleId,
+//!     ScoringRule,
+//! };
+//!
+//! fn main() -> Result<(), Box<dyn std::error::Error>> {
+//!     let asker = RoleId::new(Role::in_default_namespace("requester")?, "alpha")?;
+//!     let respondent = RoleId::new(Role::in_default_namespace("respondent")?, "beta")?;
+//!     let subject = RoleId::new(Role::in_default_namespace("subject")?, "gamma")?;
+//!
+//!     // Both instants are the caller's: the crate has no clock to read.
+//!     let built_at = Instant::from_secs(1_800_000_000);
+//!     let request = Request::build(
+//!         RequestDraft::new()
+//!             .with_id(RoleId::new(Role::in_default_namespace("request")?, "one")?)
+//!             .with_requester(asker)
+//!             .with_respondent(respondent)
+//!             .with_body("what does the run cost")
+//!             .with_answer(AnswerRequirement::score(false)?)
+//!             .with_expiry(built_at.plus_secs(600))
+//!             .with_scoring(ScoringRule::new(0.0, 10.0, Direction::Higher)?)
+//!             .with_evidence(vec![Evidence::new(subject, "0123456789abcdef")]),
+//!         built_at,
+//!     )?;
+//!
+//!     let judged_at = built_at.plus_secs(60);
+//!     let accepted = request.judge_answer(&Answer::scored(&request, 7.5, "about an hour"), judged_at)?;
+//!     assert_eq!(accepted.score(), Some(7.5));
+//!
+//!     // A score above the declared range is refused, not clamped into it.
+//!     let high = request.judge_answer(&Answer::scored(&request, 11.0, "more"), judged_at);
+//!     assert_eq!(high.expect_err("outside 0..=10").code(), "score_out_of_range");
+//!
+//!     // The expiry is the first instant the request is no longer admitted.
+//!     let late = request.judge_answer(&Answer::scored(&request, 1.0, "late"), request.expiry());
+//!     assert_eq!(late.expect_err("spent").code(), "expired");
+//!     Ok(())
+//! }
+//! ```
 
 #![deny(missing_docs)]
 

@@ -77,6 +77,56 @@
 //! No clock, no environment, no socket, no filesystem. Timestamps arrive as parameters and are
 //! checked for shape; the only store is the one a caller passes in, and the in-memory default exists
 //! so a test can run without one. This is what lets the same tests run under qemu on arm64.
+//!
+//! # Example
+//!
+//! ```
+//! use naming_profile::Profile;
+//! use participation_record::{
+//!     Contract, IdentityClaim, Kind, Ledger, Participant, ParticipationEvent, Rules,
+//! };
+//!
+//! let rules = Rules::new(Profile::default_profile(), Contract::default()).expect("rules");
+//! let mut ledger = Ledger::new();
+//!
+//! let participant =
+//!     Participant::new(&rules, "px-1", Kind::Agent, "the first agent").expect("a participant");
+//! let participant_id = participant.id.clone();
+//! assert!(participant_id.starts_with("diverge:participant:"));
+//! ledger
+//!     .insert_participant(&rules, participant)
+//!     .expect("an identifier nothing holds");
+//!
+//! // An event attributes circumstance to the participant, by reference.
+//! let event = ParticipationEvent::new(
+//!     &rules,
+//!     "ev-1",
+//!     &participant_id,
+//!     "reviewed",
+//!     "2026-01-02T03:04:05Z",
+//!     "diverge:subject.placement:site-a",
+//!     "ok",
+//! )
+//! .expect("an event");
+//! ledger.append_event(&rules, event).expect("an appended event");
+//! assert_eq!(ledger.events_of(&participant_id).len(), 1);
+//!
+//! // One platform identifier belongs to exactly one participant.
+//! let mut first = Participant::new(&rules, "px-2", Kind::Human, "one").expect("a participant");
+//! first
+//!     .claims
+//!     .push(IdentityClaim::new("chat", "handle-1").expect("a claim"));
+//! ledger.insert_participant(&rules, first).expect("a first claim");
+//!
+//! let mut second = Participant::new(&rules, "px-3", Kind::Human, "two").expect("a participant");
+//! second
+//!     .claims
+//!     .push(IdentityClaim::new("chat", "handle-1").expect("a claim"));
+//! let refused = ledger
+//!     .insert_participant(&rules, second)
+//!     .expect_err("a claim already held");
+//! assert_eq!(refused.code(), "conflicting_claim");
+//! ```
 
 #![deny(missing_docs)]
 

@@ -48,10 +48,11 @@
 //! - A file that cannot be parsed, a route with no handler, a route whose type or field names are empty, or
 //!   two routes for one type in one document, is a [`LoadError`]. Nothing falls back to a default table: a
 //!   deployment that has not configured a map gets an empty one, and every lookup then refuses.
-//! - Two sources that define the same type with the *same* handler are not a conflict (two files agreeing);
-//!   two that disagree are [`LoadError::ConflictingRoute`]. The reference let the later file win silently,
-//!   which is the failure this refuses — see [`EventMap::load`] for how to opt into replacement where a
-//!   deployment really is re-pointing a route.
+//! - Two sources that declare one type with byte-identical routes are not a conflict (two files agreeing);
+//!   anything else is [`LoadError::ConflictingRoute`]. The comparison is of the whole route, not of its
+//!   handler: two entries naming the same handler while differing in a field or an action still conflict.
+//!   The reference let the later file win silently, which is the failure this refuses; see
+//!   [`EventMap::load`] for how to opt into replacement where a deployment really is re-pointing a route.
 //!
 //! # What the reference did that is kept
 //!
@@ -59,6 +60,56 @@
 //! is left where it is rather than stringified. The route's `action` overwrites whatever the payload
 //! carried, because the type implies it and a payload cannot choose its own action. A route with no fields
 //! leaves the payload alone. And a `None` payload still routes, carrying the handler and the action.
+//!
+//! # Example
+//!
+//! ```
+//! use std::collections::BTreeMap;
+//!
+//! use canonical_json::Value;
+//! use event_router::{EventMap, TextSource};
+//!
+//! fn main() -> Result<(), Box<dyn std::error::Error>> {
+//!     // The mapping is data the deployment owns, read through a source seam.
+//!     let document = TextSource::new(
+//!         "routes",
+//!         r#"{
+//!           "routes": [
+//!             {
+//!               "type": "example.thing.created",
+//!               "handler": "StorageEvent",
+//!               "action": "join",
+//!               "fields": {"objectId": {"source": "object_id", "required": true}}
+//!             }
+//!           ]
+//!         }"#,
+//!     );
+//!     let map = EventMap::load(&[&document])?;
+//!     assert_eq!(map.len(), 1);
+//!
+//!     let mut payload: BTreeMap<String, Value> = BTreeMap::new();
+//!     payload.insert("object_id".to_owned(), Value::Text("obj-1".to_owned()));
+//!
+//!     let routed = map.route("example.thing.created", Some(&payload))?;
+//!     assert_eq!(routed.handler, "StorageEvent");
+//!     assert_eq!(routed.action.as_deref(), Some("join"));
+//!     assert_eq!(routed.fields["objectId"], "obj-1");
+//!
+//!     // A type with no route is a refusal, not a payload that routes nowhere.
+//!     let unmapped = map
+//!         .route("example.thing.deleted", Some(&payload))
+//!         .expect_err("no route for that type");
+//!     assert_eq!(unmapped.code(), "unmapped_event_type");
+//!
+//!     // A required field the payload does not carry is refused, naming the source key it wanted.
+//!     let empty: BTreeMap<String, Value> = BTreeMap::new();
+//!     let missing = map
+//!         .route("example.thing.created", Some(&empty))
+//!         .expect_err("no object_id in the payload");
+//!     assert_eq!(missing.code(), "missing_field");
+//!     Ok(())
+//! }
+//! ```
 
 #![deny(missing_docs)]
 

@@ -107,6 +107,41 @@
 //! [`Value`] rather than taking a serialiser: [`Value`] is a sorted-key object type with a
 //! deterministic rendering, and a caller that already holds `serde_json` values converts at its own
 //! boundary instead of this crate depending on one.
+//!
+//! # Example
+//!
+//! ```
+//! use receipt_projection::{Deployment, Outcome, Profile, Projector, SubjectSpec, Value};
+//!
+//! fn main() -> Result<(), receipt_projection::Refusal> {
+//!     let projector = Projector::new(
+//!         Profile::neutral(),
+//!         Deployment::new("ops", "grants/ops", "inventory-a"),
+//!     )?;
+//!
+//!     let subject = projector.config_subject(&SubjectSpec::new(
+//!         "device",
+//!         "host-a",
+//!         Value::object([("enabled", Value::Bool(true))]),
+//!     ))?;
+//!     assert_eq!(subject.id, "urn:diverge:fleet:device:host-a");
+//!     assert!(subject.receipts.is_empty());
+//!
+//!     // The outcome, the instant, the actor and the reference are all the caller's.
+//!     let outcome = Outcome::planned("t-1");
+//!     let receipt = projector.receipt(
+//!         &outcome,
+//!         "2026-12-26T10:00:00Z",
+//!         &projector.actor(),
+//!         &projector.profile().receipt_ref("tok-1"),
+//!     )?;
+//!
+//!     let attached = projector.attach(&subject, &receipt)?;
+//!     assert_eq!(attached.receipts.len(), 1);
+//!     assert!(subject.receipts.is_empty(), "the caller's subject is untouched");
+//!     Ok(())
+//! }
+//! ```
 
 #![deny(missing_docs)]
 

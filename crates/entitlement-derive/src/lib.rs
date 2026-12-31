@@ -71,6 +71,60 @@
 //! basis; findings by variant and then fields; registry lanes by lane name. A plan is therefore a
 //! function of the record set and the allowlists and not of the order either arrived in, and nothing
 //! is ordered by a rendered string or by a delimiter inside a field.
+//!
+//! # Example
+//!
+//! ```rust
+//! use entitlement_derive::{
+//!     Coverage, GrantGrammar, LaneEntry, LaneVocabulary, Policy, Record, Registry, derive, plan,
+//! };
+//!
+//! let vocabulary = LaneVocabulary::new(
+//!     vec!["lane-a".to_owned(), "lane-b".to_owned()],
+//!     vec!["lane-a".to_owned(), "lane-b".to_owned(), "lane-c".to_owned()],
+//!     "lane-r".to_owned(),
+//!     "lane-a".to_owned(),
+//!     "lane-b".to_owned(),
+//! )
+//! .expect("a vocabulary whose local and primary lanes it holds");
+//! let grammar = GrantGrammar::new("inference:urn:example:gateway", "gateway").expect("a grammar");
+//! let policy = Policy::new(vocabulary, "example:role:reviewer", grammar).expect("a policy");
+//!
+//! let records = vec![
+//!     Record::new("alice")
+//!         .with_grants(["inference:urn:example:gateway:model:alias-x".to_owned()]),
+//!     Record::new("dave").with_roles(["example:role:reviewer"]),
+//! ];
+//! let derivation = derive(&records, &policy, Coverage::Complete).expect("a derivation");
+//! assert_eq!(derivation.entitlements().len(), 2);
+//!
+//! let registry = Registry::new([
+//!     LaneEntry::new("lane-a", Vec::<&str>::new()).expect("a lane name"),
+//!     LaneEntry::new("lane-b", Vec::<&str>::new()).expect("a lane name"),
+//!     LaneEntry::new("lane-r", Vec::<&str>::new()).expect("a lane name"),
+//! ])
+//! .expect("a registry");
+//!
+//! // A plan is a value: reading it does not apply it.
+//! let lands = plan(&registry, &derivation, false).expect("a plan");
+//! let lane_a = lands
+//!     .lanes()
+//!     .iter()
+//!     .find(|lane| lane.lane() == "lane-a")
+//!     .expect("the registry holds lane-a");
+//! assert_eq!(lane_a.after().to_vec(), ["alice".to_owned()]);
+//! let lane_r = lands
+//!     .lanes()
+//!     .iter()
+//!     .find(|lane| lane.lane() == "lane-r")
+//!     .expect("the registry holds lane-r");
+//! assert_eq!(lane_r.after().to_vec(), ["dave".to_owned()]);
+//!
+//! // Prune over a record set the caller declared incomplete is refused.
+//! let incomplete = derive(&records, &policy, Coverage::Partial).expect("a derivation");
+//! let refused = plan(&registry, &incomplete, true).expect_err("prune over an incomplete set");
+//! assert_eq!(refused.code(), "incomplete_records");
+//! ```
 
 #![deny(missing_docs)]
 

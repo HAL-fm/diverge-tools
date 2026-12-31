@@ -46,6 +46,7 @@
 //! | `malformed_link` | a link target is not a POSIX target, or its destination is not closed |
 //! | `namespace_violation` | an absolute reference is outside the declared namespace |
 //! | `cross_repo_link` | a relative reference walks above the repository root |
+//! | `raw_html` | a line carries a tag this crate cannot read inside, so it cannot clear what that tag might reference |
 //!
 //! # Example
 //!

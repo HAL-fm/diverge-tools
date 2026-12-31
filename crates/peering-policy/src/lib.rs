@@ -108,6 +108,43 @@
 //! is read by the peering decision; they are plumbing around it, and a capacity count or a CIDR check
 //! needs state this crate deliberately does not hold. A caller that wants them composes them around
 //! [`Guard::check`].
+//!
+//! # Example
+//!
+//! ```rust
+//! use peering_policy::{AllowMatrix, Guard, Match, Request};
+//!
+//! let guard = Guard::from_pairs([
+//!     ("net-prod-a", vec!["net-prod-b", "net-dev"]),
+//!     ("tenant-example", vec!["net-prod-c"]),
+//! ])
+//! .expect("a guard with an entry in it");
+//!
+//! let allowed = guard.check(
+//!     &Request::new("net-prod-a", "net-prod-b")
+//!         .for_realm("tenant-example")
+//!         .in_environment("production"),
+//! );
+//! assert!(allowed.is_allowed());
+//! assert_eq!(allowed.code(), "allow");
+//! assert_eq!(allowed.allowance().expect("an allowance").matched(), Match::Network);
+//!
+//! // The allowlist admits the pair; tier isolation still refuses it.
+//! let cross_tier = guard.check(&Request::new("net-prod-a", "net-dev").in_environment("production"));
+//! assert_eq!(cross_tier.code(), "cross_tier_blocked");
+//!
+//! // The override is a bool on the request, and it relaxes nothing else.
+//! let overridden = guard.check(
+//!     &Request::new("net-prod-a", "net-dev")
+//!         .in_environment("production")
+//!         .allowing_cross_tier(),
+//! );
+//! assert!(overridden.is_allowed());
+//!
+//! // There is no "no allowlist" state to fall into.
+//! let empty = Guard::new(AllowMatrix::new()).expect_err("an empty allowlist is not a guard");
+//! assert_eq!(empty.code(), "empty_allow_matrix");
+//! ```
 
 #![deny(missing_docs)]
 

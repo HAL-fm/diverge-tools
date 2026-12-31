@@ -42,6 +42,224 @@
 //!   caller measures its own latency.
 //! * **`authorize_remediation` takes the hysteresis answer as an argument.** The reference consulted a
 //!   cache object for it; this crate takes a boolean so the function stays pure.
+//!
+//! # Example
+//!
+//! ```
+//! use std::collections::BTreeMap;
+//!
+//! use judgement_gate::questions::QuestionSet;
+//! use judgement_gate::{
+//!     Answer, Gate, JudgeClient, JudgeError, JudgeRequest, JudgeResponse, Policy, ReasonCode, Usage,
+//! };
+//! use serde_json::{Value as Json, json};
+//!
+//! const MODEL: &str = "gate-model-1.0.0";
+//!
+//! /// The judgement service, stubbed: this crate never opens a socket.
+//! struct Stub;
+//!
+//! impl JudgeClient for Stub {
+//!     fn judge(&self, _: &JudgeRequest) -> Result<JudgeResponse, JudgeError> {
+//!         let choice = |chosen: &str| Answer::Choice {
+//!             choice: chosen.to_owned(),
+//!             confidence: Some(0.95),
+//!             probabilities: BTreeMap::new(),
+//!         };
+//!         let mut answers = BTreeMap::new();
+//!         answers.insert("fault_class".to_owned(), choice("unclassified"));
+//!         answers.insert("severity".to_owned(), choice("critical"));
+//!         answers.insert("restart_would_help".to_owned(), Answer::Noul { noul: Some(0.9) });
+//!         answers.insert("restart_discards_state".to_owned(), Answer::Noul { noul: Some(0.05) });
+//!         Ok(JudgeResponse {
+//!             answers,
+//!             model: Some(MODEL.to_owned()),
+//!             usage: Usage::default(),
+//!         })
+//!     }
+//! }
+//!
+//! let questions = QuestionSet::from_json(&json!({
+//!     "version": "v1",
+//!     "model": MODEL,
+//!     "questions": {
+//!         "fault_class": {"type": "choice", "instructions": "What kind of fault is this?",
+//!             "criteria": {"unclassified": "fits no category"}, "no_match_option": "unclassified"},
+//!         "severity": {"type": "choice", "instructions": "How bad is this?",
+//!             "criteria": {"critical": "customers cannot use the service", "warning": "internal only"},
+//!             "no_match_option": "warning"},
+//!         "restart_would_help": {"type": "noul", "instructions": "Would a fresh start resolve this?"},
+//!         "restart_discards_state": {"type": "noul", "instructions": "Would a restart lose work?"}
+//!     }
+//! }))
+//! .expect("a question set");
+//!
+//! let policy = Policy::from_json(&json!({
+//!     "tenant_id": "tenant-a",
+//!     "auto_remediation": {"enabled": true, "target_action": "restart_container",
+//!         "max_restarts_per_hour": 3},
+//!     "decision_gate": {
+//!         "enabled": true, "model": MODEL, "state_mode": "sanitized_content",
+//!         "questions_version": "v1",
+//!         "thresholds": {"restart_container": {
+//!             "min_severity_confidence": 0.90, "min_restart_would_help": 0.85,
+//!             "max_restart_discards_state": 0.15
+//!         }},
+//!         "on_low_confidence": "escalate"
+//!     }
+//! }))
+//! .expect("a policy");
+//!
+//! let envelope: Json = json!({
+//!     "tenant_id": "tenant-a",
+//!     "severity": "critical",
+//!     "is_error": true,
+//!     "tenant": {"id": "tenant-a", "environment": "production"},
+//!     "event_meta": {"is_error": true, "severity": "critical", "status_code": 500,
+//!         "stream": "stderr", "raw_message": "connection refused",
+//!         "timestamp": "2026-01-02T03:04:05Z"},
+//!     "host_meta": {"container": "workload-a", "hostname": "host-a"}
+//! });
+//!
+//! let decision = Gate::new(&questions, &Stub)
+//!     .evaluate(&envelope, &policy, false)
+//!     .expect("a decision");
+//! assert_eq!(decision.action(), "restart_container");
+//! assert_eq!(decision.reason_code, Some(ReasonCode::ThresholdsSatisfied));
+//!
+//! // In shadow the same judgement is recorded and nothing is proposed.
+//! let shadow = Gate::new(&questions, &Stub)
+//!     .evaluate(&envelope, &policy, true)
+//!     .expect("a decision");
+//! assert_eq!(shadow.action(), "none");
+//! assert_eq!(shadow.would_be_action.as_deref(), Some("restart_container"));
+//! ```
+//! use std::collections::BTreeMap;
+//!
+//! use judgement_gate::questions::QuestionSet;
+//! use judgement_gate::{
+//!     Answer, Gate, JudgeClient, JudgeError, JudgeRequest, JudgeResponse, Policy, ReasonCode, Usage,
+//! };
+//! use serde_json::{Value as Json, json};
+//!
+//! const MODEL: &str = "gate-model-1.0.0";
+//!
+//! /// The judgement service, stubbed: this crate never opens a socket.
+//! struct Stub;
+//!
+//! impl JudgeClient for Stub {
+//!     fn judge(&self, _: &JudgeRequest) -> Result<JudgeResponse, JudgeError> {
+//!         let choice = |chosen: &str| Answer::Choice {
+//!             choice: chosen.to_owned(),
+//!             confidence: Some(0.95),
+//!             probabilities: BTreeMap::new(),
+//!         };
+//!         let mut answers = BTreeMap::new();
+//!         answers.insert("fault_class".to_owned(), choice("unclassified"));
+//!         answers.insert("severity".to_owned(), choice("critical"));
+//!         answers.insert(
+//!             "restart_would_help".to_owned(),
+//!             Answer::Noul { noul: Some(0.9) },
+//!         );
+//!         answers.insert(
+//!             "restart_discards_state".to_owned(),
+//!             Answer::Noul { noul: Some(0.05) },
+//!         );
+//!         Ok(JudgeResponse {
+//!             answers,
+//!             model: Some(MODEL.to_owned()),
+//!             usage: Usage::default(),
+//!         })
+//!     }
+//! }
+//!
+//! let questions = QuestionSet::from_json(&json!({
+//!     "version": "v1",
+//!     "model": MODEL,
+//!     "questions": {
+//!         "fault_class": {
+//!             "type": "choice",
+//!             "instructions": "What kind of fault does this describe?",
+//!             "criteria": {"unclassified": "fits none of the categories"},
+//!             "no_match_option": "unclassified"
+//!         },
+//!         "severity": {
+//!             "type": "choice",
+//!             "instructions": "How bad is this for the customers?",
+//!             "criteria": {
+//!                 "critical": "customers cannot use the service",
+//!                 "warning": "internal only"
+//!             },
+//!             "no_match_option": "warning"
+//!         },
+//!         "restart_would_help": {
+//!             "type": "noul",
+//!             "instructions": "Would a fresh process start resolve this?"
+//!         },
+//!         "restart_discards_state": {
+//!             "type": "noul",
+//!             "instructions": "Would starting again risk unsaved work?"
+//!         }
+//!     }
+//! }))
+//! .expect("a question set");
+//!
+//! let policy = Policy::from_json(&json!({
+//!     "tenant_id": "tenant-a",
+//!     "auto_remediation": {
+//!         "enabled": true,
+//!         "target_action": "restart_container",
+//!         "max_restarts_per_hour": 3
+//!     },
+//!     "decision_gate": {
+//!         "enabled": true,
+//!         "model": MODEL,
+//!         "state_mode": "sanitized_content",
+//!         "questions_version": "v1",
+//!         "thresholds": {
+//!             "restart_container": {
+//!                 "min_severity_confidence": 0.90,
+//!                 "min_restart_would_help": 0.85,
+//!                 "max_restart_discards_state": 0.15
+//!             }
+//!         },
+//!         "on_low_confidence": "escalate"
+//!     }
+//! }))
+//! .expect("a policy");
+//!
+//! let envelope: Json = json!({
+//!     "tenant_id": "tenant-a",
+//!     "severity": "critical",
+//!     "is_error": true,
+//!     "tenant": {"id": "tenant-a", "environment": "production"},
+//!     "event_meta": {
+//!         "is_error": true,
+//!         "severity": "critical",
+//!         "status_code": 500,
+//!         "stream": "stderr",
+//!         "raw_message": "connection refused",
+//!         "timestamp": "2026-01-02T03:04:05Z"
+//!     },
+//!     "host_meta": {"container": "workload-a", "hostname": "host-a"}
+//! });
+//!
+//! let decision = Gate::new(&questions, &Stub)
+//!     .evaluate(&envelope, &policy, false)
+//!     .expect("a decision");
+//! assert_eq!(decision.action(), "restart_container");
+//! assert_eq!(decision.reason_code, Some(ReasonCode::ThresholdsSatisfied));
+//!
+//! // In shadow the same judgement is recorded and nothing is proposed.
+//! let shadow = Gate::new(&questions, &Stub)
+//!     .evaluate(&envelope, &policy, true)
+//!     .expect("a decision");
+//! assert_eq!(shadow.action(), "none");
+//! assert_eq!(
+//!     shadow.would_be_action.as_deref(),
+//!     Some("restart_container")
+//! );
+//! ```
 
 use std::collections::BTreeMap;
 

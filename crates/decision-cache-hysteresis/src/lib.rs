@@ -85,6 +85,45 @@
 //! their own way. It does not decide what to act on, retry, escalate, or look at a fault. It does
 //! not remember what it evicted, and it does not pretend an eviction did not happen: the evicted
 //! key and value come back to the caller from [`DecisionCache::put`].
+//!
+//! # Example
+//!
+//! ```
+//! use std::time::Duration;
+//!
+//! use decision_cache_hysteresis::{DecisionCache, Hysteresis, PutOutcome, TestClock};
+//!
+//! fn main() -> Result<(), Box<dyn std::error::Error>> {
+//!     // The cache answers "what did I decide last time?", bounded, with a defined zero.
+//!     let mut cache = DecisionCache::new(2);
+//!     assert_eq!(cache.put("subject-7", "restart"), PutOutcome::Inserted);
+//!     assert_eq!(cache.get(&"subject-7"), Some(&"restart"));
+//!
+//!     // A fresh key at the bound evicts the least recently used one, and says which.
+//!     assert_eq!(cache.put("subject-8", "hold"), PutOutcome::Inserted);
+//!     assert!(matches!(
+//!         cache.put("subject-9", "escalate"),
+//!         PutOutcome::Evicted {
+//!             key: "subject-7",
+//!             value: "restart"
+//!         }
+//!     ));
+//!
+//!     // The cooldown answers "may I act on this again yet?", for one (subject, fault) pair.
+//!     let clock = TestClock::from_duration(Duration::ZERO);
+//!     let mut hysteresis = Hysteresis::new(Duration::from_secs(300), 64)?;
+//!     hysteresis.record_action(&clock, "subject-7", "fault:a");
+//!     assert!(hysteresis.is_action_suppressed_by_hysteresis(&clock, "subject-7", "fault:a"));
+//!
+//!     // Another fault on the same subject is a different pair, and is not held back.
+//!     assert!(!hysteresis.is_action_suppressed_by_hysteresis(&clock, "subject-7", "fault:b"));
+//!
+//!     // The window is half-open: at exactly the cooldown the action is allowed again.
+//!     clock.advance(Duration::from_secs(300));
+//!     assert!(!hysteresis.is_action_suppressed_by_hysteresis(&clock, "subject-7", "fault:a"));
+//!     Ok(())
+//! }
+//! ```
 
 #![deny(missing_docs)]
 

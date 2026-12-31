@@ -70,6 +70,50 @@
 //! conversion and a leap-second policy are the deployment's to choose. It checks that a timestamp is
 //! shaped like RFC 3339 and carries it as text. It does not merge two records for one section into
 //! one - that is [`Reason::Ambiguous`] - and it does not promote a section's absence into a value.
+//!
+//! # Example
+//!
+//! ```rust
+//! use record_join::{MemoryRecords, PlacementRecord, Projection, ReadinessRecord, Rules};
+//!
+//! const ADA: &str = "urn:diverge:chat:person:ada";
+//!
+//! let rules = Rules::for_estate("diverge").expect("the default profile for this root");
+//! let mut records = MemoryRecords::new();
+//! records
+//!     .insert_placement(PlacementRecord::new(
+//!         "diverge:subject.placement:ada-1",
+//!         ADA,
+//!         "workshop",
+//!         "seated",
+//!         "2026-12-30T09:00:00Z",
+//!     ))
+//!     .expect("a placement record under the profile's role");
+//! records
+//!     .insert_readiness(ReadinessRecord::new(
+//!         "diverge:subject.readiness:ada-1",
+//!         ADA,
+//!         "ready",
+//!         "2026-12-30T10:00:00Z",
+//!         "hygiene, lighting",
+//!     ))
+//!     .expect("a readiness record under the profile's role");
+//!
+//! let projection = Projection::read(&records, &rules, "2026-12-30T12:00:00Z").expect("a projection");
+//! let view = projection.view(ADA).expect("the subject is joined");
+//!
+//! assert!(view.placement.is_resolved());
+//! assert_eq!(
+//!     view.readiness_state(),
+//!     Some(record_join::ReadinessState::Ready)
+//! );
+//! // No purpose record names this subject, and a hole is not a default.
+//! assert!(view.purpose.value().is_none());
+//! assert_eq!(view.purpose.reason().expect("a reason").code(), "absent");
+//! assert_eq!(view.unresolved_count(), 1);
+//! assert!(!view.is_complete());
+//! assert!(projection.unattributed().is_empty());
+//! ```
 
 #![deny(missing_docs)]
 

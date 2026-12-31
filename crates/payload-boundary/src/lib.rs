@@ -53,6 +53,41 @@
 //!   that decides on a guess is worse than one that declines.
 //! * **The cap is applied after redaction, and never in the middle of a mask.** A truncated
 //!   `[REDACTED:ph` would be a leak-shaped artefact in an audit record.
+//!
+//! # Example
+//!
+//! ```
+//! use payload_boundary::{derive_state, field_names, state_fingerprint, Mode};
+//! use serde_json::json;
+//!
+//! fn main() -> Result<(), payload_boundary::Error> {
+//!     let envelope = json!({
+//!         "tenant_id": "t-7",
+//!         "event_meta": {
+//!             "is_error": true,
+//!             "status_code": 503,
+//!             "raw_message": "upstream 192.0.2.7 refused token=abc123 for /srv/app/api"
+//!         },
+//!         "host_meta": { "container": "worker" }
+//!     });
+//!
+//!     let state = derive_state(&envelope, Mode::StructuredOnly)?;
+//!     assert!(state.is_error);
+//!     assert_eq!(state.status_code, Some(503));
+//!     assert!(state.sanitized_preview.is_none());
+//!
+//!     let wider = derive_state(&envelope, Mode::SanitizedContent)?;
+//!     let preview = wider.sanitized_preview.clone().unwrap_or_default();
+//!     assert!(!preview.contains("192.0.2.7"));
+//!     assert!(!preview.contains("abc123"));
+//!
+//!     // The mode is part of the fingerprint, so the two states cannot collapse in a cache window.
+//!     assert_ne!(state_fingerprint(&state)?, state_fingerprint(&wider)?);
+//!     assert!(field_names(Mode::StructuredOnly).contains(&"tenant_id"));
+//!     assert!(field_names(Mode::SanitizedContent).contains(&"sanitized_preview"));
+//!     Ok(())
+//! }
+//! ```
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -117,6 +152,18 @@ pub enum Error {
         /// Where, and what was found there.
         detail: String,
     },
+}
+
+impl Error {
+    /// The stable code for this refusal. Every other crate in this workspace returns one, so a
+    /// caller can route a refusal without parsing prose; these two are the whole of what this crate
+    /// can refuse.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::UnknownMode { .. } => "unknown_mode",
+            Self::Malformed { .. } => "malformed",
+        }
+    }
 }
 
 impl std::fmt::Display for Error {
