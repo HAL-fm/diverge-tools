@@ -103,6 +103,58 @@
 //! each delivery and records what came back, which is the only place a success can come from.
 //! It also does not merge two capabilities for one target: two entries for one target are a
 //! routing conflict and the table is refused.
+//!
+//! # Example
+//!
+//! ```rust
+//! use crosspost_normalize::{Capability, Normalizer, Requirement};
+//! use naming_profile::Profile;
+//! use post_model::{Contract, Post, PostKind, Rules, Submission, Tag};
+//!
+//! let rules = Rules::new(
+//!     Profile::default_profile_for_estate("example").expect("an estate name"),
+//!     Contract::default(),
+//! )
+//! .expect("the default profile declares subject");
+//! let post = Post::new(
+//!     &rules,
+//!     "forum.example",
+//!     "abc123",
+//!     PostKind::Announcement,
+//!     "A body that fits everywhere it is offered.",
+//!     "2026-12-30T10:00:00Z",
+//! )
+//! .expect("a well-formed post")
+//! .with_title("A title")
+//! .with_tag(Tag::new("news").in_vocabulary("topic"));
+//! let submission =
+//!     Submission::new(&rules, post, Vec::new()).expect("a submission with no outcomes yet");
+//!
+//! let normalizer = Normalizer::for_estate("example").expect("the default profile declares subject");
+//! let table = normalizer
+//!     .table(vec![
+//!         Capability::new("urn:example:chat.example:channel:news")
+//!             .limited_to(200)
+//!             .requiring(Requirement::Title),
+//!         Capability::new("urn:example:mirror.example:channel:archive").read_only(),
+//!     ])
+//!     .expect("a table with one rule per target");
+//!
+//! let dispatch = table.plan(&submission).expect("a plan for every target");
+//! assert_eq!(dispatch.len(), 2);
+//! assert_eq!(dispatch.ready_count(), 1);
+//! assert_eq!(dispatch.refused_count(), 1);
+//!
+//! // One target failing is that target's row, and no other target's.
+//! let mirror = dispatch
+//!     .plan("urn:example:mirror.example:channel:archive")
+//!     .expect("the table named this target");
+//! assert_eq!(mirror.refusal().expect("a refusal").code(), "read_only");
+//! assert!(dispatch
+//!     .plan("urn:example:chat.example:channel:news")
+//!     .expect("the table named this target")
+//!     .is_ready());
+//! ```
 
 #![deny(missing_docs)]
 

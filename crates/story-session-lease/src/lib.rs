@@ -57,6 +57,48 @@
 //! permissions around them. `to_review` and `finish` are story-record transitions rather than session
 //! ones and belong with [`StoryQueue`]; `set_checkpoint` needs a column this port carries but no
 //! command writes yet (`Session::checkpoint_sha` exists so the row shape does not change later).
+//!
+//! # Example
+//!
+//! ```
+//! use naming_profile::Profile;
+//! use story_session_lease::{
+//!     CloseRequest, LeaseEngine, ManualClock, MemoryStore, NullQueue, SessionState, Timestamp,
+//! };
+//!
+//! fn main() -> Result<(), story_session_lease::Error> {
+//!     let store = MemoryStore::new();
+//!     let clock = ManualClock::at(Timestamp::from_seconds(1_767_225_600));
+//!     let profile = Profile::default_profile();
+//!     let engine = LeaseEngine::new(&store, &clock, &profile, &NullQueue, "diverge:participant:ana");
+//!
+//!     // Enqueueing the same story twice yields one session.
+//!     let first = engine.enqueue("story-a", "worker/loop@abc123", "task-1", "probe")?;
+//!     assert!(first.created);
+//!     assert_eq!(first.state, SessionState::Pending);
+//!     assert!(!engine.enqueue("story-a", "worker/loop@abc123", "task-1", "probe")?.created);
+//!
+//!     // The claim is the fence: only its token may start, extend or close the turn.
+//!     let claimed = engine.claim("story-a", "worker-1", 30)?;
+//!     assert_eq!(claimed.attempt, 1);
+//!     let running = engine.start("story-a", &claimed.token, "picked up")?;
+//!     assert_eq!(running.state, SessionState::Running);
+//!
+//!     // A closure needs a reason and emits a canonical receipt.
+//!     let closed = engine.close(&CloseRequest {
+//!         story_id: "story-a",
+//!         state: "done",
+//!         reason: "work landed",
+//!         external_ref: "",
+//!         target: "",
+//!         note: "",
+//!         token: Some(&claimed.token),
+//!     })?;
+//!     assert_eq!(closed.state, SessionState::Done);
+//!     assert!(!closed.receipt.is_empty());
+//!     Ok(())
+//! }
+//! ```
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;

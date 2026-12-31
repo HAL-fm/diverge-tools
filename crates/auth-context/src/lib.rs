@@ -47,6 +47,53 @@
 //! Kept, because it is a decision and not an accident: an **expired** context is refused *before* its
 //! signature is checked, so a context that is both stale and forged reports `expired`. A consumer learns the
 //! cheapest true thing first, and the reference made the same choice.
+//!
+//! # Example
+//!
+//! ```rust
+//! use std::collections::BTreeSet;
+//!
+//! use auth_context::{
+//!     CapabilityTable, Claims, Grant, HmacSha256, IssuerRule, Policy, Signer, verify,
+//! };
+//!
+//! let table = CapabilityTable::new()
+//!     .with_grant("operator", Grant::new(2, 4_096, vec!["deploy".to_owned()]));
+//! let signer = HmacSha256::new(b"a key this example holds").expect("a non-empty key");
+//! assert_eq!(signer.algorithm(), auth_context::Algorithm::HmacSha256);
+//!
+//! let claims = Claims::new(
+//!     "@operator:example.com",
+//!     "key-1",
+//!     "@operator:example.com",
+//!     "room-a",
+//!     "deploy",
+//! )
+//! .with_roles(["operator"])
+//! .with_ids("txn-1", "nonce-1")
+//! .with_validity(1_000_000, 120);
+//! let signed = claims.sign(&signer).expect("a context that can verify as signed");
+//!
+//! // The clock is a field on the policy, not a call.
+//! let policy = Policy::new(
+//!     auth_context::DEFAULT_SCOPE,
+//!     "room-a",
+//!     1_000_010,
+//!     IssuerRule::new("@", "example.com"),
+//!     &table,
+//! );
+//!
+//! let mut seen = BTreeSet::new();
+//! let verified = verify(&signed, &signer, &policy, Some(&mut seen)).expect("a first use verifies");
+//! assert_eq!(verified.command(), "deploy");
+//! assert_eq!(verified.subject(), "@operator:example.com");
+//! assert!(verified.capabilities.allows("deploy"));
+//!
+//! // The same context again is a replay, and a replay carries its own code.
+//! let replay = verify(&signed, &signer, &policy, Some(&mut seen))
+//!     .expect_err("the nonce is now remembered");
+//! assert_eq!(replay.code(), "replayed");
+//! ```
 
 #![deny(missing_docs)]
 

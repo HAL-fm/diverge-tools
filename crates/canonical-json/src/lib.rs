@@ -30,6 +30,45 @@
 //! a YAML adapter produces for unquoted scalars, and [`crate::canonical_bytes`] normalises them the
 //! way the Python does. [`Value::Text`] is a string and is never touched. Keeping the distinction
 //! in the type is what makes the port faithful instead of approximately faithful.
+//!
+//! # Example
+//!
+//! ```
+//! use canonical_json::{Kind, Value, canonical_string, from_json};
+//!
+//! // Keys are sorted and the separators are compact, whatever order they arrived in.
+//! let document = from_json(r#"{"b": "second", "a": "first"}"#).expect("valid JSON");
+//! assert_eq!(
+//!     canonical_string(&document).expect("canonical"),
+//!     r#"{"a":"first","b":"second"}"#
+//! );
+//!
+//! // A signature cannot be inside what it signs: the field is removed first.
+//! let mut signed = document.clone();
+//! if let Value::Object(map) = &mut signed {
+//!     map.insert(
+//!         "storage".to_owned(),
+//!         Value::object([("signed_manifest", Value::Text("a tag".to_owned()))]),
+//!     );
+//! }
+//! assert_eq!(
+//!     canonical_string(&signed).expect("canonical"),
+//!     r#"{"a":"first","b":"second","storage":{}}"#
+//! );
+//!
+//! // A timestamp the loader typed is normalised to UTC with a trailing Z.
+//! let stamp = Value::Timestamp("2026-09-22T12:00:00+02:00".to_owned());
+//! assert_eq!(
+//!     canonical_string(&stamp).expect("canonical"),
+//!     "\"2026-09-22T10:00:00Z\""
+//! );
+//!
+//! // A float is refused rather than formatted, and the refusal names where it was.
+//! let float = from_json(r#"{"n": 1.5}"#).expect("valid JSON");
+//! let refused = canonical_string(&float).expect_err("a float is refused");
+//! assert_eq!(refused.path(), "root.n");
+//! assert!(matches!(refused.kind(), Kind::FloatRefused(_)));
+//! ```
 
 use std::collections::BTreeMap;
 use std::fmt::{self, Write as _};

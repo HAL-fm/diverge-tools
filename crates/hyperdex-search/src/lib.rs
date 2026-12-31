@@ -118,6 +118,34 @@
 //! and every malformed input the reference raised on is a typed value here
 //! ([`ProviderError`], [`AnswerError`], [`IngestSkip`], [`Decoded::Unreadable`]). The walk's limit
 //! is clamped at [`MAX_RETRIEVE_LIMIT`] and `clip` allocates no more than the text it was given.
+//!
+//! # Example
+//!
+//! ```
+//! use hyperdex_search::{retrieve, tokens, Corpus, Entry, Profile};
+//!
+//! let mut corpus = Corpus::new();
+//! corpus.insert(
+//!     "lease".to_owned(),
+//!     Entry::new("how long is a lease held", "for one session")
+//!         .with_links(vec!["renewal".to_owned()]),
+//! );
+//! corpus.insert(
+//!     "renewal".to_owned(),
+//!     Entry::new("how is another attempt recorded", "the loop writes a new row"),
+//! );
+//!
+//! let profile = Profile::default();
+//! assert_eq!(tokens("lease held", &profile).len(), 2);
+//!
+//! // Depth one shows the matching entry; depth two follows its declared link.
+//! let rows = retrieve(&corpus, "lease held", 2, 6, &profile);
+//! assert_eq!(rows[0].key, "lease");
+//! assert_eq!(rows[0].level, 1);
+//! assert_eq!(rows[1].key, "renewal");
+//! assert_eq!(rows[1].level, 2);
+//! assert_eq!(retrieve(&corpus, "lease held", 1, 6, &profile).len(), 1);
+//! ```
 
 #![deny(missing_docs)]
 

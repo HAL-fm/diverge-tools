@@ -113,6 +113,45 @@
 //!
 //! No clock, no randomness, no environment, no socket, no file. Entries arrive as arguments and a
 //! document arrives as a value.
+//!
+//! # Example
+//!
+//! ```
+//! use hash_chain_manifest::{Manifest, Value, verify};
+//!
+//! let mut manifest = Manifest::new("ledger", "book");
+//! manifest
+//!     .add("ledger:item/b", Value::text("second"))
+//!     .expect("a urn no entry holds yet");
+//! manifest
+//!     .add("ledger:item/a", Value::text("first"))
+//!     .expect("a urn no entry holds yet");
+//! let head = manifest.head().expect("a head");
+//!
+//! // The same entries added in another order are the same projection.
+//! let mut reordered = Manifest::new("ledger", "book");
+//! reordered
+//!     .add("ledger:item/a", Value::text("first"))
+//!     .expect("a urn no entry holds yet");
+//! reordered
+//!     .add("ledger:item/b", Value::text("second"))
+//!     .expect("a urn no entry holds yet");
+//! assert_eq!(reordered.head().expect("a head"), head);
+//!
+//! // Verification walks from genesis and names every break it finds.
+//! let document = manifest.document().expect("a document");
+//! assert!(verify(&document).expect("a walk over a document").is_empty());
+//!
+//! // One changed body moves the head, so two projections compare by one hash.
+//! let mut changed = Manifest::new("ledger", "book");
+//! changed
+//!     .add("ledger:item/a", Value::text("first"))
+//!     .expect("a urn no entry holds yet");
+//! changed
+//!     .add("ledger:item/b", Value::text("changed"))
+//!     .expect("a urn no entry holds yet");
+//! assert_ne!(changed.head().expect("a head"), head);
+//! ```
 
 mod chain;
 mod document;

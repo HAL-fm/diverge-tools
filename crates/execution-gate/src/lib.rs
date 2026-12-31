@@ -55,6 +55,34 @@
 //! No function here panics on caller input. Every way an action can fail to run is a [`Refusal`] with a
 //! stable [`code`](Refusal::code), and a runner that cannot report is [`Refusal::RunnerFailed`] rather
 //! than a claim that something was executed.
+//!
+//! # Example
+//!
+//! ```
+//! use execution_gate::{Action, Config, Gate, Mode, Outcome, RecordingRunner, Report};
+//!
+//! fn main() -> Result<(), execution_gate::ConfigError> {
+//!     let gate = Gate::new(Config::execute(["deploy"])?);
+//!     let runner = RecordingRunner::new().with_report(Report::success("deployed"));
+//!     let action = Action::new("deploy", "service=web");
+//!
+//!     match gate.run(&runner, &action) {
+//!         Outcome::Executed { rc, ok, output } => {
+//!             assert_eq!(rc, 0);
+//!             assert!(ok);
+//!             assert_eq!(output.text, "deployed");
+//!             assert!(!output.truncated);
+//!         }
+//!         other => panic!("expected an execution, got {}", other.label()),
+//!     }
+//!
+//!     // The same allowlist in echo mode withholds, and the runner is never reached.
+//!     let echo = Gate::new(Config::new(Mode::Echo, ["deploy"])?);
+//!     assert!(matches!(echo.run(&runner, &action), Outcome::Echo { .. }));
+//!     assert_eq!(runner.calls(), 1);
+//!     Ok(())
+//! }
+//! ```
 
 #![deny(missing_docs)]
 

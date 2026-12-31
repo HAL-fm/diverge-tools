@@ -95,6 +95,57 @@
 //!
 //! No function in this crate panics on caller input. Every malformed input is a [`Refusal`] with a
 //! stable [`Code`], and the parsers take every slice through a checked accessor.
+//!
+//! # Example
+//!
+//! ```rust
+//! use proposal_record::{
+//!     CallOutcome, Code, Elapsed, Map, Message, ModelResult, Proposal, Record, RunMode, Source,
+//!     Timestamp, Value,
+//! };
+//!
+//! let at = Timestamp::parse("2026-12-30T12:00:00Z").expect("an instant");
+//! let message = Message::from_parts(
+//!     "diverge:participant:ada",
+//!     "deploy the change",
+//!     "please deploy the change",
+//! );
+//! let mode = RunMode::parse("execute").expect("a mode that exists");
+//!
+//! let mut fields = Map::new();
+//! fields.insert("tool".to_owned(), Value::from("shell"));
+//! fields.insert("command".to_owned(), Value::from("deploy --check"));
+//! fields.insert("executed".to_owned(), Value::from(true));
+//! fields.insert("rc".to_owned(), Value::from(0_i64));
+//!
+//! // The confidence is carried, and never consulted.
+//! let model = ModelResult::empty()
+//!     .with_call(fields)
+//!     .expect("a call that carries no derived outcome field")
+//!     .with_confidence(Value::from("0.9"));
+//!
+//! let proposal = Proposal::new(
+//!     at,
+//!     message,
+//!     mode,
+//!     model,
+//!     Elapsed::from_seconds(1.25).expect("a measured elapsed"),
+//! )
+//! .with_source(Source::parse("run-1").expect("a label"));
+//! let record = Record::new(&proposal);
+//!
+//! assert_eq!(record.event(), "tool_call");
+//! assert_eq!(record.run_mode(), RunMode::Execute);
+//! assert_eq!(record.query(), "please deploy the change");
+//! assert_eq!(record.calls().len(), 1);
+//! assert_eq!(record.calls()[0].outcome(), CallOutcome::Executed);
+//! assert_eq!(record.outcome().outcomes().len(), 1);
+//! assert!(record.to_json().contains("\"outcome\":\"executed\""));
+//!
+//! // A mode that does not exist is a code, not a recorded string.
+//! let unknown = RunMode::parse("pretend").expect_err("there is no such mode");
+//! assert_eq!(unknown.code(), Code::UnknownRunMode);
+//! ```
 
 #![deny(missing_docs)]
 

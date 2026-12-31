@@ -99,6 +99,38 @@
 //! field before it is used. One consequence is worth stating: a score that is not finite or not in
 //! `0.0..=1.0` is refused rather than compared, because `NaN` would make the comparison answer
 //! `false` for a reason no caller could see.
+//!
+//! # Example
+//!
+//! ```
+//! use anecdote_render::{synthesize, Event, FaultClass, Request, Selector, Severity, Templates};
+//!
+//! fn main() -> Result<(), anecdote_render::RenderError> {
+//!     // Every field is a `Field`, so the render can tell text from a number.
+//!     let event = Event::new("could not connect to server: connection refused")
+//!         .with_tenant("tenant:acme")
+//!         .with_container("checkout-api")
+//!         .with_hostname("node-1")
+//!         .with_timestamp("2026-05-04T12:00:00Z")
+//!         .with_status(503);
+//!
+//!     // The neutral table names no deployment. A caller adds its own words here.
+//!     let templates = Templates::neutral();
+//!     let request = Request::new(&event, &templates, "connection refused by the pool");
+//!     let anecdote = synthesize(&request)?;
+//!
+//!     // The marker scan matched the database class first, and says so.
+//!     assert_eq!(
+//!         anecdote.selector,
+//!         Selector::Pattern(FaultClass::DbConnectionExhaustion)
+//!     );
+//!     assert_eq!(anecdote.anecdote_id, "DB_CONNECTION_EXHAUSTION");
+//!     assert_eq!(anecdote.severity, Severity::High);
+//!     assert!(anecdote.headline.contains("Database Connection Congestion"));
+//!     assert_eq!(anecdote.sanitized_preview, "connection refused by the pool");
+//!     Ok(())
+//! }
+//! ```
 
 #![deny(missing_docs)]
 

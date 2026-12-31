@@ -72,6 +72,61 @@
 //! reply that names itself, an edit earlier than the post, a timestamp that is not an instant, an
 //! outcome that claims success without a receipt, a failure without an explanation, a target that
 //! reports twice, and a submission whose status disagrees with its results.
+//!
+//! # Example
+//!
+//! ```
+//! use naming_profile::Profile;
+//! use post_model::{
+//!     Contract, Post, PostKind, Rules, Status, Submission, TargetResult, merge_posts,
+//! };
+//!
+//! let rules = Rules::new(Profile::default_profile(), Contract::default()).expect("rules");
+//! let older = Post::new(
+//!     &rules,
+//!     "feed-a",
+//!     "p-1",
+//!     PostKind::Note,
+//!     "the earlier post",
+//!     "2026-01-02T03:04:05Z",
+//! )
+//! .expect("a post");
+//! let newer = Post::new(
+//!     &rules,
+//!     "feed-a",
+//!     "p-2",
+//!     PostKind::Note,
+//!     "the later post",
+//!     "2026-01-02T05:00:00Z",
+//! )
+//! .expect("a post");
+//!
+//! // The key is derived from the two fields, never stored.
+//! assert_eq!(older.dedupe_key(), "feed-a:p-1");
+//!
+//! // The merge is newest first, whatever order the posts arrive in.
+//! let merged = merge_posts([newer.clone(), older.clone()]).expect("one order");
+//! assert_eq!(
+//!     merged.first().map(Post::dedupe_key),
+//!     Some("feed-a:p-2".to_owned())
+//! );
+//!
+//! // A target nobody attempted keeps the submission partial rather than posted.
+//! let submission = Submission::new(
+//!     &rules,
+//!     newer,
+//!     vec![
+//!         TargetResult::succeeded(
+//!             "urn:diverge:relay-a:channel:c-1",
+//!             "receipt-1",
+//!             "2026-01-02T05:00:01Z",
+//!         ),
+//!         TargetResult::not_attempted("urn:diverge:relay-b:channel:c-2"),
+//!     ],
+//! )
+//! .expect("a submission");
+//! assert_eq!(submission.aggregate_status(), Status::Partial);
+//! ```
 
 #![deny(missing_docs)]
 

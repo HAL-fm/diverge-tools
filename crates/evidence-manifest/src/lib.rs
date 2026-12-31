@@ -59,6 +59,53 @@
 //!
 //! ported: artifact-manifest.schema.json (field set and required fields), artifact-lifecycle.md (order of
 //! operations and the traps), docs/canonicalization.md (what a signature covers)
+//!
+//! # Example
+//!
+//! ```
+//! use evidence_manifest::retention::{RetentionClass, RetentionTable};
+//! use evidence_manifest::sign::{Algorithm, HmacSha256, Policy, sign, verify};
+//! use evidence_manifest::{
+//!     AddressRule, Contract, Manifest, Parts, ParticipantRule, Producer, Retention, Storage,
+//!     payload,
+//! };
+//!
+//! let contract = Contract::new(
+//!     "example.artifact/v1",
+//!     AddressRule::new("artifact", "sha256"),
+//!     ParticipantRule::new("diverge", ["agent", "place"]),
+//!     RetentionTable::new("example.retention/v1")
+//!         .with_class(RetentionClass::new("standard", "P2Y")),
+//! );
+//!
+//! let bytes = b"the payload the manifest is about";
+//! let artifact_id = format!("{}{}", contract.address.prefix(), payload::digest_of(bytes));
+//! let retention = Retention::assign(&contract.retention, "standard").expect("a class");
+//! let manifest = Manifest::new(
+//!     &contract,
+//!     Parts::new(
+//!         artifact_id,
+//!         "text/plain",
+//!         bytes.len() as u64,
+//!         "2026-01-02T03:04:05Z",
+//!         Producer::new("diverge:agent:writer", "diverge:place:site-a"),
+//!         retention,
+//!         Storage::new("object", "evidence/2026/01/receipt.txt"),
+//!     ),
+//! )
+//! .expect("a manifest that is evidence");
+//!
+//! // The signature covers the manifest's canonical bytes, and is published beside it.
+//! let signer = HmacSha256::new(b"a key the caller holds").expect("a non-empty key");
+//! let block = sign(&manifest, &signer, "key-1", "manifest").expect("a signature block");
+//! let policy = Policy::new("manifest", Algorithm::HmacSha256, "key-1");
+//! verify(&manifest, &block, &signer, &policy, &contract).expect("the tag covers these bytes");
+//!
+//! // The payload digest is a separate check: a different payload is a different answer.
+//! payload::verify(&manifest, &contract, bytes).expect("the bytes hash to the cited address");
+//! let other = payload::verify(&manifest, &contract, b"other bytes").expect_err("a mismatch");
+//! assert_eq!(other.code(), "payload_digest_mismatch");
+//! ```
 
 #![deny(missing_docs)]
 

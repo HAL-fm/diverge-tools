@@ -50,6 +50,47 @@
 //! `now` is a parameter, exactly as it is in the reference. There is no call to the system clock anywhere
 //! in this crate, so a test cannot flake on a second boundary and a replay can be evaluated at the instant
 //! it was recorded.
+//!
+//! # Example
+//!
+//! ```
+//! use std::time::Duration;
+//!
+//! use quota_enforcer::{Context, Enforcer, Metric, Refusal, TierLimits, TierTable, Timestamp};
+//!
+//! fn main() -> Result<(), Refusal> {
+//!     let tiers = TierTable::new([(
+//!         "starter",
+//!         TierLimits {
+//!             max_channels: 3,
+//!             max_storage: 5_000,
+//!             max_streams: 2,
+//!         },
+//!     )]);
+//!     let enforcer = Enforcer::new(Duration::from_secs(300), Some(tiers));
+//!
+//!     // The reading and the instant it is judged at both come from the caller.
+//!     let now = Timestamp::from_secs(1_800_000_000);
+//!     let context = Context::new("alpha", "starter")
+//!         .with("channels", Metric::new(2.0, "channels", "2027-01-15T08:00:00Z"));
+//!
+//!     assert!(enforcer.evaluate_channels(Some(&context), 3, now).is_ok());
+//!
+//!     // A total exactly at the cap passes; one more is a coded refusal.
+//!     let over = enforcer.evaluate_channels(Some(&context), 4, now).expect_err("over the cap");
+//!     assert_eq!(over.code(), "tier_limit_exceeded");
+//!     assert!(over.is_limit_refusal());
+//!
+//!     // A unit that is not the metric's own is refused before any comparison happens.
+//!     let wrong_unit = Context::new("alpha", "starter")
+//!         .with("channels", Metric::new(1.0, "tokens", "2027-01-15T08:00:00Z"));
+//!     let refused = enforcer
+//!         .evaluate_channels(Some(&wrong_unit), 1, now)
+//!         .expect_err("tokens are not channels");
+//!     assert_eq!(refused.code(), "unit_mismatch");
+//!     Ok(())
+//! }
+//! ```
 
 #![deny(missing_docs)]
 

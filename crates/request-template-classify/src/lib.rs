@@ -115,6 +115,36 @@
 //! of characters is walked with an iterator, every option is matched, and every sum is checked. The
 //! decimal-digit predicate is hand-written and proved against `\p{Nd}` in `tests/unicode_digits.rs`
 //! rather than depending on a pattern engine that can fail to compile at run time.
+//!
+//! # Example
+//!
+//! ```
+//! use request_template_classify::{
+//!     classify, normalise, Class, Reason, Rules, Statuses, UserAgents,
+//! };
+//!
+//! fn main() -> Result<(), request_template_classify::ClassifyError> {
+//!     // The query is dropped and digit runs become `{n}`.
+//!     let template = normalise("/reports/2026/42?sort=asc");
+//!     assert_eq!(template, "/reports/{n}/{n}");
+//!
+//!     let mut statuses = Statuses::new();
+//!     statuses.insert("2", 40)?;
+//!     let agents = UserAgents::of(["a-real-browser/1.0"]);
+//!     let rules = Rules::neutral();
+//!
+//!     let verdict = classify(&template, &statuses, &agents, &rules)?;
+//!     assert_eq!(verdict.class, Class::Unknown);
+//!
+//!     // The default auth vocabulary classifies a login surface without any deployment data.
+//!     let login = normalise("/login?next=/settings");
+//!     assert_eq!(login, "/login");
+//!     let verdict = classify(&login, &statuses, &agents, &rules)?;
+//!     assert_eq!(verdict.class, Class::AuthProbe);
+//!     assert_eq!(verdict.reason, Reason::AuthEndpoint);
+//!     Ok(())
+//! }
+//! ```
 
 #![deny(missing_docs)]
 

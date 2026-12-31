@@ -32,6 +32,63 @@
 //! record the reference's answer beside the port's, so the divergence is on the record rather than a
 //! surprise. What "a URI" means here is stated rather than implied: a scheme, a colon, and no whitespace or
 //! control characters.
+//!
+//! # Example
+//!
+//! ```
+//! use attestation::{
+//! Activity, ActivityType, ActorRule, AddressRule, Context, HmacSha256, Signer, Verifier,
+//! Vocabulary, DEFAULT_SCOPE,
+//! };
+//!
+//! fn main() -> Result<(), attestation::Error> {
+//!     let vocabulary = Vocabulary::new(
+//!     Context::new(
+//!     "https://www.w3.org/ns/activitystreams",
+//!     "diverge",
+//!     "https://example.com/ns#",
+//!     ),
+//!     "diverge:activity:",
+//!     ActorRule::new("diverge", "participant"),
+//!     AddressRule::new("sha256", "sha256"),
+//!     );
+//!
+//!     let activity = Activity::build(
+//!     &vocabulary,
+//!     "diverge:participant:ana",
+//!     "sha256://sha256/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+//!     ActivityType::Create,
+//!     "diverge:activity:a-1",
+//!     "2026-12-26T10:00:00Z",
+//!     )?
+//!     .with_to(["https://example.com/audience"]);
+//!
+//!     activity.validate(&vocabulary)?;
+//!     assert_eq!(
+//!     activity.digest(&vocabulary)?,
+//!     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+//!     );
+//!
+//!     // The signature covers the canonical bytes; the block is published beside the record.
+//!     let key = HmacSha256::new(b"a-key-the-caller-holds")?;
+//!     let bytes = activity.canonical()?;
+//!     let signature = key.sign("diverge:key:1", &bytes)?;
+//!     key.verify("diverge:key:1", &bytes, &signature)?;
+//!     assert_eq!(DEFAULT_SCOPE, "activity.canonical/v1");
+//!
+//!     // An object that is not a content address is a claim, and is refused.
+//!     let claim = Activity::build(
+//!     &vocabulary,
+//!     "diverge:participant:ana",
+//!     "https://example.com/evidence",
+//!     ActivityType::Create,
+//!     "diverge:activity:a-2",
+//!     "2026-12-26T10:00:00Z",
+//!     );
+//!     assert_eq!(claim.unwrap_err().code(), "not_an_attestation");
+//!     Ok(())
+//! }
+//! ```
 
 #![deny(missing_docs)]
 

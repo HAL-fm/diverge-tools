@@ -51,6 +51,37 @@
 //!
 //! Everything else — mask styles, `[HASH:name:digest12]`, the `key:<name>` hit naming, skipping
 //! `null` and `""` under a sensitive key, pattern order — is the reference's behaviour.
+//!
+//! # Example
+//!
+//! ```
+//! use redact::{Redactor, Value};
+//!
+//! fn main() -> Result<(), Box<dyn std::error::Error>> {
+//!     let redactor = Redactor::defaults()?;
+//!
+//!     // Shape: a value that looks like a known secret, found in free text.
+//!     let text = redactor.redact_text("request from 198.51.100.7 sent by user@example.com");
+//!     assert!(text.was_redacted());
+//!     let out = text.text().expect("text in, text out");
+//!     assert!(!out.contains("198.51.100.7"));
+//!     assert!(!out.contains("user@example.com"));
+//!     assert!(out.contains("[REDACTED:email]"));
+//!
+//!     // Meaning: a field whose name says it holds a secret, whatever the value looks like.
+//!     let payload: Value = r#"{"tenant": "acme", "api_key": "two plain words"}"#.parse()?;
+//!     let document = redactor.redact(&payload);
+//!     assert_eq!(
+//!         document.data["api_key"],
+//!         Value::String("[REDACTED:api_key]".to_owned())
+//!     );
+//!     assert_eq!(document.data["tenant"], Value::String("acme".to_owned()));
+//!
+//!     // The hit list names the category, never the value.
+//!     assert_eq!(document.counts().get("key:api_key").copied(), Some(1));
+//!     Ok(())
+//! }
+//! ```
 
 use regex::{Regex, RegexBuilder};
 use serde_json::Map;

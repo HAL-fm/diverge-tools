@@ -109,6 +109,69 @@
 //! insertion, and a sweep visits sessions in the same order. No string is rendered to compare or
 //! identify anything, no id is joined with a delimiter, and no float is formatted into a decision.
 //! Time arithmetic is in `i128` nanoseconds, so no pair of instants can overflow a comparison.
+//!
+//! # Example
+//!
+//! ```rust
+//! use stream_session_ledger::{Instant, Ledger, SessionStatus, StartRequest, Telemetry, Ttl};
+//!
+//! let ledger = Ledger::new();
+//! let started = ledger
+//!     .start(
+//!         &StartRequest::new("session-1", "tenant-a", "agent-1"),
+//!         Instant::from_secs(1_000),
+//!     )
+//!     .expect("a start with an id, a tenant and an agent");
+//! assert_eq!(started.session.status, SessionStatus::Provisioned);
+//! assert_eq!(
+//!     started.effects.iter().map(|effect| effect.kind()).collect::<Vec<_>>(),
+//!     ["provision", "announce"]
+//! );
+//!
+//! let live = started
+//!     .ledger
+//!     .heartbeat(
+//!         "session-1",
+//!         &Telemetry::new(30.0, 4),
+//!         Instant::from_secs(1_005),
+//!     )
+//!     .expect("a heartbeat on a session that has not ended");
+//! assert_eq!(live.session.status, SessionStatus::Live);
+//!
+//! let ended = live
+//!     .ledger
+//!     .end("session-1", "artifact://example/session-1")
+//!     .expect("an end");
+//! assert_eq!(ended.session.status, SessionStatus::Closed);
+//! assert_eq!(ended.effects.len(), 3);
+//!
+//! // A heartbeat on a terminal session is refused, and the refusal names the status.
+//! let late = ended
+//!     .ledger
+//!     .heartbeat(
+//!         "session-1",
+//!         &Telemetry::new(30.0, 0),
+//!         Instant::from_secs(1_010),
+//!     )
+//!     .expect_err("a session that ended does not heartbeat");
+//! assert_eq!(late.code(), "session_already_ended");
+//!
+//! // A sweep leaves terminal sessions alone, and a span of no time is refused.
+//! let swept = ended
+//!     .ledger
+//!     .sweep(Instant::from_secs(9_000), Ttl::from_secs(30))
+//!     .expect("a sweep");
+//! assert!(swept.expired.is_empty());
+//! assert_eq!(swept.ledger.len(), 1);
+//! assert_eq!(
+//!     ended
+//!         .ledger
+//!         .sweep(Instant::from_secs(9_000), Ttl::from_secs(0))
+//!         .expect_err("a ttl must be positive")
+//!         .code(),
+//!     "ttl_not_positive"
+//! );
+//! ```
 
 pub mod effect;
 pub mod error;

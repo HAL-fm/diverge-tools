@@ -86,6 +86,41 @@
 //!
 //! No clock, no randomness, no environment, no socket, no file. Holdings arrive as an argument and
 //! the result is a value.
+//!
+//! # Example
+//!
+//! ```
+//! use revision_identity::{Holdings, draw_key, interchangeable, item_key, transfer};
+//!
+//! fn main() -> Result<(), revision_identity::Error> {
+//!     // Equal keys, and only equal keys, mean two instances are interchangeable.
+//!     assert!(interchangeable((7, 3), (7, 3)));
+//!     assert!(!interchangeable((7, 3), (7, 4)));
+//!
+//!     let key = item_key(7, 3);
+//!     assert_eq!(key.len(), 64);
+//!     assert_eq!(key, item_key(7, 3));
+//!
+//!     // A draw is named by its collection, its seed hash and the algorithm version.
+//!     let draw = draw_key("deck-a", "9f86d081884c7d65", 1)?;
+//!     assert_eq!(draw.len(), 64);
+//!     // A collection slug carrying the join delimiter has no key at all.
+//!     let refused = draw_key("deck:a", "9f86d081884c7d65", 1).expect_err("a delimited slug");
+//!     assert_eq!(refused.code(), "collection_delimiter");
+//!
+//!     // A transfer debits one side and credits the other in the same call.
+//!     let ledger = Holdings::new().with("alice", &key, 10);
+//!     let applied = transfer(&ledger, "alice", "bob", &key, 4)?;
+//!     assert_eq!(applied.sender().after(), 6);
+//!     assert_eq!(applied.receiver().after(), 4);
+//!     assert_eq!(applied.quantity(), 4);
+//!
+//!     // Nothing is created or destroyed: the total across the ledger is unchanged.
+//!     assert_eq!(applied.holdings().total()?, ledger.total()?);
+//!     assert_eq!(ledger.held("alice", &key), 10, "the input was not touched");
+//!     Ok(())
+//! }
+//! ```
 
 mod error;
 mod key;

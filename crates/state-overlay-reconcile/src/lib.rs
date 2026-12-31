@@ -44,6 +44,56 @@
 //! survives to the hour and it does not. A timestamp in the future has a negative age and never expires. A
 //! tombstone swept is reported as a deletion. `project` replaces declared wholesale rather than merging. And
 //! confirm and reject are idempotent: acting on a key that is not in the overlay is a no-op, not an error.
+//!
+//! # Example
+//!
+//! ```
+//! use std::collections::BTreeMap;
+//! use std::time::Duration;
+//!
+//! use state_overlay_reconcile::{Entry, MemoryStore, Reason, Reconciler, State, Timestamp};
+//!
+//! let mut base = State::new();
+//! base.declare("app/theme", "light").expect("a key");
+//! let reconciler = Reconciler::new(MemoryStore::new(base), Duration::from_secs(3_600));
+//!
+//! // An in-flight change is what a read sees, until a projection speaks.
+//! reconciler
+//!     .overlay("app/theme", Entry::value("dark", Timestamp::from_secs(1_000), 0))
+//!     .expect("an entry authored against the current version");
+//! assert_eq!(
+//!     reconciler
+//!         .resolve()
+//!         .expect("a read")
+//!         .get("app/theme")
+//!         .map(String::as_str),
+//!     Some("dark")
+//! );
+//!
+//! // A projection that agrees confirms the entry: the value moved from overlay to base.
+//! let mut declared = BTreeMap::new();
+//! declared.insert("app/theme".to_owned(), "dark".to_owned());
+//! assert!(
+//!     reconciler
+//!         .project(declared, 1)
+//!         .expect("a projection that advances")
+//!         .is_empty()
+//! );
+//! assert_eq!(reconciler.store().snapshot().pending(), 0);
+//!
+//! // An entry nobody confirms leaves by the sweep, and the view snaps back to the base.
+//! reconciler
+//!     .overlay(
+//!         "app/accent",
+//!         Entry::value("warm", Timestamp::from_secs(2_000), 1),
+//!     )
+//!     .expect("an entry authored against the current version");
+//! let swept = reconciler
+//!     .sweep(Timestamp::from_secs(2_000 + 3_600))
+//!     .expect("a sweep");
+//! assert_eq!(swept.first().map(|rejection| rejection.reason), Some(Reason::Unconfirmed));
+//! assert_eq!(reconciler.resolve().expect("a read").get("app/accent"), None);
+//! ```
 
 #![deny(missing_docs)]
 
