@@ -19,7 +19,10 @@ FORMAT = "diverge-tool/v1"
 
 REQUIRED = ("contract", "tool", "version", "summary", "input", "output",
             "refusals", "refusal_envelope", "seams", "determinism")
-OPTIONAL = ("notes", "deprecated")
+OPTIONAL = ("title", "category", "tags", "notes", "deprecated")
+
+CATEGORY = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
+TAG = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 
 TOOL = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 VERSION = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
@@ -98,6 +101,24 @@ def validate(document):
 
     if "summary" in document:
         check_line(document["summary"], "summary", problems)
+    # The picker's members. Optional, because a contract is useful without them; present, because a
+    # tool shown as an item in a forge needs something to show and something to sort by.
+    if "title" in document:
+        check_line(document["title"], "title", problems, limit=60)
+    if "category" in document:
+        category = document["category"]
+        if not isinstance(category, str) or not CATEGORY.match(category):
+            problems.append("category: must match %s" % CATEGORY.pattern)
+    if "tags" in document:
+        tags = document["tags"]
+        if not isinstance(tags, list):
+            problems.append("tags: must be a list")
+        else:
+            for index, tag in enumerate(tags):
+                if not isinstance(tag, str) or not TAG.match(tag):
+                    problems.append("tags[%d]: must match %s" % (index, TAG.pattern))
+            if len(tags) != len(set(tags)):
+                problems.append("tags: a tag is listed twice")
     if "determinism" in document:
         check_line(document["determinism"], "determinism", problems)
     if "notes" in document:

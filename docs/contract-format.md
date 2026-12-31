@@ -8,6 +8,19 @@ The format is `diverge-tool/v1`. A document declares it in its `contract` member
 contract repository runs in CI, what the build runs before embedding, and what the smoke gate runs
 against the running image. There is no second reading of the format.
 
+## A tool is an item to be picked
+
+These contracts exist so a person building an agent can pick a capability from a list rather than
+write one. So a document carries what a picker needs and what a build needs, and they are different
+things: `title`, `category` and `tags` are for the eye and for grouping, `summary` is for the
+description, and the immutable identity a build hashes into its own record is the pair of the image
+digest and this document's digest. A picker that shows an item must be able to show that identity,
+because picking a tool without naming which contract version it was is picking something that will
+change underneath the build.
+
+Those three are optional, because a contract is useful without them; a contract that is meant to be
+picked should carry them.
+
 ## Why a document and not a schema alone
 
 Input and output schemas describe the happy path. The part of a tool's interface a caller most needs
@@ -23,6 +36,9 @@ document is not in the contract.
 | `tool` | yes | the tool's name, `^[a-z][a-z0-9_]{0,63}$`, and the name it is served under |
 | `version` | yes | the contract's own version, `MAJOR.MINOR.PATCH` |
 | `summary` | yes | one ASCII line, at most 200 characters, what the tool does |
+| `title` | no | one ASCII line, at most 60 characters, what a picker shows |
+| `category` | no | `^[a-z][a-z0-9-]{0,31}$`, what a picker groups by |
+| `tags` | no | a list of the same shape, for a picker to filter on; no duplicates |
 | `input` | yes | a JSON Schema object for the arguments |
 | `output` | yes | a JSON Schema object for a successful result |
 | `refusals` | yes | the codes: a list of `{code, meaning}`, at least one if the tool can refuse |
