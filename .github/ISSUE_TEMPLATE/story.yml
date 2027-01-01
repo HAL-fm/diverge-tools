@@ -1,0 +1,122 @@
+name: HAL-fm Story
+description: One bounded unit of work for the story ledger (one repository, one pull request).
+labels: ["story", "status:proposed"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One story = one deliverable a reviewer can check in one sitting. Sizes xs, s, and m only; split anything larger.
+        Do not include secrets, credentials, or personal information. In public repositories, do not include private project details.
+  - type: input
+    id: title_note
+    attributes:
+      label: Story ID
+      description: "Optional. Existing SM-### only when migrating a story; leave blank for new stories. The new story ID is the repository name and issue number. Title: 8-90 characters, starts with a verb, no trailing period."
+      placeholder: "SM-###"
+  - type: dropdown
+    id: epic
+    attributes:
+      label: Epic / Workstream
+      options: [diverge-tools, diverge, hal-fm, other]
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [research, feature, defect, maintenance]
+    validations:
+      required: true
+  - type: textarea
+    id: brief
+    attributes:
+      label: Brief
+      description: "Write the Problem (what is true today and wrong) and the Outcome (what will be true instead). Each needs at least 40 characters."
+      value: |
+        **Problem**
+
+
+        **Outcome**
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: "2-10 testable statements, one checklist item per line. The reviewer grades the change against these."
+      placeholder: |
+        - [ ] First testable statement
+        - [ ] Second testable statement
+    validations:
+      required: true
+  - type: input
+    id: verification
+    attributes:
+      label: Verification Command
+      description: "Deterministic command run on the branch head before review, for example pytest -q. Use manual:<who> if a person must verify it; that story does not close automatically."
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Target Repo / Branch
+      description: "Existing repository and base branch, as HAL-fm/<repo> / <branch>. Use working if the repository has that branch; otherwise use its default branch."
+      placeholder: "HAL-fm/<repo> / working"
+    validations:
+      required: true
+  - type: dropdown
+    id: size
+    attributes:
+      label: Weight / Size
+      description: "xs: one file, configuration, or docs. s: one module and its test. m: a few files along one feature path."
+      options: ["xs", "s", "m"]
+    validations:
+      required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risk Tier
+      description: "high includes identity, credential paths, CI/CD, and infrastructure. critical includes production authentication or data."
+      options: [low, medium, high, critical]
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: "Existing stories that must be merged or completed first, as HAL-fm/<repo>#<n> or SM-###. Write None if there are no dependencies."
+      value: "None"
+    validations:
+      required: true
+  - type: input
+    id: allowed_paths
+    attributes:
+      label: Allowed Paths
+      description: "Optional. Path prefixes the change may write. Edits outside them are a review failure even if tests pass."
+  - type: dropdown
+    id: band
+    attributes:
+      label: Authority Band required
+      description: "Optional."
+      options: [member, operator, custodian, system]
+  - type: dropdown
+    id: vessel
+    attributes:
+      label: Vessel Preference
+      description: "Optional."
+      options: [any, copilot, agy, tars, sparky, gemini, human]
+  - type: textarea
+    id: non_goals
+    attributes:
+      label: Non-Goals
+      description: "Optional. What this story deliberately does not do."
+  - type: textarea
+    id: premise
+    attributes:
+      label: Premise
+      description: "Optional. Checks that show the story's assumptions still hold, one per line."
+  - type: input
+    id: origin
+    attributes:
+      label: Origin
+      description: "Optional. Who asked for this work and where it came from."
